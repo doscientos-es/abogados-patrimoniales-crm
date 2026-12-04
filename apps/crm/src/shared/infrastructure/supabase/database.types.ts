@@ -67,6 +67,12 @@ export type Database = {
         CaseParticipantInsert,
         Partial<CaseParticipantInsert>
       >
+      crm_judicial_courts: Table<
+        JudicialCourtRow,
+        JudicialCourtInsert,
+        Partial<Omit<JudicialCourtInsert, 'source' | 'firm_id'>> & { active?: boolean }
+      >
+      crm_case_judicial_instances: Table<JudicialInstanceRow, never, never>
       crm_case_communications: Table<CaseCommunicationRow, CaseCommunicationInsert>
       crm_case_events: Table<CaseEventRow, never, never>
       crm_case_documents: Table<CaseDocumentRow, never, never>
@@ -249,6 +255,72 @@ export type Database = {
           new_current_position: string
         }
         Returns: CaseRow
+      }
+      crm_save_case_participant: {
+        Args: {
+          target_case_id: string
+          target_participant_id: string | null
+          new_side: ParticipantSide
+          new_role_key: string | null
+          new_role: string
+          new_contact_id: string | null
+          new_member_id: string | null
+          new_name: string
+          new_ref: string
+          new_description: string
+          new_parent_id: string | null
+          attach_to_principal: boolean
+          new_shared_with_id: string | null
+          principal_name: string | null
+        }
+        Returns: string
+      }
+      crm_move_case_participant: {
+        Args: { target_participant_id: string; direction: 'up' | 'down' }
+        Returns: undefined
+      }
+      crm_remove_case_participant: {
+        Args: {
+          target_participant_id: string
+          children_strategy: 'retire' | 'move'
+          destination_parent_id: string | null
+          retire_linked: boolean
+        }
+        Returns: undefined
+      }
+      crm_ensure_case_principal: {
+        Args: { target_case_id: string; principal_name: string | null }
+        Returns: string
+      }
+      crm_set_case_deceased: {
+        Args: {
+          target_case_id: string
+          target_expected_version: number
+          new_contact_id: string | null
+          new_deceased_on: string | null
+          source_participant_id: string | null
+        }
+        Returns: CaseRow
+      }
+      crm_save_judicial_instance: {
+        Args: {
+          target_case_id: string
+          target_instance_id: string | null
+          new_court_id: string | null
+          new_phase: string
+          new_procedure_reference: string
+          new_nig: string
+          make_current: boolean
+        }
+        Returns: string
+      }
+      crm_remove_judicial_instance: {
+        Args: { target_instance_id: string; replacement_instance_id: string | null }
+        Returns: undefined
+      }
+      crm_import_judicial_courts: {
+        Args: { target_firm_id: string; courts: Json }
+        Returns: number
       }
       crm_reorder_case_workstreams: {
         Args: {
@@ -1205,6 +1277,8 @@ export type CaseRow = {
   next_action: string
   current_position: string
   details: Json
+  deceased_contact_id: string | null
+  deceased_on: string | null
   version: number
   created_by: string | null
   updated_by: string | null
@@ -1287,7 +1361,14 @@ export type CaseParticipantRow = {
   confidentiality: 'normal' | 'restricted' | 'confidential'
   details: Json
   created_at: string
+  side: ParticipantSide | null
+  role_key: string | null
+  represented_party_id: string | null
+  shared_with_participant_id: string | null
+  is_principal: boolean
 }
+
+export type ParticipantSide = 'ours' | 'opposing' | 'interested' | 'general'
 
 export type CaseParticipantInsert = {
   id?: string
@@ -1298,6 +1379,47 @@ export type CaseParticipantInsert = {
   role: string
   confidentiality?: CaseParticipantRow['confidentiality']
   details?: Json
+}
+
+export type JudicialCourtRow = {
+  id: string
+  firm_id: string
+  official_code: string | null
+  name: string
+  previous_name: string
+  territory: string
+  judicial_district: string
+  source: 'justizia' | 'manual'
+  active: boolean
+  edited_by_firm: boolean
+  version: number
+  created_at: string
+  updated_at: string
+}
+
+export type JudicialCourtInsert = {
+  firm_id: string
+  official_code?: string | null
+  name: string
+  previous_name?: string
+  territory?: string
+  judicial_district?: string
+  source?: 'manual'
+}
+
+export type JudicialInstanceRow = {
+  id: string
+  firm_id: string
+  case_id: string
+  court_id: string | null
+  phase: string
+  procedure_reference: string
+  nig: string
+  is_current: boolean
+  removed_at: string | null
+  version: number
+  created_at: string
+  updated_at: string
 }
 
 export type CaseCommunicationRow = {
