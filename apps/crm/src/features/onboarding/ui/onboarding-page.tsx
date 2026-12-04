@@ -66,18 +66,15 @@ import { useExpedientesPersistentes } from '@/features/expedientes'
 import { METODOS_COBRO, METODO_COBRO_LABEL } from '@/features/facturacion/application/factura-ciclo'
 import { MatterEconomyPanel } from '@/features/facturacion/ui/matter-economy-panel'
 import {
-  COLUMNAS_ONBOARDING,
   COLUMNA_ONBOARDING_LABEL,
-  COLUMNA_PROXIMO_PASO,
-  columnaOnboarding,
-  type ColumnaOnboarding,
-  FASE_ONBOARDING_LABEL,
+  datosEntregaManual,
+  estadoBienvenida,
+  resumenOnboarding,
   HITO_ONBOARDING_LABEL,
   hitoOnboarding,
   MODALIDAD_LABEL,
   PROXIMO_PASO,
   diasEnFase,
-  esOnboardingActivo,
   useAbrirExpedienteDesdeOnboarding,
   useActualizarSiguienteAccion,
   useCrearOnboarding,
@@ -101,6 +98,8 @@ import {
 import { useCrearTarea } from '@/features/tareas'
 import { cn } from '@/lib/utils'
 import type { ClientManualRow, Json } from '@/shared/infrastructure/supabase'
+
+import { OnboardingBoard, ProgresoOnboarding } from './onboarding-board'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const contactName = (contacto: ContactoPersistido | undefined) =>
@@ -234,12 +233,41 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
         description="Necesitas una membresía activa en un despacho."
       />
     )
-  const items = (onboardings.data ?? []).filter((item) => {
-    if (abrir) return item.id === abrir
-    if (!mostrarCompletados && !esOnboardingActivo(item)) return false
-    return responsable === 'todos' || item.responsableId === responsable
+  const manualState =
+    manual.isError || eventos.isError
+      ? 'error'
+      : manual.isPending || eventos.isPending
+        ? 'loading'
+        : 'ready'
+  const eventosPorOnboarding = new Map<string, EventoOnboardingPersistido[]>()
+  for (const evento of eventos.data ?? []) {
+    const grupo = eventosPorOnboarding.get(evento.onboardingId)
+    if (grupo) grupo.push(evento)
+    else eventosPorOnboarding.set(evento.onboardingId, [evento])
+  }
+  const tarjetas = (onboardings.data ?? []).flatMap((item) => {
+    if (abrir ? item.id !== abrir : responsable !== 'todos' && item.responsableId !== responsable)
+      return []
+    const resumen = resumenOnboarding(
+      item,
+      estadoBienvenida(
+        manualState,
+        Boolean(manual.data),
+        Boolean(datosEntregaManual(eventosPorOnboarding.get(item.id) ?? [])),
+      ),
+    )
+    if (!abrir && !mostrarCompletados && resumen.columna === 'completados') return []
+    return [
+      {
+        item,
+        resumen,
+        cliente: contactName(contactosPorId.get(item.contactoId)),
+        responsable: item.responsableId ? miembrosPorId.get(item.responsableId) : undefined,
+      },
+    ]
   })
-  const activos = items.filter(esOnboardingActivo).length
+  const seleccion = abrir ? tarjetas[0]?.item : undefined
+  const activos = tarjetas.filter(({ resumen }) => resumen.columna !== 'completados').length
   const isLoading =
     onboardings.isLoading ||
     eventos.isLoading ||
@@ -256,10 +284,14 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
     abrirExpediente.isPending
 
   return (
-    <main className="mx-auto max-w-[1500px]">
+    <main className="mx-auto max-w-[1500px] min-w-0">
       <SectionHeader
         title="Onboarding"
-        meta={`${items.length} onboarding${items.length === 1 ? '' : 's'} · ${activos} activo${activos === 1 ? '' : 's'}`}
+        meta={
+          tarjetas.length
+            ? `${tarjetas.length} onboarding${tarjetas.length === 1 ? '' : 's'}${activos ? ` · ${activos} activo${activos === 1 ? '' : 's'}` : ''}`
+            : undefined
+        }
         actions={
           <>
             <Link
@@ -327,9 +359,9 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
         </div>
       )}
 
-      {abrir && items[0] ? (
+      {seleccion ? (
         <div className="mb-5">
-          <MatterEconomyPanel firmId={firmId} scope="onboarding" id={items[0].id} />
+          <MatterEconomyPanel firmId={firmId} scope="onboarding" id={seleccion.id} />
         </div>
       ) : null}
 
@@ -338,251 +370,143 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
           No se han podido cargar los onboardings o su trazabilidad. Puedes reintentar la página.
         </p>
       ) : null}
-      {isLoading || items.length ? (
-        abrir || vista === 'kanban' ? (
-          <section aria-label="Kanban de Onboarding" className="overflow-x-auto pb-4">
-            <div className="flex min-w-max items-stretch gap-4 [&>section]:w-[21rem]">
-              {COLUMNAS_ONBOARDING.filter(
-                (columna) =>
-                  !abrir || isLoading || items.some((item) => columnaOnboarding(item) === columna),
-              ).map((columna) => {
-                const columnItems = items.filter((item) => columnaOnboarding(item) === columna)
-                return (
-                  <OnboardingColumn
-                    key={columna}
-                    columna={columna}
-                    items={columnItems}
-                    loading={isLoading}
-                  />
-                )
-              })}
-            </div>
-          </section>
-        ) : (
-          <OnboardingList
-            items={items}
-            contactosPorId={contactosPorId}
-            miembrosPorId={miembrosPorId}
+      {seleccion ? (
+        <div className="max-w-3xl">{renderDetalle(seleccion)}</div>
+      ) : abrir && isLoading ? (
+        <PendingPanel title="Cargando onboarding" description="Buscando el expediente de inicio…" />
+      ) : !abrir && (isLoading || tarjetas.length) ? (
+        vista === 'kanban' ? (
+          <OnboardingBoard
+            tarjetas={tarjetas}
+            loading={isLoading}
+            showCompleted={mostrarCompletados}
           />
+        ) : (
+          <OnboardingList tarjetas={tarjetas} />
         )
       ) : abrir && !onboardings.isError ? (
-        <p role="status" className="text-muted-foreground text-sm">
+        <output className="text-muted-foreground block text-sm">
           No se ha encontrado el onboarding seleccionado.
-        </p>
+        </output>
       ) : !abrir ? (
         <EmptyOnboarding hasOnboardings={Boolean(onboardings.data?.length)} />
       ) : null}
-      <p className="text-muted-foreground mt-5 rounded-md border border-dashed px-4 py-3 text-xs leading-5">
-        <strong className="text-foreground">Cómo funciona:</strong> al confirmar el pago de la
-        provisión se abre el expediente en CASEWORK. Solo por excepción (urgencia, cliente habitual
-        o interés comercial), el abogado puede usar el menú «···» de la tarjeta indicando el motivo.
-        El pago se registra como provisión; aplica el cobro a una factura desde Facturación.
-      </p>
     </main>
   )
 
-  function OnboardingColumn({
-    columna,
-    items: columnItems,
-    loading,
-  }: {
-    columna: ColumnaOnboarding
-    items: OnboardingPersistido[]
-    loading: boolean
-  }) {
-    const [abierta, setAbierta] = useState(
-      columna !== 'completados' || Boolean(abrir && columnItems.length),
-    )
-    const stageClass =
-      columna === 'esperando_provision'
-        ? 'fase-ambar'
-        : columna === 'completados'
-          ? 'fase-gris'
-          : 'fase-verde'
-    if (!abierta) {
-      return (
-        <button
-          type="button"
-          onClick={() => setAbierta(true)}
-          className="fase-columna bg-muted/40 hover:bg-muted flex h-full w-14 flex-col items-center gap-3 rounded-xl border py-4 shadow-sm"
-          aria-label={`Desplegar ${COLUMNA_ONBOARDING_LABEL[columna]} (${columnItems.length})`}
-        >
-          <Badge variant="secondary" className="tabular-nums">
-            {columnItems.length}
-          </Badge>
-          <span className="text-muted-foreground text-xs font-semibold [writing-mode:vertical-rl]">
-            {COLUMNA_ONBOARDING_LABEL[columna]} · Desplegar
-          </span>
-        </button>
-      )
-    }
+  function renderDetalle(item: OnboardingPersistido) {
     return (
-      <section
-        className={`fase-columna ${stageClass} flex h-full flex-col overflow-hidden rounded-xl border shadow-sm`}
-        aria-label={COLUMNA_ONBOARDING_LABEL[columna]}
-      >
-        <header className="border-border/60 border-b px-4 py-3">
-          <div className="flex items-center gap-1.5">
-            <span className="fase-punto size-1.5 shrink-0 rounded-full" aria-hidden="true" />
-            <h2 className="min-w-0 text-sm leading-tight font-semibold">
-              {COLUMNA_ONBOARDING_LABEL[columna]}
-            </h2>
-            <Badge
-              className="fase-chip ml-auto h-5 min-w-5 shrink-0 border px-1.5 text-[10px] tabular-nums"
-              aria-label={
-                columnItems.length === 1
-                  ? '1 onboarding en esta fase'
-                  : `${columnItems.length} onboardings en esta fase`
-              }
-            >
-              {columnItems.length}
-            </Badge>
-          </div>
-          <p className="text-muted-foreground mt-2 text-xs">
-            Ahora toca: {COLUMNA_PROXIMO_PASO[columna]}
-          </p>
-          {columna === 'completados' ? (
-            <button
-              type="button"
-              onClick={() => setAbierta(false)}
-              className="text-muted-foreground hover:text-foreground mt-1 text-xs underline"
-            >
-              Plegar
-            </button>
-          ) : null}
-        </header>
-        <div className="flex-1 space-y-3 p-3">
-          {loading ? <div className="bg-card h-48 animate-pulse rounded-lg border" /> : null}
-          {!loading && !columnItems.length ? (
-            <p className="text-muted-foreground border-border/60 bg-card/50 rounded-lg border border-dashed px-3 py-10 text-center text-sm">
-              Sin Onboardings
-            </p>
-          ) : null}
-          {columnItems.map((item) => (
-            <OnboardingCard
-              key={item.id}
-              item={item}
-              firmId={firmId}
-              eventos={(eventos.data ?? []).filter((event) => event.onboardingId === item.id)}
-              actorNames={miembrosPorId}
-              lawyerNames={abogadosPorId}
-              contacto={contactosPorId.get(item.contactoId)}
-              responsableNombre={
-                item.responsableId ? miembrosPorId.get(item.responsableId) : undefined
-              }
-              naturaleza={
-                leerNaturaleza(
-                  leadsCompletos.data?.find((lead) => lead.id === item.oportunidadId)?.detalles,
-                )?.valor ?? null
-              }
-              proximaReferencia={proximaReferencia}
-              pending={isPending}
-              manualState={
-                manual.isError || eventos.isError
-                  ? 'error'
-                  : manual.isPending || eventos.isPending
-                    ? 'loading'
-                    : 'ready'
-              }
-              manual={manual.data ?? null}
-              onRetryManual={() => {
-                void manual.refetch()
-                void eventos.refetch()
-              }}
-              onRecordManual={(manualVersion, fecha, medio) =>
-                entregarManual.mutateAsync({
-                  onboardingId: item.id,
-                  onboardingVersion: item.version,
-                  manualVersion,
-                  fecha,
-                  medio,
-                })
-              }
-              currentUserId={session.user?.id}
-              canPrepareHandoff={
-                ['owner', 'admin'].includes(membership.data?.role ?? '') ||
-                (membership.data?.role === 'lawyer' && session.user?.id === item.responsableId)
-              }
-              onPrepareHandoff={(recipientId, note) =>
-                traspaso.mutateAsync({
-                  action: 'request',
-                  onboardingId: item.id,
-                  version: item.version,
-                  recipientId,
-                  note,
-                })
-              }
-              onSignHandoff={() =>
-                traspaso.mutateAsync({
-                  action: 'sign',
-                  onboardingId: item.id,
-                  version: item.version,
-                })
-              }
-              onAction={(accion, payload) =>
-                transicionar.mutateAsync({ id: item.id, version: item.version, accion, ...payload })
-              }
-              onNextAction={(siguienteAccion) =>
-                actualizarAccion.mutateAsync({
-                  id: item.id,
-                  version: item.version,
-                  siguienteAccion,
-                })
-              }
-              onCommunication={(tipo, resumen) =>
-                comunicar.mutateAsync({ onboardingId: item.id, tipo, resumen })
-              }
-              onTask={(tipo, titulo, vencimiento) =>
-                crearTarea.mutateAsync({
-                  expedienteId: null,
-                  oportunidadId: item.oportunidadId,
-                  tipo,
-                  titulo,
-                  descripcion: `Onboarding ${item.referencia}`,
-                  prioridad: 'Media',
-                  venceEn: vencimiento,
-                  recordarEn: null,
-                  clasePlazo: null,
-                  critico: false,
-                  asignadoId: item.responsableId,
-                })
-              }
-              onOpenCase={async (input) => {
-                const { motivoNaturaleza, ...caseInput } = input
-                const lead = leadsCompletos.data?.find(
-                  (candidate) => candidate.id === item.oportunidadId,
-                )
-                const naturalezaActual = leerNaturaleza(lead?.detalles)?.valor ?? null
-                if (lead && !naturalezaDefinitiva(naturalezaActual)) {
-                  const actorId = session.user?.id
-                  if (!actorId) throw new Error('No se ha identificado al usuario.')
-                  await guardarDetallesLead.mutateAsync({
-                    id: lead.id,
-                    versionEsperada: lead.version,
-                    detalles: fijarNaturaleza(
-                      lead.detalles,
-                      caseInput.naturaleza,
-                      actorId,
-                      new Date().toISOString(),
-                      motivoNaturaleza ?? '',
-                    ) as Json,
-                  })
-                }
-                const expediente = await abrirExpediente.mutateAsync({
-                  ...caseInput,
-                  area: caseInput.area || lead?.area || '',
-                })
-                if (!expediente) throw new Error('No se pudo abrir el expediente.')
-                toast.success('Expediente en CASEWORK.')
-                await navigate({
-                  to: '/expedientes/$id',
-                  params: { id: expediente.id },
-                })
-              }}
-            />
-          ))}
-        </div>
-      </section>
+      <OnboardingCard
+        key={item.id}
+        item={item}
+        firmId={firmId}
+        eventos={eventosPorOnboarding.get(item.id) ?? []}
+        actorNames={miembrosPorId}
+        lawyerNames={abogadosPorId}
+        contacto={contactosPorId.get(item.contactoId)}
+        responsableNombre={item.responsableId ? miembrosPorId.get(item.responsableId) : undefined}
+        naturaleza={
+          leerNaturaleza(
+            leadsCompletos.data?.find((lead) => lead.id === item.oportunidadId)?.detalles,
+          )?.valor ?? null
+        }
+        proximaReferencia={proximaReferencia}
+        pending={isPending}
+        manualState={manualState}
+        manual={manual.data ?? null}
+        onRetryManual={() => {
+          void manual.refetch()
+          void eventos.refetch()
+        }}
+        onRecordManual={(manualVersion, fecha, medio) =>
+          entregarManual.mutateAsync({
+            onboardingId: item.id,
+            onboardingVersion: item.version,
+            manualVersion,
+            fecha,
+            medio,
+          })
+        }
+        currentUserId={session.user?.id}
+        canPrepareHandoff={
+          ['owner', 'admin'].includes(membership.data?.role ?? '') ||
+          (membership.data?.role === 'lawyer' && session.user?.id === item.responsableId)
+        }
+        onPrepareHandoff={(recipientId, note) =>
+          traspaso.mutateAsync({
+            action: 'request',
+            onboardingId: item.id,
+            version: item.version,
+            recipientId,
+            note,
+          })
+        }
+        onSignHandoff={() =>
+          traspaso.mutateAsync({
+            action: 'sign',
+            onboardingId: item.id,
+            version: item.version,
+          })
+        }
+        onAction={(accion, payload) =>
+          transicionar.mutateAsync({ id: item.id, version: item.version, accion, ...payload })
+        }
+        onNextAction={(siguienteAccion) =>
+          actualizarAccion.mutateAsync({
+            id: item.id,
+            version: item.version,
+            siguienteAccion,
+          })
+        }
+        onCommunication={(tipo, resumen) =>
+          comunicar.mutateAsync({ onboardingId: item.id, tipo, resumen })
+        }
+        onTask={(tipo, titulo, vencimiento) =>
+          crearTarea.mutateAsync({
+            expedienteId: null,
+            oportunidadId: item.oportunidadId,
+            tipo,
+            titulo,
+            descripcion: `Onboarding ${item.referencia}`,
+            prioridad: 'Media',
+            venceEn: vencimiento,
+            recordarEn: null,
+            clasePlazo: null,
+            critico: false,
+            asignadoId: item.responsableId,
+          })
+        }
+        onOpenCase={async (input) => {
+          const { motivoNaturaleza, ...caseInput } = input
+          const lead = leadsCompletos.data?.find((candidate) => candidate.id === item.oportunidadId)
+          const naturalezaActual = leerNaturaleza(lead?.detalles)?.valor ?? null
+          if (lead && !naturalezaDefinitiva(naturalezaActual)) {
+            const actorId = session.user?.id
+            if (!actorId) throw new Error('No se ha identificado al usuario.')
+            await guardarDetallesLead.mutateAsync({
+              id: lead.id,
+              versionEsperada: lead.version,
+              detalles: fijarNaturaleza(
+                lead.detalles,
+                caseInput.naturaleza,
+                actorId,
+                new Date().toISOString(),
+                motivoNaturaleza ?? '',
+              ) as Json,
+            })
+          }
+          const expediente = await abrirExpediente.mutateAsync({
+            ...caseInput,
+            area: caseInput.area || lead?.area || '',
+          })
+          if (!expediente) throw new Error('No se pudo abrir el expediente.')
+          toast.success('Expediente en CASEWORK.')
+          await navigate({
+            to: '/expedientes/$id',
+            params: { id: expediente.id },
+          })
+        }}
+      />
     )
   }
 }
@@ -672,27 +596,18 @@ export function OnboardingCard({
           ? `Inicio previsto: ${date(item.inicioProgramado)}`
           : `Finalizado: ${date(item.inicioRealizado)}`
   const needsHandoff = Boolean(item.pagoConfirmado && !item.expedienteId && !item.recibiFirmadoEn)
-  const manualDelivery = eventos.find((event) => event.tipo === 'manual_delivery_recorded')
-  const deliveryPayload = manualDelivery?.datos
-  const recordedManual =
-    deliveryPayload && typeof deliveryPayload === 'object' && !Array.isArray(deliveryPayload)
-      ? deliveryPayload
-      : null
+  const recordedManual = datosEntregaManual(eventos)
+  const resumen = resumenOnboarding(
+    item,
+    estadoBienvenida(manualState, Boolean(manual), Boolean(recordedManual)),
+  )
+  const proformaPendiente = resumen.columna === 'proforma' && Boolean(item.oportunidadId)
   const openPaidCase = Boolean(
     item.pagoConfirmado &&
     item.recibiFirmadoEn &&
     manualState === 'ready' &&
     (!manual || recordedManual),
   )
-  const nextStep = needsHandoff
-    ? item.receptorTraspasoId
-      ? 'Firmar RECIBÍ'
-      : 'Preparar traspaso'
-    : !item.expedienteId && item.recibiFirmadoEn
-      ? manual && !recordedManual
-        ? 'Entregar manual del cliente'
-        : 'Abrir expediente'
-      : item.siguienteAccion || PROXIMO_PASO[item.fase]
   return (
     <Card className="fase-tarjeta bg-card overflow-hidden shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
       <CardContent className="space-y-3 p-3.5">
@@ -742,17 +657,25 @@ export function OnboardingCard({
             <p>Modalidad: {MODALIDAD_LABEL[item.modalidad]}</p>
           ) : null}
         </div>
-        <div className="bg-muted/65 rounded-md px-2.5 py-2">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
-                Ahora toca
-              </p>
-              <p className="text-sm font-medium">{nextStep}</p>
+        <ProgresoOnboarding resumen={resumen} />
+        {resumen.siguiente ? (
+          <div className="bg-muted/65 rounded-md px-2.5 py-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
+                  Siguiente paso
+                </p>
+                <p className="text-sm font-medium">{resumen.siguiente}</p>
+              </div>
+              <NextActionDialog item={item} pending={pending} onSave={onNextAction} />
             </div>
-            <NextActionDialog item={item} pending={pending} onSave={onNextAction} />
           </div>
-        </div>
+        ) : null}
+        {item.siguienteAccion && item.siguienteAccion !== resumen.siguiente ? (
+          <p className="text-muted-foreground text-xs">
+            Nota de seguimiento: {item.siguienteAccion}
+          </p>
+        ) : null}
         {eventos.length ? (
           <div className="border-border/70 space-y-1 border-t pt-2" aria-label="Trazabilidad">
             <p className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
@@ -768,7 +691,16 @@ export function OnboardingCard({
             ))}
           </div>
         ) : null}
-        {item.fase === 'proforma' ? (
+        {proformaPendiente && item.oportunidadId ? (
+          <Link
+            to="/oportunidades/$id"
+            params={{ id: item.oportunidadId }}
+            search={{ tab: 'acceptance' }}
+            className={buttonVariants({ variant: 'outline', className: 'w-full' })}
+          >
+            Ir a la proforma del Lead
+          </Link>
+        ) : item.fase === 'proforma' && !item.pagoConfirmado ? (
           <PaymentDialog
             pending={pending}
             onConfirm={async (fecha, cobro, files) => {
@@ -870,9 +802,7 @@ export function OnboardingCard({
         {!item.expedienteId && item.recibiFirmadoEn ? (
           <section aria-label="Manual del cliente" className="space-y-2 border-t pt-2">
             {manualState === 'loading' ? (
-              <p role="status" className="text-sm">
-                Comprobando manual…
-              </p>
+              <output className="block text-sm">Comprobando manual…</output>
             ) : null}
             {manualState === 'error' ? (
               <>
@@ -1826,31 +1756,34 @@ function TextField({
 }
 
 function OnboardingList({
-  items,
-  contactosPorId,
-  miembrosPorId,
+  tarjetas,
 }: {
-  items: OnboardingPersistido[]
-  contactosPorId: Map<string, ContactoPersistido>
-  miembrosPorId: Map<string, string>
+  tarjetas: Array<{
+    item: OnboardingPersistido
+    cliente: string
+    responsable: string | undefined
+    resumen: ReturnType<typeof resumenOnboarding>
+  }>
 }) {
   return (
     <div className="bg-card divide-y rounded-lg border">
-      {items.map((item) => (
+      {tarjetas.map(({ item, cliente, responsable, resumen }) => (
         <div key={item.id} className="grid gap-2 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
           <div>
-            <p className="text-sm font-semibold">
-              {item.referencia} · {contactName(contactosPorId.get(item.contactoId))}
-            </p>
+            <Link
+              to="/onboarding"
+              search={{ abrir: item.id }}
+              className="text-sm font-semibold hover:underline"
+            >
+              {item.referencia} · {cliente}
+            </Link>
             <p className="text-muted-foreground text-sm">{item.asunto}</p>
+            {resumen.siguiente ? <p className="text-sm">{resumen.siguiente}</p> : null}
           </div>
-          <div className="text-muted-foreground text-sm">
-            {nombreResponsableOnboarding(
-              item.responsableId,
-              miembrosPorId.get(item.responsableId ?? ''),
-            )}
-          </div>
-          <Badge variant="secondary">{FASE_ONBOARDING_LABEL[item.fase]}</Badge>
+          {responsable ? <div className="text-muted-foreground text-sm">{responsable}</div> : null}
+          <Badge className="self-start" variant="secondary">
+            {COLUMNA_ONBOARDING_LABEL[resumen.columna]}
+          </Badge>
         </div>
       ))}
     </div>
