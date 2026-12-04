@@ -53,6 +53,7 @@ import { useOnboardings } from '@/features/onboarding'
 import { useTareasPersistentes } from '@/features/tareas'
 import type { MemberRole } from '@/shared/infrastructure/supabase'
 
+import { spanishDocumentWarning } from '../application/contact-validation'
 import { requiredDocumentsForContact } from '../application/lead-document-requirements'
 import { ContactBankingTab } from './contact-banking-tab'
 import { CONTACT_ORIGINS } from './contact-origins'
@@ -85,6 +86,10 @@ export function ContactDetail({
   onSelectTab?: ((tab: ContactTab) => void) | undefined
 }) {
   const [localTab, setLocalTab] = useState<ContactTab>('summary')
+  const [documentDraft, setDocumentDraft] = useState<{ contactId: string; value: string } | null>(
+    null,
+  )
+  const [confirmedDocument, setConfirmedDocument] = useState('')
   const activeTab = activeTabProp ?? localTab
   const setActiveTab = onSelectTab ?? setLocalTab
   const session = useAuthSession()
@@ -153,10 +158,21 @@ export function ContactDetail({
     notaDesdeRemota,
   )
   const latestNotes = notes.filter((note) => note.estado === 'activa').slice(0, 3)
+  const editedDocument = documentDraft?.contactId === contactId ? documentDraft.value : contact.nif
+  const documentWarning =
+    editedDocument.trim() === contact.nif ? null : spanishDocumentWarning(editedDocument)
+  const isDocumentConfirmed =
+    confirmedDocument === editedDocument.trim() && documentDraft?.contactId === contactId
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
+    const taxId = text(data, 'taxId')
+    const warning = taxId !== contact.nif ? spanishDocumentWarning(taxId) : null
+    if (warning && !isDocumentConfirmed) {
+      toast.error(`${warning} Confirma el documento para continuar.`)
+      return
+    }
     const changed: ContactoPersistido = {
       ...contact,
       nombre: text(data, 'name'),
@@ -167,7 +183,7 @@ export function ContactDetail({
       partidoJudicial: text(data, 'courtDistrict'),
       organismo: text(data, 'body'),
       unidadAdministrativa: text(data, 'administrativeUnit'),
-      nif: text(data, 'taxId'),
+      nif: taxId,
       nacimiento: text(data, 'birthDate'),
       email: text(data, 'email'),
       email2: text(data, 'email2'),
@@ -188,6 +204,8 @@ export function ContactDetail({
     }
     try {
       await update.mutateAsync({ contacto: changed, version: contact.version })
+      setDocumentDraft(null)
+      setConfirmedDocument('')
       toast.success('Contacto actualizado.')
       setActiveTab('summary')
     } catch (error) {
@@ -660,7 +678,41 @@ export function ContactDetail({
                       />
                     </>
                   ) : null}
-                  <Field name="taxId" label="NIF / CIF" value={contact.nif} />
+                  <div className="space-y-2">
+                    <Label htmlFor="contact-taxId">NIF / CIF</Label>
+                    <Input
+                      id="contact-taxId"
+                      name="taxId"
+                      value={editedDocument}
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      aria-describedby={documentWarning ? 'contact-taxId-warning' : undefined}
+                      aria-invalid={Boolean(documentWarning && !isDocumentConfirmed)}
+                      onChange={(event) => {
+                        setDocumentDraft({ contactId, value: event.target.value })
+                        setConfirmedDocument('')
+                      }}
+                    />
+                    {documentWarning ? (
+                      <div className="text-destructive space-y-2 text-sm">
+                        <output id="contact-taxId-warning" className="block">
+                          {documentWarning}
+                        </output>
+                        <label className="flex items-start gap-2">
+                          <input
+                            type="checkbox"
+                            checked={isDocumentConfirmed}
+                            onChange={(event) =>
+                              setConfirmedDocument(
+                                event.target.checked ? editedDocument.trim() : '',
+                              )
+                            }
+                          />
+                          Confirmo que deseo guardar este documento igualmente.
+                        </label>
+                      </div>
+                    ) : null}
+                  </div>
                   <Field
                     name="birthDate"
                     label="Fecha de nacimiento"

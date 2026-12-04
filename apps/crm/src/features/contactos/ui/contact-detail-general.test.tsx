@@ -133,6 +133,40 @@ describe('Datos generales del contacto', () => {
     )
   })
 
+  it('avisa de cambios sospechosos y pide volver a confirmar si cambia el documento', async () => {
+    mocks.contact = { ...mocks.contact, nif: '78882' }
+    render(<ContactDetail contactId="contact-1" activeTab="general" />)
+    const document = screen.getByLabelText('NIF / CIF')
+    fireEvent.change(document, { target: { value: '78883' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(screen.getByText(/documento parece incompleto/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('checkbox', { name: /Confirmo que deseo guardar/ }))
+    fireEvent.change(document, { target: { value: '78884' } })
+    expect(
+      (screen.getByRole('checkbox', { name: /Confirmo que deseo guardar/ }) as HTMLInputElement)
+        .checked,
+    ).toBe(false)
+    fireEvent.change(document, { target: { value: '12345678Z' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith(
+        expect.objectContaining({ contacto: expect.objectContaining({ nif: '12345678Z' }) }),
+      ),
+    )
+  })
+
+  it('no obliga a corregir un documento histórico para cambiar otros datos', async () => {
+    mocks.contact = { ...mocks.contact, nif: '78882' }
+    render(<ContactDetail contactId="contact-1" activeTab="general" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith(
+        expect.objectContaining({ contacto: expect.objectContaining({ nif: '78882' }) }),
+      ),
+    )
+  })
+
   it('conserva un origen antiguo fuera de las opciones disponibles', async () => {
     mocks.contact = { ...mocks.contact, origen: 'Feria antigua', recommendedById: 'contact-2' }
     render(<ContactDetail contactId="contact-1" activeTab="general" />)

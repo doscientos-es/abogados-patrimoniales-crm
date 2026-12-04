@@ -13,6 +13,13 @@ describe('validación de datos de contacto', () => {
     expect(spanishDocumentWarning('FR12345678901')).toBeNull()
   })
 
+  it('avisa de documentos probablemente incompletos sin hacerlos obligatorios', () => {
+    expect(spanishDocumentWarning('78882')).toMatch(/parece incompleto/)
+    expect(spanishDocumentWarning('X1234567')).toMatch(/parece incompleto/)
+    expect(spanishDocumentWarning('FR12345678901')).toBeNull()
+    expect(spanishDocumentWarning('')).toBeNull()
+  })
+
   it('exige dominio y TLD si se introduce un correo', () => {
     expect(validContactEmail('')).toBe(true)
     expect(validContactEmail('ana@ejemplo.es')).toBe(true)
