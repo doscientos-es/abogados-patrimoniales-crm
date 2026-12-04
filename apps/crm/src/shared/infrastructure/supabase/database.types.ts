@@ -28,6 +28,7 @@ export type Database = {
           updated_at?: string
         }
       >
+      crm_client_manual_versions: Table<ClientManualRow, never, never>
       crm_firm_settings: Table<
         FirmSettingsRow,
         FirmSettingsInsert,
@@ -873,6 +874,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      crm_publish_client_manual: {
+        Args: {
+          target_firm_id: string
+          expected_version: number
+          new_title: string
+          new_body: string
+          new_office_phone: string
+          new_office_email: string
+        }
+        Returns: ClientManualRow
+      }
       crm_log_onboarding_communication: {
         Args: {
           target_onboarding_id: string
@@ -1103,6 +1115,17 @@ export type QuoteEmailTemplateInsert = {
   is_default?: boolean
 }
 export type MemberStatus = 'invited' | 'active' | 'disabled'
+export type ClientManualRow = {
+  firm_id: string
+  version: number
+  title: string
+  body: string
+  office_phone: string
+  office_email: string
+  created_by: string | null
+  created_at: string
+}
+
 export type FirmSettingsRow = {
   firm_id: string
   legal_name: string

@@ -22,6 +22,7 @@ import {
 import { CalendarSettings } from './calendar-settings'
 import { CatalogsSettings } from './catalogs-settings'
 import { ChangelogSettings } from './changelog-settings'
+import { ClientManualSettings } from './client-manual-settings'
 import { DriveSettings } from './drive-settings'
 import { JudicialCourtsCatalog } from './judicial-courts-catalog'
 import { TeamAccess } from './team-access'
@@ -107,6 +108,7 @@ export const SETTINGS_TABS = [
   'services',
   'blocks',
   'quoteTemplates',
+  'clientManual',
   'drive',
   'changelog',
 ] as const
@@ -240,6 +242,7 @@ export function FirmSettings({
           { id: 'services', label: 'Servicios' },
           { id: 'blocks', label: 'Bloques del encargo' },
           { id: 'quoteTemplates', label: 'Plantillas · Presupuestos' },
+          { id: 'clientManual', label: 'Manual del cliente' },
           { id: 'drive', label: 'Conexiones' },
           { id: 'changelog', label: 'Novedades' },
         ]}
@@ -250,6 +253,9 @@ export function FirmSettings({
       {tab === 'services' ? <QuoteCatalogAdmin kind="services" /> : null}
       {tab === 'blocks' ? <QuoteCatalogAdmin kind="blocks" /> : null}
       {tab === 'quoteTemplates' ? <QuoteCatalogAdmin kind="templates" /> : null}
+      {tab === 'clientManual' && firmId ? (
+        <ClientManualSettings firmId={firmId} canPublish={canEditFirm} />
+      ) : null}
 
       {tab === 'firm' ? (
         <Card className="border-border/80 shadow-sm">
