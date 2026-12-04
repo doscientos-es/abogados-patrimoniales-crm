@@ -72,6 +72,7 @@ import { NoNextActionWarning } from '@/features/crm/ui/no-next-action-warning'
 import { QuoteAcceptancePanel } from '@/features/crm/ui/quote-acceptance-panel'
 import { QuoteEditor } from '@/features/crm/ui/quote-editor'
 import { QuoteSendPanel } from '@/features/crm/ui/quote-send-panel'
+import { LeadOnboardingPanel } from '@/features/onboarding/ui/lead-onboarding-panel'
 import { useTareasPersistentes, type TareaPersistida } from '@/features/tareas'
 import type { OpportunityStage } from '@/shared/infrastructure/supabase'
 
@@ -87,11 +88,12 @@ export type LeadDetailTab =
   | 'sent'
   | 'documents'
   | 'acceptance'
+  | 'onboarding'
   | 'history'
 
 function isLeadTab(tab: unknown): tab is LeadDetailTab {
   if (typeof tab !== 'string') return false
-  if (tab === 'engagement') return true
+  if (tab === 'sent' || tab === 'acceptance') return true
   return LEAD_DETAIL_TABS.some((candidate) => candidate.id === tab)
 }
 
@@ -101,14 +103,25 @@ const LEAD_DETAIL_TABS: ReadonlyArray<{ id: LeadDetailTab; label: string }> = [
   { id: 'firstMeeting', label: 'Citas' },
   { id: 'qualification', label: 'Cualificación' },
   { id: 'quote', label: 'Presupuesto' },
-  { id: 'sent', label: 'Enviar al cliente' },
-  { id: 'acceptance', label: 'Validación y aceptación' },
+  { id: 'onboarding', label: 'Onboarding' },
   { id: 'tasks', label: 'Tareas' },
   { id: 'communications', label: 'Comunicaciones' },
   { id: 'notes', label: 'Notas internas' },
   { id: 'documents', label: 'Documentación' },
   { id: 'history', label: 'Histórico' },
 ]
+
+type QuoteTab = 'quote' | 'sent' | 'acceptance'
+
+const QUOTE_DETAIL_TABS: ReadonlyArray<{ id: QuoteTab; label: string }> = [
+  { id: 'quote', label: 'Presupuesto' },
+  { id: 'sent', label: 'Envío' },
+  { id: 'acceptance', label: 'Validación y aceptación' },
+]
+
+function isQuoteTab(tab: LeadDetailTab): tab is QuoteTab {
+  return tab === 'quote' || tab === 'sent' || tab === 'acceptance'
+}
 
 export const Route = createFileRoute('/oportunidades/$id')({
   validateSearch: (
@@ -161,6 +174,7 @@ function FichaOportunidadPage() {
   const tareas = useTareasPersistentes(firmId)
   const actualizar = useActualizarOportunidad(firmId)
   const activeTab: LeadDetailTab = isLeadTab(tab) ? tab : 'summary'
+  const mainTab = isQuoteTab(activeTab) ? 'quote' : activeTab
   const [autoQuote, setAutoQuote] = useState(false)
   const setActiveTab = (nextTab: LeadDetailTab) => {
     void navigate({ search: { tab: nextTab === 'summary' ? undefined : nextTab } })
@@ -331,9 +345,9 @@ function FichaOportunidadPage() {
       ) : null}
       <LeadDetailTabs activeTab={activeTab} onSelectTab={setActiveTab} />
       <section
-        id={`lead-detail-panel-${activeTab}`}
+        id={`lead-detail-panel-${mainTab}`}
         role="tabpanel"
-        aria-labelledby={`lead-detail-tab-${activeTab}`}
+        aria-labelledby={`lead-detail-tab-${mainTab}`}
       >
         {activeTab === 'summary' ? (
           <div className="space-y-4">
@@ -434,74 +448,96 @@ function FichaOportunidadPage() {
         {activeTab === 'notes' ? (
           <LeadWorkspace opportunity={data} firmId={membership.data.firmId} section="notes" />
         ) : null}
-        {activeTab === 'quote' ? (
-          <QuoteEditor
-            key={data.id}
-            firmId={membership.data.firmId}
-            opportunity={data}
-            cliente={{
-              nombre: contactName(contacto.data),
-              email: contacto.data?.email ?? '',
-              ...(contacto.data?.nif ? { nif: contacto.data.nif } : {}),
-            }}
-            canEdit={!data.archivadoEn && data.fase !== 'lost'}
-            autoCrear={autoQuote}
-            onAutoCrearHecho={() => setAutoQuote(false)}
-          />
-        ) : null}
-        {activeTab === 'sent' ? (
-          <QuoteSendPanel
-            firmId={membership.data.firmId}
-            opportunity={data}
-            nombrePila={contacto.data?.tipoPersona === 'Persona física' ? contacto.data.nombre : ''}
-            cliente={{
-              nombre: contactName(contacto.data),
-              email: contacto.data?.email ?? '',
-              ...(contacto.data?.nif ? { nif: contacto.data.nif } : {}),
-            }}
-            canEdit={!data.archivadoEn}
-          />
-        ) : null}
         {activeTab === 'documents' ? (
           <LeadWorkspace opportunity={data} firmId={membership.data.firmId} section="documents" />
         ) : null}
         {activeTab === 'history' ? (
           <LeadWorkspace opportunity={data} firmId={membership.data.firmId} section="history" />
         ) : null}
-        {activeTab === 'acceptance' ? (
+        {activeTab === 'onboarding' ? (
+          <LeadOnboardingPanel firmId={membership.data.firmId} opportunity={data} />
+        ) : null}
+        {isQuoteTab(activeTab) ? (
           <div className="space-y-4">
-            <PendingFirstMeetingWarning
-              opportunityId={data.id}
-              tasks={tareas.data ?? []}
-              tasksError={tareas.isError}
-              onReview={() => setActiveTab('firstMeeting')}
+            <UnderlineTabs
+              idPrefix="lead-quote-tab"
+              panelIdPrefix="lead-quote-panel"
+              items={QUOTE_DETAIL_TABS.map(({ id, label }) => ({ id, label }))}
+              value={activeTab}
+              onChange={setActiveTab}
             />
-            <QuoteAcceptancePanel
-              firmId={membership.data.firmId}
-              opportunity={data}
-              cliente={{
-                nombre: contactName(contacto.data),
-                email: contacto.data?.email ?? '',
-                ...(contacto.data?.nif ? { nif: contacto.data.nif } : {}),
-              }}
-              canEdit={!data.archivadoEn}
-              onIrPresupuesto={() => setActiveTab('quote')}
-            />
-            {!data.archivadoEn ? (
-              <>
-                <OpportunityTransitionCard
-                  key={`${data.id}-${data.version}`}
-                  opportunityId={data.id}
-                  firmId={firmId}
-                  stage={data.fase}
+            <div
+              id={`lead-quote-panel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`lead-quote-tab-${activeTab}`}
+            >
+              {activeTab === 'quote' ? (
+                <QuoteEditor
+                  key={data.id}
+                  firmId={membership.data.firmId}
+                  opportunity={data}
+                  cliente={{
+                    nombre: contactName(contacto.data),
+                    email: contacto.data?.email ?? '',
+                    ...(contacto.data?.nif ? { nif: contacto.data.nif } : {}),
+                  }}
+                  canEdit={!data.archivadoEn && data.fase !== 'lost'}
+                  autoCrear={autoQuote}
+                  onAutoCrearHecho={() => setAutoQuote(false)}
                 />
-                <OpportunityArchiveCard
-                  opportunityId={data.id}
-                  version={data.version}
-                  firmId={firmId}
+              ) : null}
+              {activeTab === 'sent' ? (
+                <QuoteSendPanel
+                  firmId={membership.data.firmId}
+                  opportunity={data}
+                  nombrePila={
+                    contacto.data?.tipoPersona === 'Persona física' ? contacto.data.nombre : ''
+                  }
+                  cliente={{
+                    nombre: contactName(contacto.data),
+                    email: contacto.data?.email ?? '',
+                    ...(contacto.data?.nif ? { nif: contacto.data.nif } : {}),
+                  }}
+                  canEdit={!data.archivadoEn}
                 />
-              </>
-            ) : null}
+              ) : null}
+              {activeTab === 'acceptance' ? (
+                <div className="space-y-4">
+                  <PendingFirstMeetingWarning
+                    opportunityId={data.id}
+                    tasks={tareas.data ?? []}
+                    tasksError={tareas.isError}
+                    onReview={() => setActiveTab('firstMeeting')}
+                  />
+                  <QuoteAcceptancePanel
+                    firmId={membership.data.firmId}
+                    opportunity={data}
+                    cliente={{
+                      nombre: contactName(contacto.data),
+                      email: contacto.data?.email ?? '',
+                      ...(contacto.data?.nif ? { nif: contacto.data.nif } : {}),
+                    }}
+                    canEdit={!data.archivadoEn}
+                    onIrPresupuesto={() => setActiveTab('quote')}
+                  />
+                  {!data.archivadoEn ? (
+                    <>
+                      <OpportunityTransitionCard
+                        key={`${data.id}-${data.version}`}
+                        opportunityId={data.id}
+                        firmId={firmId}
+                        stage={data.fase}
+                      />
+                      <OpportunityArchiveCard
+                        opportunityId={data.id}
+                        version={data.version}
+                        firmId={firmId}
+                      />
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           </div>
         ) : null}
       </section>
@@ -822,7 +858,7 @@ export function LeadDetailTabs({
       idPrefix="lead-detail-tab"
       panelIdPrefix="lead-detail-panel"
       items={LEAD_DETAIL_TABS.map(({ id, label }) => ({ id, label }))}
-      value={activeTab}
+      value={isQuoteTab(activeTab) ? 'quote' : activeTab}
       onChange={onSelectTab}
     />
   )
