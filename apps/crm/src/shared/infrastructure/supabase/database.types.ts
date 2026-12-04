@@ -874,6 +874,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      crm_fill_case_from_accepted_lead: {
+        Args: { target_case_id: string; confirmed_plan?: string }
+        Returns: Json
+      }
       crm_matter_economy: {
         Args: { target_kind: string; target_id: string }
         Returns: Json
