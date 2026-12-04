@@ -39,6 +39,7 @@ export function useApplyOnboardingReceipt(firmId: string | undefined) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['onboarding-receipts', firmId] })
       void queryClient.invalidateQueries({ queryKey: ['crm', 'facturas', firmId] })
+      void queryClient.invalidateQueries({ queryKey: ['matter-economy', firmId] })
       void queryClient.invalidateQueries({ queryKey: ['onboarding-events', firmId] })
     },
   })

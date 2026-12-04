@@ -165,6 +165,7 @@ function useFacturaMutation<TInput>(
     mutationFn: async (input: TInput) => ejecutar(despachoActivo(firmId), input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['crm', 'facturas', firmId] })
+      void queryClient.invalidateQueries({ queryKey: ['matter-economy', firmId] })
     },
   })
 }

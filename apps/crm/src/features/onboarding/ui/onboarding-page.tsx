@@ -64,6 +64,7 @@ import {
 } from '@/features/crm/application/matter-nature'
 import { useExpedientesPersistentes } from '@/features/expedientes'
 import { METODOS_COBRO, METODO_COBRO_LABEL } from '@/features/facturacion/application/factura-ciclo'
+import { MatterEconomyPanel } from '@/features/facturacion/ui/matter-economy-panel'
 import {
   COLUMNAS_ONBOARDING,
   COLUMNA_ONBOARDING_LABEL,
@@ -325,6 +326,12 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
           />
         </div>
       )}
+
+      {abrir && items[0] ? (
+        <div className="mb-5">
+          <MatterEconomyPanel firmId={firmId} scope="onboarding" id={items[0].id} />
+        </div>
+      ) : null}
 
       {onboardings.isError || eventos.isError || leadsCompletos.isError ? (
         <p role="alert" className="text-destructive mb-4 text-sm">

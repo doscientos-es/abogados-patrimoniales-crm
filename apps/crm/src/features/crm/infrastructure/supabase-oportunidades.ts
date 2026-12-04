@@ -380,6 +380,7 @@ export function useActualizarDetallesOportunidad(firmId: string | undefined) {
       return saved
     },
     onSuccess: (oportunidad) => {
+      void queryClient.invalidateQueries({ queryKey: ['matter-economy', firmId] })
       queryClient.setQueryData(['crm', 'oportunidades', firmId, oportunidad.id], oportunidad)
       void queryClient.invalidateQueries({
         queryKey: ['crm', 'oportunidades', firmId],
@@ -421,6 +422,7 @@ export function useRegistrarProformaEnviada(firmId: string | undefined) {
       return oportunidadFromRow(data as unknown as OpportunityRow)
     },
     onSuccess: (saved) => {
+      void queryClient.invalidateQueries({ queryKey: ['matter-economy', firmId] })
       queryClient.setQueryData(['crm', 'oportunidades', firmId, saved.id], saved)
       void queryClient.invalidateQueries({ queryKey: ['crm', 'oportunidades', firmId] })
       void queryClient.invalidateQueries({ queryKey: ['crm', 'oportunidades-completas', firmId] })

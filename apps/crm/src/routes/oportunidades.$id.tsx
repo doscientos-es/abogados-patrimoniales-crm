@@ -72,6 +72,7 @@ import { NoNextActionWarning } from '@/features/crm/ui/no-next-action-warning'
 import { QuoteAcceptancePanel } from '@/features/crm/ui/quote-acceptance-panel'
 import { QuoteEditor } from '@/features/crm/ui/quote-editor'
 import { QuoteSendPanel } from '@/features/crm/ui/quote-send-panel'
+import { MatterEconomyPanel } from '@/features/facturacion/ui/matter-economy-panel'
 import { LeadOnboardingPanel } from '@/features/onboarding/ui/lead-onboarding-panel'
 import { useTareasPersistentes, type TareaPersistida } from '@/features/tareas'
 import type { OpportunityStage } from '@/shared/infrastructure/supabase'
@@ -89,6 +90,7 @@ export type LeadDetailTab =
   | 'documents'
   | 'acceptance'
   | 'onboarding'
+  | 'economic'
   | 'history'
 
 function isLeadTab(tab: unknown): tab is LeadDetailTab {
@@ -104,6 +106,7 @@ const LEAD_DETAIL_TABS: ReadonlyArray<{ id: LeadDetailTab; label: string }> = [
   { id: 'qualification', label: 'Cualificación' },
   { id: 'quote', label: 'Presupuesto' },
   { id: 'onboarding', label: 'Onboarding' },
+  { id: 'economic', label: 'Económico' },
   { id: 'tasks', label: 'Tareas' },
   { id: 'communications', label: 'Comunicaciones' },
   { id: 'notes', label: 'Notas internas' },
@@ -453,6 +456,9 @@ function FichaOportunidadPage() {
         ) : null}
         {activeTab === 'history' ? (
           <LeadWorkspace opportunity={data} firmId={membership.data.firmId} section="history" />
+        ) : null}
+        {activeTab === 'economic' ? (
+          <MatterEconomyPanel firmId={membership.data.firmId} scope="lead" id={data.id} />
         ) : null}
         {activeTab === 'onboarding' ? (
           <LeadOnboardingPanel firmId={membership.data.firmId} opportunity={data} />

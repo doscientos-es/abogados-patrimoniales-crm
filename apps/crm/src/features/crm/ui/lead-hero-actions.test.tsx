@@ -175,7 +175,7 @@ describe('LeadHeroActions', () => {
     const onSelectTab = vi.fn()
     render(<LeadDetailTabs activeTab="summary" onSelectTab={onSelectTab} />)
 
-    expect(screen.getAllByRole('tab')).toHaveLength(11)
+    expect(screen.getAllByRole('tab')).toHaveLength(12)
     expect(screen.getByRole('tab', { name: 'Resumen' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('tab', { name: 'Contacto' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Presupuesto' })).toBeTruthy()

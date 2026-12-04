@@ -50,6 +50,9 @@ vi.mock('@/features/crm', () => ({
   useOportunidadesCompletas: () => ({ ...mocks.empty(), data: mocks.leads }),
   useRefrescoTablerosEnVivo: vi.fn(),
 }))
+vi.mock('@/features/facturacion/ui/matter-economy-panel', () => ({
+  MatterEconomyPanel: () => null,
+}))
 vi.mock('@/features/expedientes', () => ({ useExpedientesPersistentes: mocks.empty }))
 vi.mock('@/features/tareas', () => ({ useCrearTarea: mocks.mutation }))
 vi.mock('@/features/onboarding/ui/payment-evidence', () => ({
