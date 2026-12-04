@@ -175,17 +175,26 @@ describe('LeadHeroActions', () => {
     const onSelectTab = vi.fn()
     render(<LeadDetailTabs activeTab="summary" onSelectTab={onSelectTab} />)
 
-    expect(screen.getAllByRole('tab')).toHaveLength(12)
+    expect(screen.getAllByRole('tab')).toHaveLength(11)
     expect(screen.getByRole('tab', { name: 'Resumen' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('tab', { name: 'Contacto' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Presupuesto' })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'Enviar al cliente' })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'Validación y aceptación' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Onboarding' })).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: 'Validación y aceptación' })).toBeNull()
     expect(screen.getByRole('tab', { name: 'Documentación' })).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Citas' }))
     expect(onSelectTab).toHaveBeenCalledWith('firstMeeting')
     fireEvent.click(screen.getByRole('tab', { name: 'Tareas' }))
     expect(onSelectTab).toHaveBeenCalledWith('tasks')
+  })
+
+  it('keeps Presupuesto selected for old shipment and acceptance links', () => {
+    const { rerender } = render(<LeadDetailTabs activeTab="sent" onSelectTab={vi.fn()} />)
+    const quote = () =>
+      screen.getByRole('tab', { name: 'Presupuesto' }).getAttribute('aria-selected')
+    expect(quote()).toBe('true')
+    rerender(<LeadDetailTabs activeTab="acceptance" onSelectTab={vi.fn()} />)
+    expect(quote()).toBe('true')
   })
 
   it('shows the action, clear matter context and milestones when none are registered', () => {

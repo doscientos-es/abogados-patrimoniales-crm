@@ -52,6 +52,8 @@ const updateCache = (
   queryClient.setQueryData<OnboardingPersistido[]>(['onboardings', firmId], (items) =>
     items?.map((current) => (current.id === item.id ? item : current)),
   )
+  if (item.oportunidadId)
+    queryClient.setQueryData(['onboardings', firmId, 'opportunity', item.oportunidadId], item)
 }
 
 export function useOnboardings(firmId: string | undefined) {
@@ -68,6 +70,25 @@ export function useOnboardings(firmId: string | undefined) {
         .order('phase_changed_on')
       if (error) throw error
       return data.map(onboardingFromRow)
+    },
+  })
+}
+
+export function useOnboardingDelLead(firmId: string | undefined, opportunityId: string) {
+  return useQuery({
+    queryKey: ['onboardings', firmId, 'opportunity', opportunityId],
+    enabled: Boolean(firmId && opportunityId),
+    queryFn: async (): Promise<OnboardingPersistido | null> => {
+      const client = getSupabaseBrowserClient()
+      if (!client || !firmId) throw new Error('No hay un despacho activo.')
+      const { data, error } = await client
+        .from('crm_onboardings')
+        .select('*')
+        .eq('firm_id', firmId)
+        .eq('opportunity_id', opportunityId)
+        .maybeSingle()
+      if (error) throw error
+      return data ? onboardingFromRow(data) : null
     },
   })
 }
@@ -112,11 +133,14 @@ export function useCrearOnboarding(firmId: string | undefined) {
       if (error) throw error
       return onboardingFromRow(data)
     },
-    onSuccess: (item) =>
+    onSuccess: (item) => {
       queryClient.setQueryData<OnboardingPersistido[]>(['onboardings', firmId], (items) => [
         item,
         ...(items ?? []),
-      ]),
+      ])
+      if (item.oportunidadId)
+        queryClient.setQueryData(['onboardings', firmId, 'opportunity', item.oportunidadId], item)
+    },
   })
 }
 

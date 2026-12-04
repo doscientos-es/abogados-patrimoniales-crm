@@ -48,7 +48,7 @@ import {
 import { ProformaCard } from '@/features/crm/ui/proforma-card'
 import { documentoHtml, imprimir, type Cliente } from '@/features/crm/ui/quote-document'
 import { QuoteFollowupCard } from '@/features/crm/ui/quote-followup-card'
-import { useCrearOnboarding, useOnboardings } from '@/features/onboarding'
+import { useCrearOnboarding, useOnboardingDelLead } from '@/features/onboarding'
 import { useCompletarTarea, useTareaPorId } from '@/features/tareas'
 import { getSupabaseBrowserClient, type Json } from '@/shared/infrastructure/supabase'
 
@@ -86,7 +86,7 @@ export function QuoteAcceptancePanel({
   const session = useAuthSession()
   const userId = session.status === 'signed-in' ? session.user.id : null
   const save = useActualizarDetallesOportunidad(firmId)
-  const onboardings = useOnboardings(firmId)
+  const onboardingQuery = useOnboardingDelLead(firmId, opportunity.id)
   const createOnboarding = useCrearOnboarding(firmId)
   const registerProformaSent = useRegistrarProformaEnviada(firmId)
   const completeTask = useCompletarTarea(firmId)
@@ -104,7 +104,7 @@ export function QuoteAcceptancePanel({
         ) ?? null)
   const snapshot = sent ? copiaEnviada(sent) : null
   const acceptanceDescription = describirAceptacion(acceptance)
-  const onboarding = onboardings.data?.find((item) => item.oportunidadId === opportunity.id)
+  const onboarding = onboardingQuery.data
   const tracking = rec(details['seguimientoCliente'])
   const taskId = tareaSeguimientoVigente(opportunity.detalles)?.tareaId
   const followupTask = useTareaPorId(firmId, taskId)
@@ -257,7 +257,8 @@ export function QuoteAcceptancePanel({
           )
         }
       }
-      await startOnboarding(saved)
+      const latestOnboarding = await onboardingQuery.refetch()
+      if (!latestOnboarding.isError && !latestOnboarding.data) await startOnboarding(saved)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudo registrar la aceptación.')
     } finally {
@@ -500,7 +501,7 @@ export function QuoteAcceptancePanel({
           client={snapshot?.instantanea?.cliente ?? cliente}
           matter={snapshot?.asunto ?? opportunity.titulo}
           canEdit={canEdit && opportunity.fase === 'won'}
-          busy={save.isPending || registerProformaSent.isPending || onboardings.isPending}
+          busy={save.isPending || registerProformaSent.isPending || onboardingQuery.isPending}
           onSave={saveProforma}
         />
       ) : null}
