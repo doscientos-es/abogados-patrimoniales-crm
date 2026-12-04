@@ -79,6 +79,7 @@ import { AgendaSection, NextAgendaBanner } from './case-agenda'
 import { CaseDocumentsSection } from './case-documents-section'
 import { ExpensesBlock } from './case-expenses-block'
 import { ExtraWorkBlock, useEconomiaTotals } from './case-extra-work-block'
+import { CaseFillFromLead } from './case-fill-from-lead'
 import { WorkstreamDetailDialog, workstreamStatusLabel } from './workstream-detail-dialog'
 
 export type CaseDetailTab =
@@ -260,6 +261,16 @@ export function CaseDetail({
                 setLocalTab('deadlines')
                 onSelectTab?.('deadlines')
               }}
+            />
+          </div>
+        ) : null}
+        {activeTab === 'summary' && firmId ? (
+          <div className="mb-4 empty:hidden">
+            <CaseFillFromLead
+              key={item.id}
+              firmId={firmId}
+              caseId={item.id}
+              enabled={!item.area.trim() || lineas.length === 0}
             />
           </div>
         ) : null}
