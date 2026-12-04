@@ -302,6 +302,57 @@ export function useTraspasoOnboarding(firmId: string | undefined) {
   })
 }
 
+export function useManualVigente(firmId: string | undefined) {
+  return useQuery({
+    queryKey: ['client-manual', firmId, 'latest'],
+    enabled: Boolean(firmId),
+    queryFn: async () => {
+      const client = getSupabaseBrowserClient()
+      if (!client || !firmId) throw new Error('No hay un despacho activo.')
+      const result = await client
+        .from('crm_client_manual_versions')
+        .select('*')
+        .eq('firm_id', firmId)
+        .order('version', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (result.error) throw new Error(result.error.message)
+      return result.data
+    },
+  })
+}
+
+export function useRegistrarEntregaManual(firmId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      onboardingId: string
+      onboardingVersion: number
+      manualVersion: number
+      fecha: string
+      medio: string
+    }) => {
+      const client = getSupabaseBrowserClient()
+      if (!client || !firmId) throw new Error('No hay un despacho activo.')
+      const result = await client.rpc('crm_record_client_manual_delivery', {
+        target_onboarding_id: input.onboardingId,
+        target_expected_version: input.onboardingVersion,
+        manual_version: input.manualVersion,
+        delivered_on: input.fecha,
+        delivery_channel: input.medio,
+      })
+      if (result.error) throw new Error(result.error.message)
+      return onboardingFromRow(result.data)
+    },
+    onSuccess: (item) => {
+      if (!firmId) return
+      updateCache(queryClient, firmId, item)
+      void queryClient.invalidateQueries({ queryKey: ['onboardings', firmId] })
+      void queryClient.invalidateQueries({ queryKey: ['onboarding-events', firmId] })
+    },
+  })
+}
+
 export function useAbrirExpedienteDesdeOnboarding(firmId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
