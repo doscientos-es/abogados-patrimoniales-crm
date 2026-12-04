@@ -6,6 +6,7 @@ declare
   outsider uuid:=gen_random_uuid(); invited uuid:=gen_random_uuid();
   onboarding public.crm_onboardings; opened public.crm_cases;
   v integer; wrong_recipient uuid;
+  business_today date := (now() at time zone 'Europe/Madrid')::date;
 begin
   insert into auth.users(id,email)
   select actor, actor::text||'@test.invalid' from unnest(array[author,receiver,colleague,outsider,invited]) actor;
@@ -25,8 +26,9 @@ begin
   exception when others then
     if sqlerrm not like 'El traspaso requiere pago cotejado%' then raise; end if;
   end;
-  update public.crm_onboardings set payment_confirmed_on=current_date,phase='payment'
-    where id=onboarding.id returning * into onboarding;
+  select * into onboarding from public.crm_confirm_onboarding_receipt(
+    onboarding.id,onboarding.version,100,business_today,'transfer',''
+  );
   begin
     perform public.crm_open_onboarding_case(onboarding.id,onboarding.version,'Asunto ficticio','','','extrajudicial','medium',author,'','');
     raise exception 'Se ha permitido abrir sin RECIBÍ';
@@ -77,14 +79,14 @@ begin
     if sqlerrm <> 'Registra la entrega del manual antes de abrir el expediente' then raise; end if;
   end;
   begin
-    perform public.crm_record_client_manual_delivery(onboarding.id,onboarding.version,2,current_date,'email');
+    perform public.crm_record_client_manual_delivery(onboarding.id,onboarding.version,2,business_today,'email');
     raise exception 'Se registró una versión inexistente';
   exception when others then
     if sqlerrm <> 'La versión del manual no está disponible en este despacho' then raise; end if;
   end;
   v:=onboarding.version;
-  select * into onboarding from public.crm_record_client_manual_delivery(onboarding.id,v,1,current_date,'email');
-  perform public.crm_record_client_manual_delivery(onboarding.id,v,1,current_date,'email');
+  select * into onboarding from public.crm_record_client_manual_delivery(onboarding.id,v,1,business_today,'email');
+  perform public.crm_record_client_manual_delivery(onboarding.id,v,1,business_today,'email');
   if (select count(*) from public.crm_onboarding_events where onboarding_id=onboarding.id
       and event_type='manual_delivery_recorded' and actor_id=author)<>1 then
     raise exception 'Debe constar un único evento de entrega con su actor';
