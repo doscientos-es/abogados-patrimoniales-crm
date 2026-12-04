@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react'
 
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -8,11 +8,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import type { QuitarIntervinienteInput } from "@/features/expedientes/application/case-types";
-import type { RemovalImpact } from "@/features/expedientes/application/participant-tree";
+} from '@/components/ui/dialog'
+import type { QuitarIntervinienteInput } from '@/features/expedientes/application/case-types'
+import type { RemovalImpact } from '@/features/expedientes/application/participant-tree'
 
-type Person = { id: string };
+type Person = { id: string }
 
 /**
  * Confirma la retirada de un interviniente. Si tiene profesionales o vínculos remitidos,
@@ -26,38 +26,38 @@ export function CaseParticipantRemovalDialog<T extends Person>({
   onCancel,
   onConfirm,
 }: {
-  target: T | null;
-  impact: RemovalImpact<T>;
-  nameOf: (row: T) => string;
-  pending: boolean;
-  onCancel: () => void;
+  target: T | null
+  impact: RemovalImpact<T>
+  nameOf: (row: T) => string
+  pending: boolean
+  onCancel: () => void
   onConfirm: (
     choice: Pick<
       QuitarIntervinienteInput,
-      "estrategiaHijos" | "destinoPadreId" | "retirarRemitidos"
+      'estrategiaHijos' | 'destinoPadreId' | 'retirarRemitidos'
     >,
-  ) => void;
+  ) => void
 }) {
-  const [strategy, setStrategy] = useState<"retire" | "move">("retire");
-  const [destination, setDestination] = useState("");
-  const [retireLinked, setRetireLinked] = useState(false);
+  const [strategy, setStrategy] = useState<'retire' | 'move'>('retire')
+  const [destination, setDestination] = useState('')
+  const [retireLinked, setRetireLinked] = useState(false)
   useEffect(() => {
-    setStrategy("retire");
-    setDestination("");
-    setRetireLinked(false);
-  }, [target?.id]);
+    setStrategy('retire')
+    setDestination('')
+    setRetireLinked(false)
+  }, [target?.id])
 
-  const hasChildren = impact.children.length > 0;
-  const canMove = hasChildren && impact.destinations.length > 0;
+  const hasChildren = impact.children.length > 0
+  const canMove = hasChildren && impact.destinations.length > 0
   const blocked =
-    (strategy === "move" && hasChildren && !destination) ||
-    (impact.linked.length > 0 && !retireLinked);
+    (strategy === 'move' && hasChildren && !destination) ||
+    (impact.linked.length > 0 && !retireLinked)
 
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>¿Quitar a {target ? nameOf(target) : ""} del expediente?</DialogTitle>
+          <DialogTitle>¿Quitar a {target ? nameOf(target) : ''} del expediente?</DialogTitle>
           <DialogDescription>
             Solo se retira su intervención en este expediente. La persona seguirá en Contactos y en
             los demás asuntos donde intervenga.
@@ -66,18 +66,18 @@ export function CaseParticipantRemovalDialog<T extends Person>({
         {hasChildren ? (
           <fieldset className="grid gap-2 text-sm">
             <legend className="mb-1 font-medium">
-              Tiene{" "}
+              Tiene{' '}
               {impact.children.length === 1
-                ? "un profesional"
+                ? 'un profesional'
                 : `${impact.children.length} profesionales`}
-              : {impact.children.map(nameOf).join(", ")}
+              : {impact.children.map(nameOf).join(', ')}
             </legend>
             <label className="flex items-center gap-2">
               <input
                 type="radio"
                 name="children-strategy"
-                checked={strategy === "retire"}
-                onChange={() => setStrategy("retire")}
+                checked={strategy === 'retire'}
+                onChange={() => setStrategy('retire')}
               />
               Retirarlos también
             </label>
@@ -86,13 +86,13 @@ export function CaseParticipantRemovalDialog<T extends Person>({
                 <input
                   type="radio"
                   name="children-strategy"
-                  checked={strategy === "move"}
-                  onChange={() => setStrategy("move")}
+                  checked={strategy === 'move'}
+                  onChange={() => setStrategy('move')}
                 />
                 Moverlos a otra parte
               </label>
             ) : null}
-            {strategy === "move" ? (
+            {strategy === 'move' ? (
               <select
                 aria-label="Parte de destino"
                 className="border-input bg-background h-9 rounded-md border px-3 text-sm"
@@ -111,7 +111,7 @@ export function CaseParticipantRemovalDialog<T extends Person>({
         ) : null}
         {impact.contacts.length ? (
           <p className="text-muted-foreground text-sm">
-            También se retiran sus contactos asociados: {impact.contacts.map(nameOf).join(", ")}.
+            También se retiran sus contactos asociados: {impact.contacts.map(nameOf).join(', ')}.
           </p>
         ) : null}
         {impact.linked.length ? (
@@ -123,7 +123,7 @@ export function CaseParticipantRemovalDialog<T extends Person>({
               onChange={(event) => setRetireLinked(event.target.checked)}
             />
             <span>
-              Hay vínculos remitidos a este profesional ({impact.linked.map(nameOf).join(", ")}).
+              Hay vínculos remitidos a este profesional ({impact.linked.map(nameOf).join(', ')}).
               Confirmo que también se retiren.
             </span>
           </label>
@@ -137,7 +137,7 @@ export function CaseParticipantRemovalDialog<T extends Person>({
             onClick={() =>
               onConfirm({
                 estrategiaHijos: strategy,
-                destinoPadreId: strategy === "move" && hasChildren ? destination : null,
+                destinoPadreId: strategy === 'move' && hasChildren ? destination : null,
                 retirarRemitidos: retireLinked,
               })
             }
@@ -147,5 +147,5 @@ export function CaseParticipantRemovalDialog<T extends Person>({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

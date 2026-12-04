@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { useRouter } from '@tanstack/react-router'
 import {
   BriefcaseBusiness,
   CheckSquare,
@@ -11,114 +11,112 @@ import {
   StickyNote,
   Target,
   type LucideIcon,
-} from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { useActiveMembership, useAuthSession } from "@/features/auth";
-import { caseStatusLabel } from "@/features/expedientes/application/case-control";
-import { cn } from "@/lib/utils";
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { useActiveMembership, useAuthSession } from '@/features/auth'
+import { caseStatusLabel } from '@/features/expedientes/application/case-control'
+import { cn } from '@/lib/utils'
 
-import { type GlobalSearchResult, useGlobalSearch } from "../application";
+import { type GlobalSearchResult, useGlobalSearch } from '../application'
 
-type PaletteItem = Pick<GlobalSearchResult, "id" | "entity_type" | "title" | "subtitle" | "href">;
-type StoredItem = PaletteItem & { selectedAt: number; visits: number };
+type PaletteItem = Pick<GlobalSearchResult, 'id' | 'entity_type' | 'title' | 'subtitle' | 'href'>
+type StoredItem = PaletteItem & { selectedAt: number; visits: number }
 
 function normalizeSearch(value: string) {
   return value
     .toLocaleLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
 }
 
 function subtitleLabel(item: PaletteItem) {
-  if (item.entity_type !== "case") return item.subtitle;
-  const separator = item.subtitle.lastIndexOf(" · ");
-  if (separator < 0) return item.subtitle;
-  return (
-    item.subtitle.slice(0, separator + 3) + caseStatusLabel(item.subtitle.slice(separator + 3))
-  );
+  if (item.entity_type !== 'case') return item.subtitle
+  const separator = item.subtitle.lastIndexOf(' · ')
+  if (separator < 0) return item.subtitle
+  return item.subtitle.slice(0, separator + 3) + caseStatusLabel(item.subtitle.slice(separator + 3))
 }
 
-const HISTORY_LIMIT = 6;
-const STORAGE_PREFIX = "lex-global-search:v1:";
+const HISTORY_LIMIT = 6
+const STORAGE_PREFIX = 'lex-global-search:v1:'
 
 const MODULES: PaletteItem[] = [
-  { id: "home", entity_type: "module", title: "Inicio", subtitle: "Panel general", href: "/" },
-  { id: "crm", entity_type: "module", title: "CRM", subtitle: "Cockpit comercial", href: "/crm" },
+  { id: 'home', entity_type: 'module', title: 'Inicio', subtitle: 'Panel general', href: '/' },
+  { id: 'crm', entity_type: 'module', title: 'CRM', subtitle: 'Cockpit comercial', href: '/crm' },
   {
-    id: "contacts",
-    entity_type: "module",
-    title: "Contactos",
-    subtitle: "Personas y entidades",
-    href: "/contactos",
+    id: 'contacts',
+    entity_type: 'module',
+    title: 'Contactos',
+    subtitle: 'Personas y entidades',
+    href: '/contactos',
   },
   {
-    id: "opportunities",
-    entity_type: "module",
-    title: "Leads",
-    subtitle: "Pipeline comercial",
-    href: "/oportunidades",
+    id: 'opportunities',
+    entity_type: 'module',
+    title: 'Leads',
+    subtitle: 'Pipeline comercial',
+    href: '/oportunidades',
   },
   {
-    id: "onboarding",
-    entity_type: "module",
-    title: "Onboarding",
-    subtitle: "Altas y aceptación",
-    href: "/onboarding",
+    id: 'onboarding',
+    entity_type: 'module',
+    title: 'Onboarding',
+    subtitle: 'Altas y aceptación',
+    href: '/onboarding',
   },
   {
-    id: "cases",
-    entity_type: "module",
-    title: "Expedientes",
-    subtitle: "Control de asuntos",
-    href: "/expedientes",
+    id: 'cases',
+    entity_type: 'module',
+    title: 'Expedientes',
+    subtitle: 'Control de asuntos',
+    href: '/expedientes',
   },
   {
-    id: "tasks",
-    entity_type: "module",
-    title: "Tareas",
-    subtitle: "Pendientes y plazos",
-    href: "/tareas",
+    id: 'tasks',
+    entity_type: 'module',
+    title: 'Tareas',
+    subtitle: 'Pendientes y plazos',
+    href: '/tareas',
   },
   {
-    id: "documents",
-    entity_type: "module",
-    title: "Documentos",
-    subtitle: "Archivo del despacho",
-    href: "/documentos",
+    id: 'documents',
+    entity_type: 'module',
+    title: 'Documentos',
+    subtitle: 'Archivo del despacho',
+    href: '/documentos',
   },
   {
-    id: "notes",
-    entity_type: "module",
-    title: "Notas internas",
-    subtitle: "Conocimiento compartido",
-    href: "/notas",
+    id: 'notes',
+    entity_type: 'module',
+    title: 'Notas internas',
+    subtitle: 'Conocimiento compartido',
+    href: '/notas',
   },
   {
-    id: "communications",
-    entity_type: "module",
-    title: "Comunicaciones",
-    subtitle: "Conversaciones del despacho",
-    href: "/comunicaciones",
+    id: 'communications',
+    entity_type: 'module',
+    title: 'Comunicaciones',
+    subtitle: 'Conversaciones del despacho',
+    href: '/comunicaciones',
   },
   {
-    id: "billing",
-    entity_type: "module",
-    title: "Facturación",
-    subtitle: "Facturas y cobros",
-    href: "/facturacion",
+    id: 'billing',
+    entity_type: 'module',
+    title: 'Facturación',
+    subtitle: 'Facturas y cobros',
+    href: '/facturacion',
   },
   {
-    id: "settings",
-    entity_type: "module",
-    title: "Configuración",
-    subtitle: "Equipo y preferencias",
-    href: "/configuracion",
+    id: 'settings',
+    entity_type: 'module',
+    title: 'Configuración',
+    subtitle: 'Equipo y preferencias',
+    href: '/configuracion',
   },
-];
+]
 
 const ICONS: Record<string, LucideIcon> = {
   module: LayoutDashboard,
@@ -130,53 +128,53 @@ const ICONS: Record<string, LucideIcon> = {
   document: FileText,
   note: StickyNote,
   invoice: Receipt,
-};
+}
 
 const LABELS: Record<string, string> = {
-  contact: "Contacto",
-  opportunity: "Lead",
-  onboarding: "Onboarding",
-  case: "Expediente",
-  task: "Tarea",
-  document: "Documento",
-  note: "Nota",
-  invoice: "Factura",
-};
+  contact: 'Contacto',
+  opportunity: 'Lead',
+  onboarding: 'Onboarding',
+  case: 'Expediente',
+  task: 'Tarea',
+  document: 'Documento',
+  note: 'Nota',
+  invoice: 'Factura',
+}
 
 function storageKey(firmId: string | undefined) {
-  return `${STORAGE_PREFIX}${firmId ?? "unknown"}`;
+  return `${STORAGE_PREFIX}${firmId ?? 'unknown'}`
 }
 
 function loadStoredItems(firmId: string | undefined): StoredItem[] {
-  if (typeof window === "undefined") return [];
+  if (typeof window === 'undefined') return []
   try {
-    const data: unknown = JSON.parse(window.localStorage.getItem(storageKey(firmId)) ?? "[]");
-    if (!Array.isArray(data)) return [];
+    const data: unknown = JSON.parse(window.localStorage.getItem(storageKey(firmId)) ?? '[]')
+    if (!Array.isArray(data)) return []
     return data.filter(
       (item): item is StoredItem =>
         Boolean(item) &&
-        typeof item === "object" &&
-        typeof item.id === "string" &&
-        typeof item.title === "string" &&
-        typeof item.href === "string" &&
-        typeof item.entity_type === "string" &&
-        typeof item.selectedAt === "number" &&
-        typeof item.visits === "number",
-    );
+        typeof item === 'object' &&
+        typeof item.id === 'string' &&
+        typeof item.title === 'string' &&
+        typeof item.href === 'string' &&
+        typeof item.entity_type === 'string' &&
+        typeof item.selectedAt === 'number' &&
+        typeof item.visits === 'number',
+    )
   } catch {
-    return [];
+    return []
   }
 }
 
 function saveStoredItem(firmId: string | undefined, item: PaletteItem) {
-  const current = loadStoredItems(firmId);
-  const existing = current.find((stored) => stored.id === item.id && stored.href === item.href);
+  const current = loadStoredItems(firmId)
+  const existing = current.find((stored) => stored.id === item.id && stored.href === item.href)
   const next: StoredItem[] = [
     { ...item, selectedAt: Date.now(), visits: (existing?.visits ?? 0) + 1 },
     ...current.filter((stored) => stored.id !== item.id || stored.href !== item.href),
-  ].slice(0, 24);
-  window.localStorage.setItem(storageKey(firmId), JSON.stringify(next));
-  return next;
+  ].slice(0, 24)
+  window.localStorage.setItem(storageKey(firmId), JSON.stringify(next))
+  return next
 }
 
 function CommandRow({
@@ -185,19 +183,19 @@ function CommandRow({
   activeRef,
   onSelect,
 }: {
-  item: PaletteItem;
-  active: boolean;
-  activeRef: RefObject<HTMLButtonElement | null>;
-  onSelect: () => void;
+  item: PaletteItem
+  active: boolean
+  activeRef: RefObject<HTMLButtonElement | null>
+  onSelect: () => void
 }) {
-  const Icon = ICONS[item.entity_type] ?? Search;
+  const Icon = ICONS[item.entity_type] ?? Search
   return (
     <button
       type="button"
       ref={active ? activeRef : undefined}
       className={cn(
-        "focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-2 motion-reduce:transition-none",
-        active ? "bg-accent text-accent-foreground" : "hover:bg-muted/70",
+        'focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-2 motion-reduce:transition-none',
+        active ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/70',
       )}
       onClick={onSelect}
       onMouseMove={() => undefined}
@@ -215,24 +213,24 @@ function CommandRow({
         </span>
       ) : null}
     </button>
-  );
+  )
 }
 
 export function GlobalSearchTrigger({
   onOpen,
   compact = false,
 }: {
-  onOpen: () => void;
-  compact?: boolean;
+  onOpen: () => void
+  compact?: boolean
 }) {
   return (
-    <span className="block w-full" title={compact ? "Buscar en LEX" : undefined}>
+    <span className="block w-full" title={compact ? 'Buscar en LEX' : undefined}>
       <Button
         aria-label="Buscar en LEX"
         aria-haspopup="dialog"
         className={cn(
-          "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-10 w-full min-w-0 gap-2 rounded-lg border border-white/10 bg-white/5 font-normal shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
-          compact ? "justify-center px-0" : "justify-start px-3",
+          'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-10 w-full min-w-0 gap-2 rounded-lg border border-white/10 bg-white/5 font-normal shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]',
+          compact ? 'justify-center px-0' : 'justify-start px-3',
         )}
         variant="ghost"
         onClick={onOpen}
@@ -248,101 +246,101 @@ export function GlobalSearchTrigger({
         ) : null}
       </Button>
     </span>
-  );
+  )
 }
 
 export function GlobalSearch({
   open,
   onOpenChange,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }) {
-  const router = useRouter();
-  const session = useAuthSession();
-  const membership = useActiveMembership(session.user?.id);
-  const firmId = membership.data?.firmId;
-  const [term, setTerm] = useState("");
-  const [debouncedTerm, setDebouncedTerm] = useState("");
-  const [activeIndex, setActiveIndex] = useState(0);
-  const activeRowRef = useRef<HTMLButtonElement>(null);
-  const results = useGlobalSearch(firmId, debouncedTerm);
-  const stored = loadStoredItems(firmId);
+  const router = useRouter()
+  const session = useAuthSession()
+  const membership = useActiveMembership(session.user?.id)
+  const firmId = membership.data?.firmId
+  const [term, setTerm] = useState('')
+  const [debouncedTerm, setDebouncedTerm] = useState('')
+  const [activeIndex, setActiveIndex] = useState(0)
+  const activeRowRef = useRef<HTMLButtonElement>(null)
+  const results = useGlobalSearch(firmId, debouncedTerm)
+  const stored = loadStoredItems(firmId)
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedTerm(term), 180);
-    return () => window.clearTimeout(timer);
-  }, [term]);
+    const timer = window.setTimeout(() => setDebouncedTerm(term), 180)
+    return () => window.clearTimeout(timer)
+  }, [term])
 
   useEffect(() => {
-    if (open) activeRowRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [activeIndex, open]);
+    if (open) activeRowRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [activeIndex, open])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        setActiveIndex(0);
-        onOpenChange(true);
+      if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault()
+        setActiveIndex(0)
+        onOpenChange(true)
       }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onOpenChange]);
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onOpenChange])
 
   const recent = useMemo(
     () => [...stored].sort((a, b) => b.selectedAt - a.selectedAt).slice(0, HISTORY_LIMIT),
     [stored],
-  );
+  )
   const frequent = useMemo(
     () =>
       [...stored]
         .sort((a, b) => b.visits - a.visits || b.selectedAt - a.selectedAt)
         .slice(0, HISTORY_LIMIT),
     [stored],
-  );
-  const hasSearch = term.trim().length >= 2;
+  )
+  const hasSearch = term.trim().length >= 2
   const matchingModules = useMemo(() => {
-    const normalizedTerm = normalizeSearch(term.trim());
+    const normalizedTerm = normalizeSearch(term.trim())
     return MODULES.filter((module) =>
       normalizeSearch(`${module.title} ${module.subtitle}`).includes(normalizedTerm),
-    );
-  }, [term]);
+    )
+  }, [term])
   const groups = hasSearch
     ? [
-        ...(matchingModules.length ? [{ label: "Ir a", items: matchingModules }] : []),
-        { label: "Resultados", items: results.data ?? [] },
+        ...(matchingModules.length ? [{ label: 'Ir a', items: matchingModules }] : []),
+        { label: 'Resultados', items: results.data ?? [] },
       ]
     : [
-        ...(recent.length ? [{ label: "Recientes", items: recent }] : []),
-        ...(frequent.length ? [{ label: "Más visitados", items: frequent }] : []),
-        { label: "Ir a", items: MODULES },
-      ];
-  const selectable = groups.flatMap((group) => group.items);
+        ...(recent.length ? [{ label: 'Recientes', items: recent }] : []),
+        ...(frequent.length ? [{ label: 'Más visitados', items: frequent }] : []),
+        { label: 'Ir a', items: MODULES },
+      ]
+  const selectable = groups.flatMap((group) => group.items)
 
   const select = (item: PaletteItem) => {
-    saveStoredItem(firmId, item);
-    onOpenChange(false);
-    setTerm("");
-    setActiveIndex(0);
-    void router.navigate({ to: item.href as never });
-  };
+    saveStoredItem(firmId, item)
+    onOpenChange(false)
+    setTerm('')
+    setActiveIndex(0)
+    void router.navigate({ to: item.href as never })
+  }
 
   const onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!selectable.length) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const direction = event.key === "ArrowDown" ? 1 : -1;
-      setActiveIndex((index) => (index + direction + selectable.length) % selectable.length);
+    if (!selectable.length) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const direction = event.key === 'ArrowDown' ? 1 : -1
+      setActiveIndex((index) => (index + direction + selectable.length) % selectable.length)
     }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      const item = selectable[activeIndex];
-      if (item) select(item);
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      const item = selectable[activeIndex]
+      if (item) select(item)
     }
-  };
+  }
 
-  let rowIndex = -1;
+  let rowIndex = -1
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -361,8 +359,8 @@ export function GlobalSearch({
             placeholder="Busca contactos, leads, expedientes, documentos…"
             value={term}
             onChange={(event) => {
-              setTerm(event.target.value);
-              setActiveIndex(0);
+              setTerm(event.target.value)
+              setActiveIndex(0)
             }}
             onKeyDown={onInputKeyDown}
             aria-label="Buscar en todo LEX"
@@ -378,7 +376,7 @@ export function GlobalSearch({
                 {group.label}
               </p>
               {group.items.map((item) => {
-                rowIndex += 1;
+                rowIndex += 1
                 return (
                   <CommandRow
                     key={`${item.entity_type}-${item.id}-${item.href}`}
@@ -387,7 +385,7 @@ export function GlobalSearch({
                     activeRef={activeRowRef}
                     onSelect={() => select(item)}
                   />
-                );
+                )
               })}
             </section>
           ))}
@@ -418,5 +416,5 @@ export function GlobalSearch({
         </footer>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

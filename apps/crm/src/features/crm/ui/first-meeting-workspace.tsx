@@ -1,25 +1,25 @@
-import { CheckCircle2, FileText, Sparkles, Upload } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { CheckCircle2, FileText, Sparkles, Upload } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { estadoAsistente } from "@/features/crm/application/first-meeting-cycle";
-import { AppointmentDocuments } from "@/features/crm/ui/appointment-documents";
-import { ShortTextList } from "@/features/crm/ui/short-text-list";
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Textarea } from '@/components/ui/textarea'
+import { estadoAsistente } from '@/features/crm/application/first-meeting-cycle'
+import { AppointmentDocuments } from '@/features/crm/ui/appointment-documents'
+import { ShortTextList } from '@/features/crm/ui/short-text-list'
 import {
   MeetingInternalNotes,
   useActualizarReunionEspecial,
   type DetallesReunion,
   type TareaPersistida,
-} from "@/features/tareas";
-import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase";
+} from '@/features/tareas'
+import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
 
-export const TRANSCRIPT_ACCEPT = ".txt,.md,.vtt,.srt,text/plain";
-export const MAX_TRANSCRIPT_CHARS = 60_000;
-const LONG_MEETING_MS = 12 * 60 * 60 * 1000;
+export const TRANSCRIPT_ACCEPT = '.txt,.md,.vtt,.srt,text/plain'
+export const MAX_TRANSCRIPT_CHARS = 60_000
+const LONG_MEETING_MS = 12 * 60 * 60 * 1000
 
 /** Transcripción persistente, propuesta revisable de LEXIA y notas internas. */
 export function FirstMeetingWorkspace({
@@ -28,21 +28,21 @@ export function FirstMeetingWorkspace({
   canEdit,
   canTakeNotes = canEdit,
   canFollowUp = false,
-  contactId = "",
+  contactId = '',
 }: {
-  firmId: string;
-  task: TareaPersistida;
-  canEdit: boolean;
-  canTakeNotes?: boolean;
-  canFollowUp?: boolean;
-  contactId?: string;
+  firmId: string
+  task: TareaPersistida
+  canEdit: boolean
+  canTakeNotes?: boolean
+  canFollowUp?: boolean
+  contactId?: string
 }) {
-  const state = estadoAsistente(task.reunion);
-  const inProgress = state === "en_curso";
-  const finished = state === "finalizada";
-  const attendeeIds = Array.isArray(task.reunion["attendeeContactIds"])
-    ? task.reunion["attendeeContactIds"].filter(isString)
-    : [];
+  const state = estadoAsistente(task.reunion)
+  const inProgress = state === 'en_curso'
+  const finished = state === 'finalizada'
+  const attendeeIds = Array.isArray(task.reunion['attendeeContactIds'])
+    ? task.reunion['attendeeContactIds'].filter(isString)
+    : []
   return (
     <div className="space-y-4">
       <WorkspaceHeading />
@@ -55,17 +55,17 @@ export function FirstMeetingWorkspace({
           <AppointmentDocuments
             firmId={firmId}
             task={task}
-            contactId={contactId || attendeeIds[0] || ""}
-            canEdit={canFollowUp || (canEdit && !task.reunion["followUpAssigneeId"])}
+            contactId={contactId || attendeeIds[0] || ''}
+            canEdit={canFollowUp || (canEdit && !task.reunion['followUpAssigneeId'])}
           />
           <TranscriptBlock
-            key={`${task.id}-${String(task.reunion["transcription"] ?? "")}`}
+            key={`${task.id}-${String(task.reunion['transcription'] ?? '')}`}
             firmId={firmId}
             task={task}
-            canEdit={canFollowUp || (canEdit && !task.reunion["followUpAssigneeId"])}
+            canEdit={canFollowUp || (canEdit && !task.reunion['followUpAssigneeId'])}
           />
           <AiProposalBlock
-            key={`${task.id}-${JSON.stringify(task.reunion["lexiaProposal"] ?? null)}`}
+            key={`${task.id}-${JSON.stringify(task.reunion['lexiaProposal'] ?? null)}`}
             firmId={firmId}
             task={task}
             canEdit={canEdit}
@@ -81,7 +81,7 @@ export function FirstMeetingWorkspace({
         />
       </div>
     </div>
-  );
+  )
 }
 
 function MeetingShortNotes({
@@ -89,34 +89,34 @@ function MeetingShortNotes({
   task,
   canEdit,
 }: {
-  firmId: string;
-  task: TareaPersistida;
-  canEdit: boolean;
+  firmId: string
+  task: TareaPersistida
+  canEdit: boolean
 }) {
-  const update = useActualizarReunionEspecial(firmId);
-  const [savedTask, setSavedTask] = useState(task);
-  const [draft, setDraft] = useState("");
-  const current = task.version >= savedTask.version ? task : savedTask;
-  const notes = Array.isArray(current.reunion["internalNotes"])
-    ? current.reunion["internalNotes"].filter(isString)
-    : [];
+  const update = useActualizarReunionEspecial(firmId)
+  const [savedTask, setSavedTask] = useState(task)
+  const [draft, setDraft] = useState('')
+  const current = task.version >= savedTask.version ? task : savedTask
+  const notes = Array.isArray(current.reunion['internalNotes'])
+    ? current.reunion['internalNotes'].filter(isString)
+    : []
   const save = async (items: string[]) => {
     try {
       const saved = await update.mutateAsync({
         task: current,
         details: {
           ...(current.reunion as unknown as DetallesReunion),
-          specialType: "meeting",
+          specialType: 'meeting',
           internalNotes: items,
         },
-      });
-      setSavedTask(saved);
-      return true;
+      })
+      setSavedTask(saved)
+      return true
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudieron guardar las notas.");
-      return false;
+      toast.error(error instanceof Error ? error.message : 'No se pudieron guardar las notas.')
+      return false
     }
-  };
+  }
   return (
     <section aria-label="Notas durante la cita" className="space-y-2 rounded-lg border p-4">
       <h2 className="text-sm font-bold tracking-wide uppercase">Notas durante la cita</h2>
@@ -126,12 +126,12 @@ function MeetingShortNotes({
         items={notes}
         draft={draft}
         onDraftChange={setDraft}
-        disabled={!canEdit || estadoAsistente(current.reunion) === "finalizada"}
+        disabled={!canEdit || estadoAsistente(current.reunion) === 'finalizada'}
         onAdd={(value) => save([...notes, value])}
         onRemove={(index) => save(notes.filter((_, i) => i !== index)).then(() => undefined)}
       />
     </section>
-  );
+  )
 }
 
 function TranscriptBlock({
@@ -139,17 +139,17 @@ function TranscriptBlock({
   task,
   canEdit,
 }: {
-  firmId: string;
-  task: TareaPersistida;
-  canEdit: boolean;
+  firmId: string
+  task: TareaPersistida
+  canEdit: boolean
 }) {
   const saved =
-    typeof task.reunion["transcription"] === "string" ? task.reunion["transcription"] : "";
-  const update = useActualizarReunionEspecial(firmId);
-  const [draft, setDraft] = useState(saved);
-  const [editing, setEditing] = useState(!saved);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const hasTranscript = saved.trim().length > 0;
+    typeof task.reunion['transcription'] === 'string' ? task.reunion['transcription'] : ''
+  const update = useActualizarReunionEspecial(firmId)
+  const [draft, setDraft] = useState(saved)
+  const [editing, setEditing] = useState(!saved)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const hasTranscript = saved.trim().length > 0
 
   const save = async () => {
     try {
@@ -157,37 +157,37 @@ function TranscriptBlock({
         task,
         details: {
           ...(task.reunion as unknown as DetallesReunion),
-          specialType: "meeting",
+          specialType: 'meeting',
           transcription: draft.trim(),
         },
-      });
-      toast.success("Transcripción incorporada.");
-      setEditing(false);
+      })
+      toast.success('Transcripción incorporada.')
+      setEditing(false)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo guardar la transcripción.");
+      toast.error(error instanceof Error ? error.message : 'No se pudo guardar la transcripción.')
     }
-  };
+  }
 
   const loadFile = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file) return
     try {
       if (file.size > 2_000_000) {
-        toast.error("El archivo supera 2 MB.");
-        return;
+        toast.error('El archivo supera 2 MB.')
+        return
       }
-      const text = await file.text();
+      const text = await file.text()
       if (text.trim().length > MAX_TRANSCRIPT_CHARS) {
-        toast.error("La transcripción supera el máximo de 60.000 caracteres.");
-        return;
+        toast.error('La transcripción supera el máximo de 60.000 caracteres.')
+        return
       }
-      setDraft(text);
-      setEditing(true);
+      setDraft(text)
+      setEditing(true)
     } catch {
-      toast.error("No se pudo leer el archivo de transcripción.");
+      toast.error('No se pudo leer el archivo de transcripción.')
     } finally {
-      if (fileInput.current) fileInput.current.value = "";
+      if (fileInput.current) fileInput.current.value = ''
     }
-  };
+  }
 
   return (
     <Card>
@@ -196,8 +196,8 @@ function TranscriptBlock({
           <div className="flex items-center gap-2">
             <FileText className="text-primary size-5" aria-hidden="true" />
             <h2 className="text-sm font-bold tracking-wide uppercase">Transcripción de la cita</h2>
-            <Badge variant={hasTranscript ? "default" : "secondary"}>
-              {hasTranscript ? "Incorporada" : "Pendiente"}
+            <Badge variant={hasTranscript ? 'default' : 'secondary'}>
+              {hasTranscript ? 'Incorporada' : 'Pendiente'}
             </Badge>
           </div>
           {canEdit ? (
@@ -238,7 +238,7 @@ function TranscriptBlock({
               onChange={(event) => setDraft(event.target.value)}
             />
             <p className="text-muted-foreground text-right text-xs" aria-live="polite">
-              {draft.length.toLocaleString("es-ES")} / 60.000 caracteres
+              {draft.length.toLocaleString('es-ES')} / 60.000 caracteres
             </p>
             <div className="flex justify-end gap-2">
               {hasTranscript ? (
@@ -247,8 +247,8 @@ function TranscriptBlock({
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    setDraft(saved);
-                    setEditing(false);
+                    setDraft(saved)
+                    setEditing(false)
                   }}
                 >
                   Cancelar
@@ -260,14 +260,14 @@ function TranscriptBlock({
                 disabled={!canEdit || !draft.trim() || update.isPending}
                 onClick={() => void save()}
               >
-                {update.isPending ? "Guardando…" : "Guardar transcripción"}
+                {update.isPending ? 'Guardando…' : 'Guardar transcripción'}
               </Button>
             </div>
           </>
         ) : (
           <>
             <div className="bg-muted/40 max-h-64 overflow-y-auto rounded-md border p-3 text-sm whitespace-pre-wrap">
-              {saved || "Todavía no hay transcripción."}
+              {saved || 'Todavía no hay transcripción.'}
             </div>
             {canEdit ? (
               <div className="flex justify-end">
@@ -284,114 +284,114 @@ function TranscriptBlock({
         </p>
       </CardContent>
     </Card>
-  );
+  )
 }
 
 type LexiaProposal = {
-  resumen: string;
-  objetivoCliente: string;
-  hechos: string[];
-  intervinientes: string[];
-  documentos: string[];
-  preguntasPendientes: string[];
-  estado: "pendiente_revision" | "validada";
-  generadaEn: string;
-};
+  resumen: string
+  objetivoCliente: string
+  hechos: string[]
+  intervinientes: string[]
+  documentos: string[]
+  preguntasPendientes: string[]
+  estado: 'pendiente_revision' | 'validada'
+  generadaEn: string
+}
 
 function AiProposalBlock({
   firmId,
   task,
   canEdit,
 }: {
-  firmId: string;
-  task: TareaPersistida | null;
-  canEdit: boolean;
+  firmId: string
+  task: TareaPersistida | null
+  canEdit: boolean
 }) {
-  const update = useActualizarReunionEspecial(firmId);
+  const update = useActualizarReunionEspecial(firmId)
   const savedTranscript =
-    typeof task?.reunion["transcription"] === "string" ? task.reunion["transcription"] : "";
-  const [proposal, setProposal] = useState(() => readProposal(task?.reunion["lexiaProposal"]));
-  const [analyzing, setAnalyzing] = useState(false);
-  const transcriptLength = savedTranscript.trim().length;
-  const hasTranscript = transcriptLength > 0;
-  const transcriptWithinLimit = transcriptLength <= MAX_TRANSCRIPT_CHARS;
+    typeof task?.reunion['transcription'] === 'string' ? task.reunion['transcription'] : ''
+  const [proposal, setProposal] = useState(() => readProposal(task?.reunion['lexiaProposal']))
+  const [analyzing, setAnalyzing] = useState(false)
+  const transcriptLength = savedTranscript.trim().length
+  const hasTranscript = transcriptLength > 0
+  const transcriptWithinLimit = transcriptLength <= MAX_TRANSCRIPT_CHARS
 
   const persistProposal = async (next: LexiaProposal) => {
-    if (!task) return;
+    if (!task) return
     await update.mutateAsync({
       task,
       details: {
         ...(task.reunion as unknown as DetallesReunion),
-        specialType: "meeting",
+        specialType: 'meeting',
         lexiaProposal: next,
       } as DetallesReunion,
-    });
-    setProposal(next);
-  };
+    })
+    setProposal(next)
+  }
 
   const analyze = async () => {
-    const client = getSupabaseBrowserClient();
-    if (!task || !hasTranscript || !transcriptWithinLimit) return;
+    const client = getSupabaseBrowserClient()
+    if (!task || !hasTranscript || !transcriptWithinLimit) return
     if (!client) {
-      toast.error("No se pudo conectar con el despacho activo.");
-      return;
+      toast.error('No se pudo conectar con el despacho activo.')
+      return
     }
-    setAnalyzing(true);
+    setAnalyzing(true)
     try {
       const { data, error } = await client.functions.invoke<{ proposal?: unknown }>(
-        "analyze-first-meeting-transcript",
+        'analyze-first-meeting-transcript',
         {
           // Legacy Edge Function contract; clicking Analyze is the requested action.
           body: { firmId, taskId: task.id, transcript: savedTranscript, consent: true },
         },
-      );
+      )
       if (error) {
-        let message = error.message || "LEXIA no ha podido analizar la transcripción.";
-        const context = "context" in error ? error.context : null;
+        let message = error.message || 'LEXIA no ha podido analizar la transcripción.'
+        const context = 'context' in error ? error.context : null
         if (context instanceof Response) {
           try {
-            const payload = (await context.clone().json()) as { error?: unknown };
-            if (typeof payload.error === "string") message = payload.error;
+            const payload = (await context.clone().json()) as { error?: unknown }
+            if (typeof payload.error === 'string') message = payload.error
           } catch {
             // Retain the function client's error when the response is not JSON.
           }
         }
-        throw new Error(message);
+        throw new Error(message)
       }
-      const suggested = readProposal(data?.proposal);
-      if (!suggested) throw new Error("LEXIA no ha devuelto una propuesta estructurada válida.");
+      const suggested = readProposal(data?.proposal)
+      if (!suggested) throw new Error('LEXIA no ha devuelto una propuesta estructurada válida.')
       const next = {
         ...suggested,
-        estado: "pendiente_revision" as const,
+        estado: 'pendiente_revision' as const,
         generadaEn: new Date().toISOString(),
-      };
-      setProposal(next);
-      await persistProposal(next);
-      toast.success("Propuesta de LEXIA guardada para revisión profesional.");
+      }
+      setProposal(next)
+      await persistProposal(next)
+      toast.success('Propuesta de LEXIA guardada para revisión profesional.')
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo analizar la transcripción.");
+      toast.error(error instanceof Error ? error.message : 'No se pudo analizar la transcripción.')
     } finally {
-      setAnalyzing(false);
+      setAnalyzing(false)
     }
-  };
+  }
 
-  const updateText = (key: "resumen" | "objetivoCliente", value: string) => {
-    if (proposal) setProposal({ ...proposal, [key]: value, estado: "pendiente_revision" });
-  };
+  const updateText = (key: 'resumen' | 'objetivoCliente', value: string) => {
+    if (proposal) setProposal({ ...proposal, [key]: value, estado: 'pendiente_revision' })
+  }
   const updateList = (
-    key: "hechos" | "intervinientes" | "documentos" | "preguntasPendientes",
+    key: 'hechos' | 'intervinientes' | 'documentos' | 'preguntasPendientes',
     value: string,
   ) => {
     if (proposal)
       setProposal({
         ...proposal,
         [key]: value
-          .split("\n")
+          .split('\n')
           .map((item) => item.trim())
           .filter(Boolean),
-        estado: "pendiente_revision",
-      });
-  };
+        estado: 'pendiente_revision',
+      })
+  }
 
   return (
     <Card>
@@ -402,12 +402,12 @@ function AiProposalBlock({
             <h2 className="text-sm font-bold tracking-wide uppercase">
               Propuesta estructurada por LEXIA
             </h2>
-            <Badge variant={proposal?.estado === "validada" ? "default" : "secondary"}>
+            <Badge variant={proposal?.estado === 'validada' ? 'default' : 'secondary'}>
               {proposal
-                ? proposal.estado === "validada"
-                  ? "Validada"
-                  : "Pendiente de revisión"
-                : "Sin analizar"}
+                ? proposal.estado === 'validada'
+                  ? 'Validada'
+                  : 'Pendiente de revisión'
+                : 'Sin analizar'}
             </Badge>
           </div>
           {canEdit && task ? (
@@ -418,7 +418,7 @@ function AiProposalBlock({
               onClick={() => void analyze()}
             >
               <Sparkles className="size-4" aria-hidden="true" />
-              {analyzing ? "Analizando…" : "Analizar con LEXIA"}
+              {analyzing ? 'Analizando…' : 'Analizar con LEXIA'}
             </Button>
           ) : null}
         </header>
@@ -430,8 +430,8 @@ function AiProposalBlock({
         {task && !proposal ? (
           <p className="text-muted-foreground rounded-md border border-dashed p-5 text-sm">
             {hasTranscript
-              ? "LEXIA preparará un borrador de resumen, hechos, intervinientes, documentos y preguntas pendientes."
-              : "Guarda primero la transcripción para poder pedir el análisis."}
+              ? 'LEXIA preparará un borrador de resumen, hechos, intervinientes, documentos y preguntas pendientes.'
+              : 'Guarda primero la transcripción para poder pedir el análisis.'}
           </p>
         ) : null}
         {task && !transcriptWithinLimit ? (
@@ -443,11 +443,11 @@ function AiProposalBlock({
         {proposal ? (
           <>
             <ol className="flex flex-wrap items-center gap-2 text-xs">
-              {["LEXIA propone", "Abogado revisa / corrige", "Abogado valida"].map(
+              {['LEXIA propone', 'Abogado revisa / corrige', 'Abogado valida'].map(
                 (step, index) => (
                   <li key={step} className="flex items-center gap-2">
                     <span className="bg-muted flex size-5 items-center justify-center rounded-full font-semibold">
-                      {proposal.estado === "validada" && index < 3 ? (
+                      {proposal.estado === 'validada' && index < 3 ? (
                         <CheckCircle2 className="size-4" />
                       ) : (
                         index + 1
@@ -463,37 +463,37 @@ function AiProposalBlock({
               <ProposalField
                 label="Resumen"
                 value={proposal.resumen}
-                onChange={(value) => updateText("resumen", value)}
+                onChange={(value) => updateText('resumen', value)}
               />
               <ProposalField
                 label="Objetivo del cliente"
                 value={proposal.objetivoCliente}
-                onChange={(value) => updateText("objetivoCliente", value)}
+                onChange={(value) => updateText('objetivoCliente', value)}
               />
               <ProposalListField
                 label="Hechos (uno por línea)"
                 value={proposal.hechos}
-                onChange={(value) => updateList("hechos", value)}
+                onChange={(value) => updateList('hechos', value)}
               />
               <ProposalListField
                 label="Intervinientes y relación (uno por línea)"
                 value={proposal.intervinientes}
-                onChange={(value) => updateList("intervinientes", value)}
+                onChange={(value) => updateList('intervinientes', value)}
               />
               <ProposalListField
                 label="Documentos mencionados (uno por línea)"
                 value={proposal.documentos}
-                onChange={(value) => updateList("documentos", value)}
+                onChange={(value) => updateList('documentos', value)}
               />
               <ProposalListField
                 label="Preguntas pendientes (una por línea)"
                 value={proposal.preguntasPendientes}
-                onChange={(value) => updateList("preguntasPendientes", value)}
+                onChange={(value) => updateList('preguntasPendientes', value)}
               />
             </fieldset>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
               <p className="text-muted-foreground text-xs">
-                Borrador generado {new Date(proposal.generadaEn).toLocaleString("es-ES")}. Revisa
+                Borrador generado {new Date(proposal.generadaEn).toLocaleString('es-ES')}. Revisa
                 cada dato; LEXIA puede equivocarse.
               </p>
               <div className="flex gap-2">
@@ -503,13 +503,13 @@ function AiProposalBlock({
                   variant="outline"
                   disabled={!canEdit || update.isPending}
                   onClick={() =>
-                    void persistProposal({ ...proposal, estado: "pendiente_revision" })
-                      .then(() => toast.success("Cambios guardados."))
+                    void persistProposal({ ...proposal, estado: 'pendiente_revision' })
+                      .then(() => toast.success('Cambios guardados.'))
                       .catch((error: unknown) =>
                         toast.error(
                           error instanceof Error
                             ? error.message
-                            : "No se pudo guardar la propuesta.",
+                            : 'No se pudo guardar la propuesta.',
                         ),
                       )
                   }
@@ -519,15 +519,15 @@ function AiProposalBlock({
                 <Button
                   type="button"
                   size="sm"
-                  disabled={!canEdit || update.isPending || proposal.estado === "validada"}
+                  disabled={!canEdit || update.isPending || proposal.estado === 'validada'}
                   onClick={() =>
-                    void persistProposal({ ...proposal, estado: "validada" })
-                      .then(() => toast.success("Propuesta validada por el abogado."))
+                    void persistProposal({ ...proposal, estado: 'validada' })
+                      .then(() => toast.success('Propuesta validada por el abogado.'))
                       .catch((error: unknown) =>
                         toast.error(
                           error instanceof Error
                             ? error.message
-                            : "No se pudo validar la propuesta.",
+                            : 'No se pudo validar la propuesta.',
                         ),
                       )
                   }
@@ -544,7 +544,7 @@ function AiProposalBlock({
         </p>
       </CardContent>
     </Card>
-  );
+  )
 }
 
 function ProposalField({
@@ -552,9 +552,9 @@ function ProposalField({
   value,
   onChange,
 }: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
+  label: string
+  value: string
+  onChange: (value: string) => void
 }) {
   return (
     <label className="space-y-1.5 text-sm">
@@ -566,7 +566,7 @@ function ProposalField({
         onChange={(event) => onChange(event.target.value)}
       />
     </label>
-  );
+  )
 }
 
 function ProposalListField({
@@ -574,29 +574,29 @@ function ProposalListField({
   value,
   onChange,
 }: {
-  label: string;
-  value: string[];
-  onChange: (value: string) => void;
+  label: string
+  value: string[]
+  onChange: (value: string) => void
 }) {
-  return <ProposalField label={label} value={value.join("\n")} onChange={onChange} />;
+  return <ProposalField label={label} value={value.join('\n')} onChange={onChange} />
 }
 
 function readProposal(value: unknown): LexiaProposal | null {
-  const item = asRecord(value);
-  if (typeof item["resumen"] !== "string") return null;
+  const item = asRecord(value)
+  if (typeof item['resumen'] !== 'string') return null
   const list = (entry: unknown) =>
-    Array.isArray(entry) ? entry.filter((text): text is string => typeof text === "string") : [];
+    Array.isArray(entry) ? entry.filter((text): text is string => typeof text === 'string') : []
   return {
-    resumen: item["resumen"],
-    objetivoCliente: typeof item["objetivoCliente"] === "string" ? item["objetivoCliente"] : "",
-    hechos: list(item["hechos"]),
-    intervinientes: list(item["intervinientes"]),
-    documentos: list(item["documentos"]),
-    preguntasPendientes: list(item["preguntasPendientes"]),
-    estado: item["estado"] === "validada" ? "validada" : "pendiente_revision",
+    resumen: item['resumen'],
+    objetivoCliente: typeof item['objetivoCliente'] === 'string' ? item['objetivoCliente'] : '',
+    hechos: list(item['hechos']),
+    intervinientes: list(item['intervinientes']),
+    documentos: list(item['documentos']),
+    preguntasPendientes: list(item['preguntasPendientes']),
+    estado: item['estado'] === 'validada' ? 'validada' : 'pendiente_revision',
     generadaEn:
-      typeof item["generadaEn"] === "string" ? item["generadaEn"] : new Date().toISOString(),
-  };
+      typeof item['generadaEn'] === 'string' ? item['generadaEn'] : new Date().toISOString(),
+  }
 }
 
 function WorkspaceHeading() {
@@ -604,30 +604,30 @@ function WorkspaceHeading() {
     <h2 className="border-primary text-primary border-l-4 pl-3 text-lg font-bold tracking-wide uppercase">
       Espacio de trabajo de la cita
     </h2>
-  );
+  )
 }
 
 export function formatElapsed(milliseconds: number) {
-  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000))
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
 }
 
 export function FirstMeetingTimer({ reunion }: { reunion: Record<string, unknown> }) {
-  const firstMeeting = asRecord(reunion["primeraCita"]);
-  const startValue = firstMeeting["horaInicioReal"] ?? reunion["startedAt"];
-  const start = typeof startValue === "string" ? Date.parse(startValue) : Number.NaN;
-  const running = estadoAsistente(reunion) === "en_curso" && !Number.isNaN(start);
-  const [now, setNow] = useState(() => Date.now());
+  const firstMeeting = asRecord(reunion['primeraCita'])
+  const startValue = firstMeeting['horaInicioReal'] ?? reunion['startedAt']
+  const start = typeof startValue === 'string' ? Date.parse(startValue) : Number.NaN
+  const running = estadoAsistente(reunion) === 'en_curso' && !Number.isNaN(start)
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!running) return;
-    const interval = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(interval);
-  }, [running]);
-  if (!running) return null;
+    if (!running) return
+    const interval = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(interval)
+  }, [running])
+  if (!running) return null
   return (
     <section
       aria-label="Cita en curso"
@@ -636,8 +636,8 @@ export function FirstMeetingTimer({ reunion }: { reunion: Record<string, unknown
       <div>
         <p className="text-primary text-sm font-bold tracking-wide uppercase">Cita en curso</p>
         <p className="text-muted-foreground text-sm">
-          Inicio real:{" "}
-          {new Date(start).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}
+          Inicio real:{' '}
+          {new Date(start).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
         </p>
       </div>
       <p className="font-mono text-5xl font-semibold tabular-nums" aria-label="Tiempo transcurrido">
@@ -650,15 +650,15 @@ export function FirstMeetingTimer({ reunion }: { reunion: Record<string, unknown
         </p>
       ) : null}
     </section>
-  );
+  )
 }
 
 function isString(value: unknown): value is string {
-  return typeof value === "string";
+  return typeof value === 'string'
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
+  return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
-    : {};
+    : {}
 }

@@ -1,19 +1,19 @@
-import { Badge } from "@/components/ui/badge";
-import type { Json } from "@/shared/infrastructure/supabase";
+import { Badge } from '@/components/ui/badge'
+import type { Json } from '@/shared/infrastructure/supabase'
 
 type LeadCommunicationEvent = {
-  id: string;
-  tipo: string;
-  datos: Json;
-  creadoEn: string;
-  autorId: string | null;
-};
+  id: string
+  tipo: string
+  datos: Json
+  creadoEn: string
+  autorId: string | null
+}
 
 const COMMUNICATION_TYPES = {
-  email_draft: "Borrador de email",
-  phone_call: "Llamada",
-  meeting: "Reunión",
-} as const;
+  email_draft: 'Borrador de email',
+  phone_call: 'Llamada',
+  meeting: 'Reunión',
+} as const
 
 export function LeadCommunicationsTimeline({
   events,
@@ -21,16 +21,16 @@ export function LeadCommunicationsTimeline({
   error,
   memberNames,
 }: {
-  events: LeadCommunicationEvent[];
-  loading: boolean;
-  error: boolean;
-  memberNames: ReadonlyMap<string, string>;
+  events: LeadCommunicationEvent[]
+  loading: boolean
+  error: boolean
+  memberNames: ReadonlyMap<string, string>
 }) {
   const communications = events.flatMap((event) => {
-    if (event.tipo !== "communication_logged") return [];
-    const content = communicationContent(event.datos);
-    return content ? [{ event, ...content }] : [];
-  });
+    if (event.tipo !== 'communication_logged') return []
+    const content = communicationContent(event.datos)
+    return content ? [{ event, ...content }] : []
+  })
 
   return (
     <section aria-labelledby="lead-communications-history-heading" className="space-y-3">
@@ -61,8 +61,8 @@ export function LeadCommunicationsTimeline({
               <p className="text-sm whitespace-pre-wrap">{summary}</p>
               <p className="text-muted-foreground text-xs">
                 {event.autorId
-                  ? (memberNames.get(event.autorId) ?? "Usuario del despacho")
-                  : "Sistema"}
+                  ? (memberNames.get(event.autorId) ?? 'Usuario del despacho')
+                  : 'Sistema'}
               </p>
             </li>
           ))}
@@ -73,26 +73,26 @@ export function LeadCommunicationsTimeline({
         </p>
       )}
     </section>
-  );
+  )
 }
 
 function communicationContent(value: Json) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const type = value["type"];
-  const summary = value["summary"];
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const type = value['type']
+  const summary = value['summary']
   if (
-    (type !== "email_draft" && type !== "phone_call" && type !== "meeting") ||
-    typeof summary !== "string" ||
+    (type !== 'email_draft' && type !== 'phone_call' && type !== 'meeting') ||
+    typeof summary !== 'string' ||
     !summary.trim()
   ) {
-    return null;
+    return null
   }
-  return { label: COMMUNICATION_TYPES[type], summary };
+  return { label: COMMUNICATION_TYPES[type], summary }
 }
 
 function formatEventDate(value: string) {
-  const date = new Date(value);
+  const date = new Date(value)
   return Number.isNaN(date.getTime())
-    ? "Fecha no disponible"
-    : new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(date);
+    ? 'Fecha no disponible'
+    : new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }

@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent } from 'react'
 
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -8,30 +8,30 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { componerDetalleEspera, entidadSugerida } from "@/features/tareas/application/task-waiting";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { componerDetalleEspera, entidadSugerida } from '@/features/tareas/application/task-waiting'
 
 export const TASK_HOLD_REASONS = [
-  "Esperando al cliente",
-  "Esperando al procurador",
-  "Esperando al Juzgado",
-  "Esperando a notaría",
-  "Esperando documentación",
-  "Esperando a tercero",
-  "Esperando otra tarea",
-  "Esperando una fecha",
-  "Decisión interna pendiente",
-  "Otro",
-] as const;
+  'Esperando al cliente',
+  'Esperando al procurador',
+  'Esperando al Juzgado',
+  'Esperando a notaría',
+  'Esperando documentación',
+  'Esperando a tercero',
+  'Esperando otra tarea',
+  'Esperando una fecha',
+  'Decisión interna pendiente',
+  'Otro',
+] as const
 
 const defaultReviewDate = () => {
-  const date = new Date();
-  date.setDate(date.getDate() + 7);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-};
+  const date = new Date()
+  date.setDate(date.getDate() + 7)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
 
 export function TaskHoldDialog({
   open,
@@ -41,48 +41,48 @@ export function TaskHoldDialog({
   responsableNombre,
   onSubmit,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  pending: boolean;
-  taskTitle?: string | undefined;
-  responsableNombre?: string | undefined;
-  onSubmit: (reason: string, reviewAt: string, detail: string) => void;
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  pending: boolean
+  taskTitle?: string | undefined
+  responsableNombre?: string | undefined
+  onSubmit: (reason: string, reviewAt: string, detail: string) => void
 }) {
-  const [reason, setReason] = useState<string>("Esperando a tercero");
-  const [reviewAt, setReviewAt] = useState(defaultReviewDate);
-  const [detail, setDetail] = useState("");
-  const [quien, setQuien] = useState(entidadSugerida("Esperando a tercero"));
-  const [error, setError] = useState<string | null>(null);
+  const [reason, setReason] = useState<string>('Esperando a tercero')
+  const [reviewAt, setReviewAt] = useState(defaultReviewDate)
+  const [detail, setDetail] = useState('')
+  const [quien, setQuien] = useState(entidadSugerida('Esperando a tercero'))
+  const [error, setError] = useState<string | null>(null)
 
   const changeOpen = (next: boolean) => {
     if (!next) {
-      setReason("Esperando a tercero");
-      setReviewAt(defaultReviewDate());
-      setDetail("");
-      setQuien("");
-      setError(null);
+      setReason('Esperando a tercero')
+      setReviewAt(defaultReviewDate())
+      setDetail('')
+      setQuien('')
+      setError(null)
     }
-    onOpenChange(next);
-  };
+    onOpenChange(next)
+  }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!reviewAt) return setError("Indica la fecha de revisión.");
-    if (reason === "Otro" && !detail.trim()) return setError("Explica el motivo de la espera.");
+    event.preventDefault()
+    if (!reviewAt) return setError('Indica la fecha de revisión.')
+    if (reason === 'Otro' && !detail.trim()) return setError('Explica el motivo de la espera.')
     if (
-      !["Esperando otra tarea", "Esperando una fecha", "Decisión interna pendiente"].includes(
+      !['Esperando otra tarea', 'Esperando una fecha', 'Decisión interna pendiente'].includes(
         reason,
       ) &&
       !quien.trim()
     )
-      return setError("Indica de quién esperamos la respuesta.");
-    setError(null);
+      return setError('Indica de quién esperamos la respuesta.')
+    setError(null)
     onSubmit(
       reason,
       new Date(`${reviewAt}T09:00:00`).toISOString(),
       componerDetalleEspera(quien, detail),
-    );
-  };
+    )
+  }
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
@@ -90,7 +90,7 @@ export function TaskHoldDialog({
         <DialogHeader>
           <DialogTitle>Poner en espera</DialogTitle>
           <DialogDescription>
-            {taskTitle ? `«${taskTitle}» ` : "La tarea "}sigue viva pero detenida: exige motivo y
+            {taskTitle ? `«${taskTitle}» ` : 'La tarea '}sigue viva pero detenida: exige motivo y
             fecha de revisión.
           </DialogDescription>
         </DialogHeader>
@@ -102,9 +102,9 @@ export function TaskHoldDialog({
               className="border-input bg-background h-9 rounded-md border px-3 text-sm"
               value={reason}
               onChange={(event) => {
-                const suggestion = entidadSugerida(event.target.value);
-                if (!quien.trim() || quien === entidadSugerida(reason)) setQuien(suggestion);
-                setReason(event.target.value);
+                const suggestion = entidadSugerida(event.target.value)
+                if (!quien.trim() || quien === entidadSugerida(reason)) setQuien(suggestion)
+                setReason(event.target.value)
               }}
             >
               {TASK_HOLD_REASONS.map((option) => (
@@ -124,8 +124,8 @@ export function TaskHoldDialog({
             />
           </div>
           <p className="text-muted-foreground text-xs">
-            Responsable interno del seguimiento:{" "}
-            <strong>{responsableNombre || "el responsable de la tarea"}</strong>. Al llegar la
+            Responsable interno del seguimiento:{' '}
+            <strong>{responsableNombre || 'el responsable de la tarea'}</strong>. Al llegar la
             fecha, la tarea vuelve a pendiente.
           </p>
           <div className="grid gap-1.5">
@@ -140,7 +140,7 @@ export function TaskHoldDialog({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="task-hold-detail">
-              {reason === "Otro" ? "Explicación (obligatoria)" : "Detalle"}
+              {reason === 'Otro' ? 'Explicación (obligatoria)' : 'Detalle'}
             </Label>
             <Textarea
               id="task-hold-detail"
@@ -161,5 +161,5 @@ export function TaskHoldDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

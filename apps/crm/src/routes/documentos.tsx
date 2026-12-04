@@ -1,51 +1,51 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from '@tanstack/react-router'
 
-import { Documents } from "@/components/documentos/documents";
-import { useActiveMembership, useAuthSession } from "@/features/auth";
-import { useContactos } from "@/features/contactos";
-import { useMiembrosDespacho } from "@/features/crm";
-import { usePracticeAreas } from "@/features/crm/infrastructure/practice-areas";
-import { CaseCreateDialog, useCrearExpediente } from "@/features/expedientes";
+import { Documents } from '@/components/documentos/documents'
+import { useActiveMembership, useAuthSession } from '@/features/auth'
+import { useContactos } from '@/features/contactos'
+import { useMiembrosDespacho } from '@/features/crm'
+import { usePracticeAreas } from '@/features/crm/infrastructure/practice-areas'
+import { CaseCreateDialog, useCrearExpediente } from '@/features/expedientes'
 
-type DocumentsSearch = { doc?: string; case?: string; folder?: string };
+type DocumentsSearch = { doc?: string; case?: string; folder?: string }
 
-export const Route = createFileRoute("/documentos")({
+export const Route = createFileRoute('/documentos')({
   validateSearch: parseDocumentsSearch,
   head: () => ({
     meta: [
-      { title: "Documentos — LEX" },
-      { name: "description", content: "Gestión documental persistente del despacho." },
-      { name: "robots", content: "noindex, nofollow, noarchive" },
+      { title: 'Documentos — LEX' },
+      { name: 'description', content: 'Gestión documental persistente del despacho.' },
+      { name: 'robots', content: 'noindex, nofollow, noarchive' },
     ],
   }),
   component: DocumentsRoute,
-});
+})
 
 function parseDocumentsSearch(search: Record<string, unknown>): DocumentsSearch {
   const read = (key: string) => {
-    const value = search[key];
-    return typeof value === "string" && value.trim() ? value.trim() : undefined;
-  };
-  const doc = read("doc");
-  const caseId = read("case");
-  const folder = read("folder");
+    const value = search[key]
+    return typeof value === 'string' && value.trim() ? value.trim() : undefined
+  }
+  const doc = read('doc')
+  const caseId = read('case')
+  const folder = read('folder')
   return {
     ...(doc ? { doc } : {}),
     ...(caseId ? { case: caseId } : {}),
     ...(folder ? { folder } : {}),
-  };
+  }
 }
 
 function DocumentsRoute() {
-  const search = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const session = useAuthSession();
-  const membership = useActiveMembership(session.user?.id);
-  const firmId = membership.data?.firmId;
-  const contacts = useContactos(firmId);
-  const members = useMiembrosDespacho(firmId);
-  const createCase = useCrearExpediente(firmId);
-  const practiceAreas = usePracticeAreas(firmId);
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const session = useAuthSession()
+  const membership = useActiveMembership(session.user?.id)
+  const firmId = membership.data?.firmId
+  const contacts = useContactos(firmId)
+  const members = useMiembrosDespacho(firmId)
+  const createCase = useCrearExpediente(firmId)
+  const practiceAreas = usePracticeAreas(firmId)
 
   const updateLocation = (location: { caseId: string | null; folderId: string | null }) => {
     void navigate({
@@ -54,15 +54,15 @@ function DocumentsRoute() {
         ...(location.caseId ? { case: location.caseId } : {}),
         ...(location.folderId ? { folder: location.folderId } : {}),
       }),
-    });
-  };
+    })
+  }
   const canCreateCase =
-    session.status === "signed-in" &&
+    session.status === 'signed-in' &&
     Boolean(firmId) &&
     !contacts.isPending &&
     !contacts.isError &&
     !members.isPending &&
-    !members.isError;
+    !members.isError
 
   return (
     <Documents
@@ -81,5 +81,5 @@ function DocumentsRoute() {
         ) : null
       }
     />
-  );
+  )
 }

@@ -1,30 +1,26 @@
-import { Link } from "@tanstack/react-router";
-import { FolderOpen } from "lucide-react";
-import { useState } from "react";
+import { Link } from '@tanstack/react-router'
+import { FolderOpen } from 'lucide-react'
+import { useState } from 'react'
 
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { useDocumentNamings } from "@/features/documentos/document-naming-data";
-import { InternalDrafts } from "@/features/documentos/ui/internal-drafts";
-import { useCaseFolders } from "@/features/expedientes";
-import type { CaseDocumentRow } from "@/shared/infrastructure/supabase";
+import { buttonVariants } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { useDocumentNamings } from '@/features/documentos/document-naming-data'
+import { InternalDrafts } from '@/features/documentos/ui/internal-drafts'
+import { useCaseFolders } from '@/features/expedientes'
+import type { CaseDocumentRow } from '@/shared/infrastructure/supabase'
 
-import {
-  documentCategories,
-  filterDocuments,
-  folderPath,
-} from "../application/case-documents-list";
-import { CaseDocumentListItem } from "./case-document-list-item";
-import { CaseDocumentUpload } from "./case-document-upload";
-import { CaseDocumentsToolbar, type DocumentFilters } from "./case-documents-toolbar";
-import { useVersionUpload } from "./use-version-upload";
+import { documentCategories, filterDocuments, folderPath } from '../application/case-documents-list'
+import { CaseDocumentListItem } from './case-document-list-item'
+import { CaseDocumentUpload } from './case-document-upload'
+import { CaseDocumentsToolbar, type DocumentFilters } from './case-documents-toolbar'
+import { useVersionUpload } from './use-version-upload'
 
 const INITIAL_FILTERS: DocumentFilters = {
-  query: "",
-  category: "all",
-  folder: "all",
-  sort: "recent",
-};
+  query: '',
+  category: 'all',
+  folder: 'all',
+  sort: 'recent',
+}
 
 /** Documents tab list: search, category filter, normalized names, quick open and detail link. */
 export function CaseDocumentsSection({
@@ -32,22 +28,20 @@ export function CaseDocumentsSection({
   expedienteId,
   firmId,
 }: {
-  documents: CaseDocumentRow[];
-  expedienteId: string;
-  firmId: string | undefined;
+  documents: CaseDocumentRow[]
+  expedienteId: string
+  firmId: string | undefined
 }) {
-  const namings = useDocumentNamings(firmId);
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
-  const folderRows = useCaseFolders(firmId, expedienteId).data ?? [];
-  const version = useVersionUpload(firmId, expedienteId);
+  const namings = useDocumentNamings(firmId)
+  const [filters, setFilters] = useState(INITIAL_FILTERS)
+  const folderRows = useCaseFolders(firmId, expedienteId).data ?? []
+  const version = useVersionUpload(firmId, expedienteId)
   const displayName = (document: CaseDocumentRow) =>
-    namings.data?.byLogicalId[document.logical_document_id]?.display_name ?? document.original_name;
-  const visible = filterDocuments(documents, { ...filters, displayName });
-  const categories = documentCategories(documents);
-  const confidential = documents.filter((document) => document.confidentiality !== "normal").length;
-  const pendingReview = documents.filter(
-    (document) => document.content_status === "pending",
-  ).length;
+    namings.data?.byLogicalId[document.logical_document_id]?.display_name ?? document.original_name
+  const visible = filterDocuments(documents, { ...filters, displayName })
+  const categories = documentCategories(documents)
+  const confidential = documents.filter((document) => document.confidentiality !== 'normal').length
+  const pendingReview = documents.filter((document) => document.content_status === 'pending').length
 
   return (
     <section className="space-y-3" aria-label="Documentos del expediente">
@@ -55,17 +49,17 @@ export function CaseDocumentsSection({
         <div className="min-w-0 flex-1 basis-64">
           <h2 className="text-base font-semibold">Documentos</h2>
           <p className="text-muted-foreground text-xs">
-            {documents.length} vigente{documents.length === 1 ? "" : "s"}
+            {documents.length} vigente{documents.length === 1 ? '' : 's'}
             {pendingReview
-              ? ` · ${pendingReview} pendiente${pendingReview === 1 ? "" : "s"} de revisar`
-              : ""}
-            {confidential ? ` · ${confidential} restringido${confidential === 1 ? "" : "s"}` : ""}
+              ? ` · ${pendingReview} pendiente${pendingReview === 1 ? '' : 's'} de revisar`
+              : ''}
+            {confidential ? ` · ${confidential} restringido${confidential === 1 ? '' : 's'}` : ''}
           </p>
         </div>
         <Link
           to="/documentos"
           search={{ case: expedienteId }}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
           <FolderOpen className="size-4" aria-hidden="true" /> Abrir gestor documental
         </Link>
@@ -97,8 +91,8 @@ export function CaseDocumentsSection({
             {!visible.length ? (
               <p className="text-muted-foreground py-6 text-center text-sm">
                 {documents.length
-                  ? "Ningún documento coincide con la búsqueda."
-                  : "No hay documentos incorporados."}
+                  ? 'Ningún documento coincide con la búsqueda.'
+                  : 'No hay documentos incorporados.'}
               </p>
             ) : null}
           </CardContent>
@@ -106,5 +100,5 @@ export function CaseDocumentsSection({
       </CaseDocumentUpload>
       <input {...version.inputProps} />
     </section>
-  );
+  )
 }

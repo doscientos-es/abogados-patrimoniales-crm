@@ -1,18 +1,18 @@
-import { Pencil, Plus, Star, X } from "lucide-react";
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { Pencil, Plus, Star, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { courtLabel, type CourtOption } from "@/features/configuracion/application/judicial-courts";
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { courtLabel, type CourtOption } from '@/features/configuracion/application/judicial-courts'
 import {
   sortInstances,
   type GuardarInstanciaInput,
   type InstanciaJudicial,
-} from "@/features/expedientes/application/judicial-instances";
+} from '@/features/expedientes/application/judicial-instances'
 
-import { CaseJudicialInstanceDialog } from "./case-judicial-instance-dialog";
-import { IconAction } from "./case-participants-groups";
+import { CaseJudicialInstanceDialog } from './case-judicial-instance-dialog'
+import { IconAction } from './case-participants-groups'
 
 /** Instancias judiciales del expediente. Solo se monta en expedientes de naturaleza Judicial. */
 export function CaseJudicialBlock({
@@ -23,35 +23,35 @@ export function CaseJudicialBlock({
   onSave,
   onRemove,
 }: {
-  expedienteId: string;
-  instancias: InstanciaJudicial[];
-  juzgados: CourtOption[];
-  pending: boolean;
-  onSave: (input: GuardarInstanciaInput) => Promise<unknown>;
+  expedienteId: string
+  instancias: InstanciaJudicial[]
+  juzgados: CourtOption[]
+  pending: boolean
+  onSave: (input: GuardarInstanciaInput) => Promise<unknown>
   onRemove: (input: {
-    expedienteId: string;
-    instanciaId: string;
-    reemplazoId: string | null;
-  }) => Promise<unknown>;
+    expedienteId: string
+    instanciaId: string
+    reemplazoId: string | null
+  }) => Promise<unknown>
 }) {
-  const [dialog, setDialog] = useState<{ editing: InstanciaJudicial | null } | null>(null);
-  const [removing, setRemoving] = useState<InstanciaJudicial | null>(null);
-  const [replacement, setReplacement] = useState("");
-  const sorted = useMemo(() => sortInstances(instancias), [instancias]);
-  const courtsById = useMemo(() => new Map(juzgados.map((c) => [c.id, c])), [juzgados]);
-  const others = removing ? sorted.filter((i) => i.id !== removing.id) : [];
-  const needsReplacement = Boolean(removing?.vigente && others.length);
+  const [dialog, setDialog] = useState<{ editing: InstanciaJudicial | null } | null>(null)
+  const [removing, setRemoving] = useState<InstanciaJudicial | null>(null)
+  const [replacement, setReplacement] = useState('')
+  const sorted = useMemo(() => sortInstances(instancias), [instancias])
+  const courtsById = useMemo(() => new Map(juzgados.map((c) => [c.id, c])), [juzgados])
+  const others = removing ? sorted.filter((i) => i.id !== removing.id) : []
+  const needsReplacement = Boolean(removing?.vigente && others.length)
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     try {
-      await action();
-      toast.success(success);
+      await action()
+      toast.success(success)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo completar la acción.");
+      toast.error(error instanceof Error ? error.message : 'No se pudo completar la acción.')
     }
-  };
+  }
   const confirmRemove = async () => {
-    if (!removing) return;
+    if (!removing) return
     await run(
       () =>
         onRemove({
@@ -59,11 +59,11 @@ export function CaseJudicialBlock({
           instanciaId: removing.id,
           reemplazoId: needsReplacement ? replacement : null,
         }),
-      "Instancia retirada. Se conserva en el histórico.",
-    );
-    setRemoving(null);
-    setReplacement("");
-  };
+      'Instancia retirada. Se conserva en el histórico.',
+    )
+    setRemoving(null)
+    setReplacement('')
+  }
 
   return (
     <div className="grid min-w-0 gap-3">
@@ -79,11 +79,11 @@ export function CaseJudicialBlock({
       {sorted.length ? (
         <ul className="divide-y rounded-lg border">
           {sorted.map((instance) => {
-            const court = instance.juzgadoId ? courtsById.get(instance.juzgadoId) : undefined;
+            const court = instance.juzgadoId ? courtsById.get(instance.juzgadoId) : undefined
             const detail = [
               instance.referenciaProcedimiento,
-              instance.nig ? `NIG ${instance.nig}` : "",
-            ].filter(Boolean);
+              instance.nig ? `NIG ${instance.nig}` : '',
+            ].filter(Boolean)
             return (
               <li
                 key={instance.id}
@@ -96,7 +96,7 @@ export function CaseJudicialBlock({
                   </p>
                   <p className="text-muted-foreground break-words">{courtLabel(court)}</p>
                   {detail.length ? (
-                    <p className="text-muted-foreground text-xs">{detail.join(" · ")}</p>
+                    <p className="text-muted-foreground text-xs">{detail.join(' · ')}</p>
                   ) : null}
                 </div>
                 <div className="flex items-center gap-0.5">
@@ -116,7 +116,7 @@ export function CaseJudicialBlock({
                               nig: instance.nig,
                               hacerVigente: true,
                             }),
-                          "Instancia actual actualizada.",
+                          'Instancia actual actualizada.',
                         )
                       }
                     >
@@ -134,7 +134,7 @@ export function CaseJudicialBlock({
                   </IconAction>
                 </div>
               </li>
-            );
+            )
           })}
         </ul>
       ) : (
@@ -151,8 +151,8 @@ export function CaseJudicialBlock({
         pending={pending}
         onClose={() => setDialog(null)}
         onSubmit={async (values) => {
-          await onSave({ expedienteId, instanciaId: dialog?.editing?.id ?? null, ...values });
-          toast.success("Instancia guardada.");
+          await onSave({ expedienteId, instanciaId: dialog?.editing?.id ?? null, ...values })
+          toast.success('Instancia guardada.')
         }}
       />
 
@@ -175,7 +175,7 @@ export function CaseJudicialBlock({
                 {others.map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.fase}
-                    {i.referenciaProcedimiento ? ` · ${i.referenciaProcedimiento}` : ""}
+                    {i.referenciaProcedimiento ? ` · ${i.referenciaProcedimiento}` : ''}
                   </option>
                 ))}
               </select>
@@ -198,5 +198,5 @@ export function CaseJudicialBlock({
         </div>
       ) : null}
     </div>
-  );
+  )
 }

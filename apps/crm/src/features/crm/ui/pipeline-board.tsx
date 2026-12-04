@@ -1,46 +1,46 @@
-import { Link } from "@tanstack/react-router";
+import { Link } from '@tanstack/react-router'
 import {
   BriefcaseBusiness,
   CalendarClock,
   ChevronRight,
   GripVertical,
   UserRound,
-} from "lucide-react";
-import { useState, type DragEvent } from "react";
+} from 'lucide-react'
+import { useState, type DragEvent } from 'react'
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   canMoveLeadInPipeline,
   nextOpportunityStage,
   OPPORTUNITY_STAGE_LABELS,
   OPPORTUNITY_STAGES,
   type OportunidadResumen,
-} from "@/features/crm/application";
-import type { OpportunityStage } from "@/shared/infrastructure/supabase";
+} from '@/features/crm/application'
+import type { OpportunityStage } from '@/shared/infrastructure/supabase'
 
 export const STAGE_COLOR_CLASS: Record<OpportunityStage, string> = {
-  entry: "fase-azul",
-  qualification: "fase-cian",
-  first_meeting: "fase-indigo",
-  quote: "fase-ambar",
-  validation: "fase-violeta",
-  engagement: "fase-turquesa",
-  won: "fase-verde",
-  lost: "fase-rojo",
-};
+  entry: 'fase-azul',
+  qualification: 'fase-cian',
+  first_meeting: 'fase-indigo',
+  quote: 'fase-ambar',
+  validation: 'fase-violeta',
+  engagement: 'fase-turquesa',
+  won: 'fase-verde',
+  lost: 'fase-rojo',
+}
 
-const PRIORITY_CLASS: Record<OportunidadResumen["prioridad"], string> = {
-  Alta: "border-destructive/25 bg-destructive/10 text-destructive",
-  Media: "border-transparent bg-muted text-muted-foreground",
-  Baja: "border-transparent bg-muted text-muted-foreground",
-};
+const PRIORITY_CLASS: Record<OportunidadResumen['prioridad'], string> = {
+  Alta: 'border-destructive/25 bg-destructive/10 text-destructive',
+  Media: 'border-transparent bg-muted text-muted-foreground',
+  Baja: 'border-transparent bg-muted text-muted-foreground',
+}
 
 function formatUpdatedAt(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Sin fecha";
-  return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" }).format(date);
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Sin fecha'
+  return new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' }).format(date)
 }
 
 export function PipelineBoard({
@@ -49,24 +49,24 @@ export function PipelineBoard({
   isPending,
   onAdvance,
 }: {
-  oportunidades: OportunidadResumen[];
-  contactosPorId: ReadonlyMap<string, string>;
-  isPending: boolean;
-  onAdvance: (oportunidad: OportunidadResumen, target: OpportunityStage) => Promise<void>;
+  oportunidades: OportunidadResumen[]
+  contactosPorId: ReadonlyMap<string, string>
+  isPending: boolean
+  onAdvance: (oportunidad: OportunidadResumen, target: OpportunityStage) => Promise<void>
 }) {
-  const [dragged, setDragged] = useState<OportunidadResumen | null>(null);
+  const [dragged, setDragged] = useState<OportunidadResumen | null>(null)
   const canMoveTo = (stage: OpportunityStage) =>
-    Boolean(dragged && canMoveLeadInPipeline(dragged.fase, stage));
+    Boolean(dragged && canMoveLeadInPipeline(dragged.fase, stage))
   const startDrag = (event: DragEvent<HTMLElement>, opportunity: OportunidadResumen) => {
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", opportunity.id);
-    setDragged(opportunity);
-  };
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', opportunity.id)
+    setDragged(opportunity)
+  }
   const dropInStage = (event: DragEvent<HTMLElement>, stage: OpportunityStage) => {
-    event.preventDefault();
-    if (dragged && canMoveTo(stage)) void onAdvance(dragged, stage);
-    setDragged(null);
-  };
+    event.preventDefault()
+    if (dragged && canMoveTo(stage)) void onAdvance(dragged, stage)
+    setDragged(null)
+  }
 
   return (
     <section aria-label="Pipeline de Leads" className="overflow-x-auto pb-4">
@@ -74,15 +74,15 @@ export function PipelineBoard({
         Arrastra un Lead a una fase anterior o siguiente permitida. Usa la ficha del Lead para
         cerrarlo.
       </p>
-      <div className="grid min-w-max auto-cols-72 grid-flow-col gap-4">
+      <div className="auto-cols-72 grid min-w-max grid-flow-col gap-4">
         {OPPORTUNITY_STAGES.map((stage) => {
-          const items = oportunidades.filter((oportunidad) => oportunidad.fase === stage);
+          const items = oportunidades.filter((oportunidad) => oportunidad.fase === stage)
           return (
             <Card
               key={stage}
-              className={`fase-columna ${STAGE_COLOR_CLASS[stage]} h-full gap-0 rounded-xl border py-0 shadow-none transition-colors ${canMoveTo(stage) ? "border-primary ring-primary/20 ring-2" : ""}`}
+              className={`fase-columna ${STAGE_COLOR_CLASS[stage]} h-full gap-0 rounded-xl border py-0 shadow-none transition-colors ${canMoveTo(stage) ? 'border-primary ring-primary/20 ring-2' : ''}`}
               onDragOver={(event) => {
-                if (canMoveTo(stage)) event.preventDefault();
+                if (canMoveTo(stage)) event.preventDefault()
               }}
               onDrop={(event) => dropInStage(event, stage)}
             >
@@ -96,7 +96,7 @@ export function PipelineBoard({
                     className="fase-chip h-5 min-w-5 shrink-0 border px-1.5 text-[10px] tabular-nums"
                     aria-label={
                       items.length === 1
-                        ? "1 Lead en esta fase"
+                        ? '1 Lead en esta fase'
                         : `${items.length} Leads en esta fase`
                     }
                   >
@@ -106,14 +106,14 @@ export function PipelineBoard({
               </CardHeader>
               <CardContent className="space-y-3 px-3 pb-3">
                 {items.map((oportunidad) => {
-                  const target = nextOpportunityStage(oportunidad.fase);
+                  const target = nextOpportunityStage(oportunidad.fase)
                   const canDrag = OPPORTUNITY_STAGES.some((stage) =>
                     canMoveLeadInPipeline(oportunidad.fase, stage),
-                  );
+                  )
                   return (
                     <article
                       key={oportunidad.id}
-                      className={`fase-tarjeta bg-card hover:border-primary/40 rounded-lg border p-3 shadow-sm transition-colors ${dragged?.id === oportunidad.id ? "opacity-50" : ""}`}
+                      className={`fase-tarjeta bg-card hover:border-primary/40 rounded-lg border p-3 shadow-sm transition-colors ${dragged?.id === oportunidad.id ? 'opacity-50' : ''}`}
                       aria-describedby="pipeline-drag-help"
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -155,12 +155,12 @@ export function PipelineBoard({
                         <p className="flex min-w-0 items-center gap-1.5">
                           <UserRound className="size-3 shrink-0" aria-hidden="true" />
                           <span className="truncate">
-                            {contactosPorId.get(oportunidad.contactoId) ?? "Contacto eliminado"}
+                            {contactosPorId.get(oportunidad.contactoId) ?? 'Contacto eliminado'}
                           </span>
                         </p>
                         <p className="flex min-w-0 items-center gap-1.5">
                           <BriefcaseBusiness className="size-3 shrink-0" aria-hidden="true" />
-                          <span className="truncate">{oportunidad.area || "Área sin asignar"}</span>
+                          <span className="truncate">{oportunidad.area || 'Área sin asignar'}</span>
                         </p>
                       </div>
                       <div className="mt-2 flex items-center justify-between gap-2">
@@ -168,7 +168,7 @@ export function PipelineBoard({
                           {oportunidad.estadoOperativo ||
                             oportunidad.subestadoMostrado ||
                             oportunidad.subestado ||
-                            "Sin estado"}
+                            'Sin estado'}
                         </span>
                         <span className="text-muted-foreground flex shrink-0 items-center gap-1 text-[11px]">
                           <CalendarClock className="size-3" aria-hidden="true" />
@@ -176,9 +176,9 @@ export function PipelineBoard({
                         </span>
                       </div>
                       <p className="text-muted-foreground mt-2 truncate text-[11px]">
-                        Origen:{" "}
+                        Origen:{' '}
                         <span className="text-foreground/80">
-                          {oportunidad.origen || "No indicado"}
+                          {oportunidad.origen || 'No indicado'}
                         </span>
                       </p>
                       {target ? (
@@ -196,7 +196,7 @@ export function PipelineBoard({
                         </Button>
                       ) : null}
                     </article>
-                  );
+                  )
                 })}
                 {!items.length ? (
                   <p className="text-muted-foreground border-border/60 rounded-lg border border-dashed py-7 text-center text-xs">
@@ -205,9 +205,9 @@ export function PipelineBoard({
                 ) : null}
               </CardContent>
             </Card>
-          );
+          )
         })}
       </div>
     </section>
-  );
+  )
 }

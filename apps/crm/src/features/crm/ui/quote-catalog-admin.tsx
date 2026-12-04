@@ -1,18 +1,18 @@
-import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
+import { useState, type FormEvent } from 'react'
+import { toast } from 'sonner'
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { useActiveMembership, useAuthSession } from "@/features/auth";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { useActiveMembership, useAuthSession } from '@/features/auth'
 import {
   useImportEngagementBlocks,
   useImportQuoteEmailTemplates,
@@ -25,211 +25,211 @@ import {
   useSaveQuoteService,
   useSetDefaultQuoteTemplate,
   useUpdateQuoteServiceState,
-} from "@/features/crm";
+} from '@/features/crm'
 import {
   parseEuros,
   type EngagementBlock,
   type QuoteEmailTemplate,
   type QuoteService,
-} from "@/features/crm/application";
-import { VARIABLES_PRESUPUESTO } from "@/features/crm/application/quote-email-template";
+} from '@/features/crm/application'
+import { VARIABLES_PRESUPUESTO } from '@/features/crm/application/quote-email-template'
 
-export type QuoteCatalogKind = "services" | "blocks" | "templates";
+export type QuoteCatalogKind = 'services' | 'blocks' | 'templates'
 
 const titles: Record<QuoteCatalogKind, { title: string; description: string }> = {
   services: {
-    title: "Catálogo de servicios",
+    title: 'Catálogo de servicios',
     description:
-      "Servicios reutilizables para preparar presupuestos. Los cambios no modifican presupuestos ya guardados.",
+      'Servicios reutilizables para preparar presupuestos. Los cambios no modifican presupuestos ya guardados.',
   },
   blocks: {
-    title: "Bloques del encargo",
-    description: "Cláusulas reutilizables para presupuestos y hojas de encargo.",
+    title: 'Bloques del encargo',
+    description: 'Cláusulas reutilizables para presupuestos y hojas de encargo.',
   },
   templates: {
-    title: "Plantillas de presupuesto",
-    description: "Textos de email para enviar presupuestos; cada envío conserva su propia copia.",
+    title: 'Plantillas de presupuesto',
+    description: 'Textos de email para enviar presupuestos; cada envío conserva su propia copia.',
   },
-};
+}
 
-const emptyService = (): Omit<QuoteService, "id"> => ({
-  code: "",
-  name: "",
-  description: "",
-  family: "Otros",
+const emptyService = (): Omit<QuoteService, 'id'> => ({
+  code: '',
+  name: '',
+  description: '',
+  family: 'Otros',
   priceCents: 0,
   vatPct: null,
   withholdingPct: null,
   costCents: 0,
   active: true,
   sourceData: {},
-});
+})
 
-const emptyBlock = (): Omit<EngagementBlock, "id"> => ({
-  title: "",
-  body: "",
+const emptyBlock = (): Omit<EngagementBlock, 'id'> => ({
+  title: '',
+  body: '',
   order: 0,
   active: true,
   includeByDefault: false,
   reviewed: false,
   archived: false,
-});
+})
 
-const emptyTemplate = (): Omit<QuoteEmailTemplate, "id"> => ({
-  name: "",
-  subject: "",
-  body: "",
+const emptyTemplate = (): Omit<QuoteEmailTemplate, 'id'> => ({
+  name: '',
+  subject: '',
+  body: '',
   active: true,
   isDefault: false,
-});
+})
 
-const euroText = (cents: number) => (cents / 100).toFixed(2);
+const euroText = (cents: number) => (cents / 100).toFixed(2)
 const euroFormat = (cents: number) =>
-  new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(cents / 100);
+  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(cents / 100)
 
 export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
-  const session = useAuthSession();
-  const membership = useActiveMembership(session.user?.id);
-  const firmId = membership.data?.firmId;
-  const role = membership.data?.role;
-  const canManage = role === "owner" || role === "admin" || role === "lawyer";
-  const services = useQuoteServices(firmId);
-  const blocks = useQuoteBlocks(firmId);
-  const templates = useQuoteEmailTemplates(firmId);
-  const saveService = useSaveQuoteService(firmId);
-  const importServices = useImportQuoteServices(firmId);
-  const importBlocks = useImportEngagementBlocks(firmId);
-  const importTemplates = useImportQuoteEmailTemplates(firmId);
-  const setServiceActive = useUpdateQuoteServiceState(firmId);
-  const saveBlock = useSaveEngagementBlock(firmId);
-  const saveTemplate = useSaveQuoteEmailTemplate(firmId);
-  const setDefaultTemplate = useSetDefaultQuoteTemplate(firmId);
+  const session = useAuthSession()
+  const membership = useActiveMembership(session.user?.id)
+  const firmId = membership.data?.firmId
+  const role = membership.data?.role
+  const canManage = role === 'owner' || role === 'admin' || role === 'lawyer'
+  const services = useQuoteServices(firmId)
+  const blocks = useQuoteBlocks(firmId)
+  const templates = useQuoteEmailTemplates(firmId)
+  const saveService = useSaveQuoteService(firmId)
+  const importServices = useImportQuoteServices(firmId)
+  const importBlocks = useImportEngagementBlocks(firmId)
+  const importTemplates = useImportQuoteEmailTemplates(firmId)
+  const setServiceActive = useUpdateQuoteServiceState(firmId)
+  const saveBlock = useSaveEngagementBlock(firmId)
+  const saveTemplate = useSaveQuoteEmailTemplate(firmId)
+  const setDefaultTemplate = useSetDefaultQuoteTemplate(firmId)
 
   const [serviceDraft, setServiceDraft] = useState<
-    (Omit<QuoteService, "id"> & { id?: string }) | null
-  >(null);
-  const [servicePrice, setServicePrice] = useState("0.00");
-  const [serviceCost, setServiceCost] = useState("0.00");
+    (Omit<QuoteService, 'id'> & { id?: string }) | null
+  >(null)
+  const [servicePrice, setServicePrice] = useState('0.00')
+  const [serviceCost, setServiceCost] = useState('0.00')
   const [blockDraft, setBlockDraft] = useState<
-    (Omit<EngagementBlock, "id"> & { id?: string }) | null
-  >(null);
+    (Omit<EngagementBlock, 'id'> & { id?: string }) | null
+  >(null)
   const [templateDraft, setTemplateDraft] = useState<
-    (Omit<QuoteEmailTemplate, "id"> & { id?: string }) | null
-  >(null);
-  const [search, setSearch] = useState("");
+    (Omit<QuoteEmailTemplate, 'id'> & { id?: string }) | null
+  >(null)
+  const [search, setSearch] = useState('')
 
-  const info = titles[kind];
-  const query = kind === "services" ? services : kind === "blocks" ? blocks : templates;
-  const isPending = services.isPending || blocks.isPending || templates.isPending;
-  const isError = services.isError || blocks.isError || templates.isError;
+  const info = titles[kind]
+  const query = kind === 'services' ? services : kind === 'blocks' ? blocks : templates
+  const isPending = services.isPending || blocks.isPending || templates.isPending
+  const isError = services.isError || blocks.isError || templates.isError
 
   const onServiceSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!serviceDraft) return;
-    const priceCents = parseEuros(servicePrice);
-    const costCents = parseEuros(serviceCost);
+    event.preventDefault()
+    if (!serviceDraft) return
+    const priceCents = parseEuros(servicePrice)
+    const costCents = parseEuros(serviceCost)
     if (priceCents === null || costCents === null) {
-      toast.error("Indica importes válidos en euros.");
-      return;
+      toast.error('Indica importes válidos en euros.')
+      return
     }
-    const code = serviceDraft.code.trim().toLocaleLowerCase("es");
+    const code = serviceDraft.code.trim().toLocaleLowerCase('es')
     if (
       (services.data ?? []).some(
-        (item) => item.id !== serviceDraft.id && item.code.trim().toLocaleLowerCase("es") === code,
+        (item) => item.id !== serviceDraft.id && item.code.trim().toLocaleLowerCase('es') === code,
       )
     ) {
-      toast.error(`Ya existe un servicio con el código ${serviceDraft.code.trim()}.`);
-      return;
+      toast.error(`Ya existe un servicio con el código ${serviceDraft.code.trim()}.`)
+      return
     }
     try {
-      await saveService.mutateAsync({ ...serviceDraft, priceCents, costCents });
-      setServiceDraft(null);
-      toast.success("Servicio guardado.");
+      await saveService.mutateAsync({ ...serviceDraft, priceCents, costCents })
+      setServiceDraft(null)
+      toast.success('Servicio guardado.')
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se ha podido guardar el servicio.");
+      toast.error(error instanceof Error ? error.message : 'No se ha podido guardar el servicio.')
     }
-  };
+  }
 
   const onBlockSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!blockDraft) return;
+    event.preventDefault()
+    if (!blockDraft) return
     try {
-      await saveBlock.mutateAsync(blockDraft);
-      setBlockDraft(null);
-      toast.success("Bloque guardado.");
+      await saveBlock.mutateAsync(blockDraft)
+      setBlockDraft(null)
+      toast.success('Bloque guardado.')
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se ha podido guardar el bloque.");
+      toast.error(error instanceof Error ? error.message : 'No se ha podido guardar el bloque.')
     }
-  };
+  }
 
   const onTemplateSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!templateDraft) return;
+    event.preventDefault()
+    if (!templateDraft) return
     try {
-      await saveTemplate.mutateAsync(templateDraft);
-      setTemplateDraft(null);
-      toast.success("Plantilla guardada.");
+      await saveTemplate.mutateAsync(templateDraft)
+      setTemplateDraft(null)
+      toast.success('Plantilla guardada.')
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se ha podido guardar la plantilla.");
+      toast.error(error instanceof Error ? error.message : 'No se ha podido guardar la plantilla.')
     }
-  };
+  }
 
   const importServiceFile = async (file: File) => {
     try {
-      const result = await importServices.mutateAsync(JSON.parse(await file.text()) as unknown);
-      toast.success(`Importados ${result.inserted}; omitidos ${result.skipped} ya existentes.`);
+      const result = await importServices.mutateAsync(JSON.parse(await file.text()) as unknown)
+      toast.success(`Importados ${result.inserted}; omitidos ${result.skipped} ya existentes.`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se ha podido importar el archivo.");
+      toast.error(error instanceof Error ? error.message : 'No se ha podido importar el archivo.')
     }
-  };
+  }
 
   /** Loads the bundled standard catalog through the same importer; existing codes are never overwritten. */
   const loadStandardCatalog = async () => {
     try {
-      const { default: rows } = await import("@/features/crm/data/servicios-catalogo.json");
-      const result = await importServices.mutateAsync(rows as unknown);
+      const { default: rows } = await import('@/features/crm/data/servicios-catalogo.json')
+      const result = await importServices.mutateAsync(rows as unknown)
       toast.success(
         result.inserted
           ? `Catálogo estándar cargado: ${result.inserted} servicios nuevos; ${result.skipped} ya existían.`
-          : "El catálogo estándar ya estaba cargado: no se ha añadido ni modificado nada.",
-      );
+          : 'El catálogo estándar ya estaba cargado: no se ha añadido ni modificado nada.',
+      )
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se ha podido cargar el catálogo.");
+      toast.error(error instanceof Error ? error.message : 'No se ha podido cargar el catálogo.')
     }
-  };
+  }
 
   const importBlockFile = async (file: File) => {
     try {
-      const result = await importBlocks.mutateAsync(JSON.parse(await file.text()) as unknown);
-      toast.success(`Importados ${result.inserted}; omitidos ${result.skipped} ya existentes.`);
+      const result = await importBlocks.mutateAsync(JSON.parse(await file.text()) as unknown)
+      toast.success(`Importados ${result.inserted}; omitidos ${result.skipped} ya existentes.`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se ha podido importar el archivo.");
+      toast.error(error instanceof Error ? error.message : 'No se ha podido importar el archivo.')
     }
-  };
+  }
 
   /** Loads the bundled standard blocks through the same importer; existing blocks are never overwritten. */
   const loadStandardBlocks = async () => {
     try {
-      const { default: rows } = await import("@/features/crm/data/bloques-encargo.json");
-      const result = await importBlocks.mutateAsync(rows as unknown);
+      const { default: rows } = await import('@/features/crm/data/bloques-encargo.json')
+      const result = await importBlocks.mutateAsync(rows as unknown)
       toast.success(
         result.inserted
           ? `Bloques estándar cargados: ${result.inserted} nuevos; ${result.skipped} ya existían.`
-          : "Los bloques estándar ya estaban cargados: no se ha añadido ni modificado nada.",
-      );
+          : 'Los bloques estándar ya estaban cargados: no se ha añadido ni modificado nada.',
+      )
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se han podido cargar los bloques.");
+      toast.error(error instanceof Error ? error.message : 'No se han podido cargar los bloques.')
     }
-  };
+  }
 
   const importTemplateFile = async (file: File) => {
     try {
-      const result = await importTemplates.mutateAsync(JSON.parse(await file.text()) as unknown);
-      toast.success(`Importadas ${result.inserted}; omitidas ${result.skipped} ya existentes.`);
+      const result = await importTemplates.mutateAsync(JSON.parse(await file.text()) as unknown)
+      toast.success(`Importadas ${result.inserted}; omitidas ${result.skipped} ya existentes.`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se ha podido importar el archivo.");
+      toast.error(error instanceof Error ? error.message : 'No se ha podido importar el archivo.')
     }
-  };
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -254,7 +254,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
         </Card>
       ) : null}
 
-      {kind === "services" && services.data ? (
+      {kind === 'services' && services.data ? (
         <section className="space-y-3">
           <div className="flex flex-wrap gap-2">
             <Input
@@ -271,7 +271,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                   disabled={importServices.isPending}
                   onClick={() => void loadStandardCatalog()}
                 >
-                  {importServices.isPending ? "Cargando…" : "Cargar catálogo estándar"}
+                  {importServices.isPending ? 'Cargando…' : 'Cargar catálogo estándar'}
                 </Button>
                 <label className="border-input hover:bg-accent inline-flex h-9 cursor-pointer items-center rounded-md border px-3 text-sm">
                   Importar JSON de Holded
@@ -281,18 +281,18 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                     accept="application/json,.json"
                     aria-label="Importar catálogo JSON de Holded"
                     onChange={(event) => {
-                      const file = event.currentTarget.files?.[0];
-                      event.currentTarget.value = "";
-                      if (file) void importServiceFile(file);
+                      const file = event.currentTarget.files?.[0]
+                      event.currentTarget.value = ''
+                      if (file) void importServiceFile(file)
                     }}
                   />
                 </label>
                 <Button
                   onClick={() => {
-                    const draft = emptyService();
-                    setServiceDraft(draft);
-                    setServicePrice("0.00");
-                    setServiceCost("0.00");
+                    const draft = emptyService()
+                    setServiceDraft(draft)
+                    setServicePrice('0.00')
+                    setServiceCost('0.00')
                   }}
                 >
                   Nuevo servicio
@@ -317,8 +317,8 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                   {services.data
                     .filter((item) =>
                       `${item.code} ${item.name} ${item.description}`
-                        .toLocaleLowerCase("es")
-                        .includes(search.toLocaleLowerCase("es")),
+                        .toLocaleLowerCase('es')
+                        .includes(search.toLocaleLowerCase('es')),
                     )
                     .map((item) => (
                       <tr key={item.id} className="border-t">
@@ -331,7 +331,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                         </td>
                         <td className="p-3">{item.family}</td>
                         <td className="p-3 text-right">{euroFormat(item.priceCents)}</td>
-                        <td className="p-3">{item.active ? "Activo" : "Inactivo"}</td>
+                        <td className="p-3">{item.active ? 'Activo' : 'Inactivo'}</td>
                         <td className="p-3">
                           {canManage ? (
                             <div className="flex gap-2">
@@ -339,9 +339,9 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                                 size="sm"
                                 variant="outline"
                                 onClick={() => {
-                                  setServiceDraft(item);
-                                  setServicePrice(euroText(item.priceCents));
-                                  setServiceCost(euroText(item.costCents));
+                                  setServiceDraft(item)
+                                  setServicePrice(euroText(item.priceCents))
+                                  setServiceCost(euroText(item.costCents))
                                 }}
                               >
                                 Editar
@@ -354,11 +354,11 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                                   setServiceActive.mutate({ id: item.id, active: !item.active })
                                 }
                               >
-                                {item.active ? "Desactivar" : "Activar"}
+                                {item.active ? 'Desactivar' : 'Activar'}
                               </Button>
                             </div>
                           ) : (
-                            "—"
+                            '—'
                           )}
                         </td>
                       </tr>
@@ -372,7 +372,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
               <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>
-                    {serviceDraft.id ? "Editar servicio" : "Nuevo servicio"}
+                    {serviceDraft.id ? 'Editar servicio' : 'Nuevo servicio'}
                   </DialogTitle>
                   <DialogDescription>
                     Los cambios no modifican presupuestos ya guardados.
@@ -412,7 +412,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                     />
                     <datalist id="quote-service-families">
                       {[...new Set((services.data ?? []).map((item) => item.family))]
-                        .sort((a, b) => a.localeCompare(b, "es"))
+                        .sort((a, b) => a.localeCompare(b, 'es'))
                         .map((family) => (
                           <option key={family} value={family} />
                         ))}
@@ -438,11 +438,11 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                       min="0"
                       max="100"
                       step="0.01"
-                      value={serviceDraft.vatPct ?? ""}
+                      value={serviceDraft.vatPct ?? ''}
                       onChange={(event) =>
                         setServiceDraft({
                           ...serviceDraft,
-                          vatPct: event.target.value === "" ? null : Number(event.target.value),
+                          vatPct: event.target.value === '' ? null : Number(event.target.value),
                         })
                       }
                     />
@@ -453,12 +453,12 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                       min="0"
                       max="100"
                       step="0.01"
-                      value={serviceDraft.withholdingPct ?? ""}
+                      value={serviceDraft.withholdingPct ?? ''}
                       onChange={(event) =>
                         setServiceDraft({
                           ...serviceDraft,
                           withholdingPct:
-                            event.target.value === "" ? null : Number(event.target.value),
+                            event.target.value === '' ? null : Number(event.target.value),
                         })
                       }
                     />
@@ -488,7 +488,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
         </section>
       ) : null}
 
-      {kind === "blocks" && blocks.data ? (
+      {kind === 'blocks' && blocks.data ? (
         <section className="space-y-3">
           {canManage ? (
             <div className="flex flex-wrap gap-2">
@@ -497,7 +497,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                 disabled={importBlocks.isPending}
                 onClick={() => void loadStandardBlocks()}
               >
-                {importBlocks.isPending ? "Cargando…" : "Cargar bloques estándar"}
+                {importBlocks.isPending ? 'Cargando…' : 'Cargar bloques estándar'}
               </Button>
               <ImportJsonButton
                 label="Importar bloques JSON"
@@ -524,10 +524,10 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                     </p>
                   </div>
                   <p className="text-muted-foreground text-xs">
-                    {item.active ? "Activo" : "Inactivo"} ·{" "}
-                    {item.includeByDefault ? "Incluido por defecto" : "Opcional"} ·{" "}
-                    {item.reviewed ? "Revisado" : "Pendiente de revisión"}
-                    {item.archived ? " · Archivado" : ""}
+                    {item.active ? 'Activo' : 'Inactivo'} ·{' '}
+                    {item.includeByDefault ? 'Incluido por defecto' : 'Opcional'} ·{' '}
+                    {item.reviewed ? 'Revisado' : 'Pendiente de revisión'}
+                    {item.archived ? ' · Archivado' : ''}
                   </p>
                   {canManage ? (
                     <div className="flex flex-wrap gap-2">
@@ -542,13 +542,13 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                             .mutateAsync({ ...item, archived: !item.archived })
                             .then(() =>
                               toast.success(
-                                item.archived ? "Bloque restaurado." : "Bloque archivado.",
+                                item.archived ? 'Bloque restaurado.' : 'Bloque archivado.',
                               ),
                             )
-                            .catch(() => toast.error("No se ha podido actualizar el bloque."))
+                            .catch(() => toast.error('No se ha podido actualizar el bloque.'))
                         }
                       >
-                        {item.archived ? "Restaurar" : "Archivar"}
+                        {item.archived ? 'Restaurar' : 'Archivar'}
                       </Button>
                     </div>
                   ) : null}
@@ -559,7 +559,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
           {blockDraft ? (
             <Card>
               <CardHeader>
-                <CardTitle>{blockDraft.id ? "Editar bloque" : "Nuevo bloque"}</CardTitle>
+                <CardTitle>{blockDraft.id ? 'Editar bloque' : 'Nuevo bloque'}</CardTitle>
                 <CardDescription>
                   Revisa el contenido antes de marcarlo como listo para su uso.
                 </CardDescription>
@@ -622,7 +622,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
         </section>
       ) : null}
 
-      {kind === "templates" && templates.data ? (
+      {kind === 'templates' && templates.data ? (
         <section className="space-y-3">
           {canManage ? (
             <div className="flex flex-wrap gap-2">
@@ -643,8 +643,8 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                 <div>
                   <p className="font-medium">
                     {item.name}
-                    {item.isDefault ? " · Predeterminada" : ""}
-                    {!item.active ? " · Inactiva" : ""}
+                    {item.isDefault ? ' · Predeterminada' : ''}
+                    {!item.active ? ' · Inactiva' : ''}
                   </p>
                   <p className="text-muted-foreground text-xs">{item.subject}</p>
                 </div>
@@ -657,9 +657,9 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                         disabled={setDefaultTemplate.isPending}
                         onClick={() =>
                           setDefaultTemplate.mutate(item.id, {
-                            onSuccess: () => toast.success("Plantilla predeterminada actualizada."),
+                            onSuccess: () => toast.success('Plantilla predeterminada actualizada.'),
                             onError: () =>
-                              toast.error("No se ha podido cambiar la plantilla predeterminada."),
+                              toast.error('No se ha podido cambiar la plantilla predeterminada.'),
                           })
                         }
                       >
@@ -677,7 +677,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
           {templateDraft ? (
             <Card>
               <CardHeader>
-                <CardTitle>{templateDraft.id ? "Editar plantilla" : "Nueva plantilla"}</CardTitle>
+                <CardTitle>{templateDraft.id ? 'Editar plantilla' : 'Nueva plantilla'}</CardTitle>
                 <CardDescription>
                   El texto guardado al enviar un presupuesto es independiente de esta plantilla.
                 </CardDescription>
@@ -762,7 +762,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
         </p>
       ) : null}
     </div>
-  );
+  )
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -771,7 +771,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span>{label}</span>
       {children}
     </label>
-  );
+  )
 }
 
 function Check({
@@ -780,10 +780,10 @@ function Check({
   disabled,
   onChange,
 }: {
-  label: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (value: boolean) => void;
+  label: string
+  checked: boolean
+  disabled?: boolean
+  onChange: (value: boolean) => void
 }) {
   return (
     <label className="flex items-center gap-2">
@@ -795,7 +795,7 @@ function Check({
       />
       {label}
     </label>
-  );
+  )
 }
 
 function FormButtons({ pending, onCancel }: { pending: boolean; onCancel: () => void }) {
@@ -808,7 +808,7 @@ function FormButtons({ pending, onCancel }: { pending: boolean; onCancel: () => 
         Cancelar
       </Button>
     </div>
-  );
+  )
 }
 
 function ImportJsonButton({
@@ -816,9 +816,9 @@ function ImportJsonButton({
   ariaLabel,
   onFile,
 }: {
-  label: string;
-  ariaLabel: string;
-  onFile: (file: File) => void;
+  label: string
+  ariaLabel: string
+  onFile: (file: File) => void
 }) {
   return (
     <label className="border-input hover:bg-accent inline-flex h-9 cursor-pointer items-center rounded-md border px-3 text-sm">
@@ -829,11 +829,11 @@ function ImportJsonButton({
         accept="application/json,.json"
         aria-label={ariaLabel}
         onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          if (file) onFile(file);
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          if (file) onFile(file)
         }}
       />
     </label>
-  );
+  )
 }

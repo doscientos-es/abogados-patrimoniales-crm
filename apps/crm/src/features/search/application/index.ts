@@ -1,1 +1,1 @@
-export * from "../infrastructure/supabase-global-search";
+export * from '../infrastructure/supabase-global-search'

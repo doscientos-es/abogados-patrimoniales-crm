@@ -1,10 +1,10 @@
-import { ArrowRight, Ban, Clock, Hourglass, Search, UserX } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
-import { toast } from "sonner";
+import { ArrowRight, Ban, Clock, Hourglass, Search, UserX } from 'lucide-react'
+import { useRef, useState, type FormEvent } from 'react'
+import { toast } from 'sonner'
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -12,18 +12,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import {
   useActualizarDetallesOportunidad,
   useAvanzarLeadPorHito,
   useMiembrosDespacho,
   useTransicionarOportunidad,
-} from "@/features/crm";
-import { nextLeadAction } from "@/features/crm/application/lead-next-action";
-import type { OportunidadPersistida } from "@/features/crm/application/opportunity-types";
+} from '@/features/crm'
+import { nextLeadAction } from '@/features/crm/application/lead-next-action'
+import type { OportunidadPersistida } from '@/features/crm/application/opportunity-types'
 import {
   ANALISIS_DESPACHO,
   DECISION_LABEL,
@@ -38,20 +38,20 @@ import {
   tituloAnalisis,
   tituloPendiente,
   type TipoDecision,
-} from "@/features/crm/application/qualification-decision";
-import { MatterNatureCard } from "@/features/crm/ui/matter-nature-card";
-import { ShortTextList } from "@/features/crm/ui/short-text-list";
-import { useCrearTarea, useMarcarSiguienteAccion, useTareasPersistentes } from "@/features/tareas";
+} from '@/features/crm/application/qualification-decision'
+import { MatterNatureCard } from '@/features/crm/ui/matter-nature-card'
+import { ShortTextList } from '@/features/crm/ui/short-text-list'
+import { useCrearTarea, useMarcarSiguienteAccion, useTareasPersistentes } from '@/features/tareas'
 
 const selectClassName =
-  "border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  'border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 const DECISION_OPTIONS: Array<{ tipo: TipoDecision; Icon: typeof UserX; help: string }> = [
-  { tipo: "cliente_no_continua", Icon: UserX, help: "Decisión definitiva: se cierra el Lead." },
-  { tipo: "pendiente_cliente", Icon: Hourglass, help: "Esperamos algo del cliente." },
-  { tipo: "en_analisis", Icon: Search, help: "El despacho debe estudiar el asunto." },
-  { tipo: "no_atendible", Icon: Ban, help: "El despacho no puede asumirlo: se cierra el Lead." },
-];
+  { tipo: 'cliente_no_continua', Icon: UserX, help: 'Decisión definitiva: se cierra el Lead.' },
+  { tipo: 'pendiente_cliente', Icon: Hourglass, help: 'Esperamos algo del cliente.' },
+  { tipo: 'en_analisis', Icon: Search, help: 'El despacho debe estudiar el asunto.' },
+  { tipo: 'no_atendible', Icon: Ban, help: 'El despacho no puede asumirlo: se cierra el Lead.' },
+]
 
 /** Registra la decisión profesional y crea las tareas de seguimiento correspondientes. */
 export function LeadQualificationDecision({
@@ -61,24 +61,24 @@ export function LeadQualificationDecision({
   onOpenQuote,
   currentUserId,
 }: {
-  firmId: string;
-  opportunity: OportunidadPersistida;
-  canEdit: boolean;
-  onOpenQuote?: () => void;
-  currentUserId?: string | null | undefined;
+  firmId: string
+  opportunity: OportunidadPersistida
+  canEdit: boolean
+  onOpenQuote?: () => void
+  currentUserId?: string | null | undefined
 }) {
-  const [open, setOpen] = useState<TipoDecision | null>(null);
-  const tasks = useTareasPersistentes(firmId);
-  const members = useMiembrosDespacho(firmId);
-  const current = decisionActual(opportunity.detalles);
-  const leadTasks = (tasks.data ?? []).filter((task) => task.oportunidadId === opportunity.id);
+  const [open, setOpen] = useState<TipoDecision | null>(null)
+  const tasks = useTareasPersistentes(firmId)
+  const members = useMiembrosDespacho(firmId)
+  const current = decisionActual(opportunity.detalles)
+  const leadTasks = (tasks.data ?? []).filter((task) => task.oportunidadId === opportunity.id)
   const linkedTask = current?.tareaId
     ? leadTasks.find((task) => task.id === current.tareaId)
-    : undefined;
-  const next = nextLeadAction(leadTasks);
-  const closed = ["lost", "won"].includes(opportunity.fase) || Boolean(opportunity.archivadoEn);
-  const analysisDone = current?.tipo === "en_analisis" && linkedTask?.estado === "Completada";
-  const memberName = (id: string) => members.data?.find((member) => member.id === id)?.nombre ?? "";
+    : undefined
+  const next = nextLeadAction(leadTasks)
+  const closed = ['lost', 'won'].includes(opportunity.fase) || Boolean(opportunity.archivadoEn)
+  const analysisDone = current?.tipo === 'en_analisis' && linkedTask?.estado === 'Completada'
+  const memberName = (id: string) => members.data?.find((member) => member.id === id)?.nombre ?? ''
 
   return (
     <div className="space-y-4">
@@ -99,20 +99,20 @@ export function LeadQualificationDecision({
               <span className="text-muted-foreground text-xs uppercase">Decisión actual</span>
               <Badge>{DECISION_LABEL[current.tipo].toUpperCase()}</Badge>
               <span className="text-muted-foreground text-xs">
-                {new Date(current.fecha).toLocaleDateString("es-ES")}
+                {new Date(current.fecha).toLocaleDateString('es-ES')}
               </span>
             </div>
             <p className="whitespace-pre-wrap">
               <span className="font-medium">{current.motivo}</span>
-              {current.detalle ? ` · ${current.detalle}` : ""}
+              {current.detalle ? ` · ${current.detalle}` : ''}
             </p>
             {linkedTask ? (
               <p className="text-muted-foreground text-xs">
                 Tarea: {linkedTask.titulo} · {linkedTask.estado}
-                {linkedTask.asignadoId ? ` · ${memberName(linkedTask.asignadoId)}` : ""}
+                {linkedTask.asignadoId ? ` · ${memberName(linkedTask.asignadoId)}` : ''}
                 {linkedTask.venceEn
-                  ? ` · ${new Date(linkedTask.venceEn).toLocaleDateString("es-ES")}`
-                  : ""}
+                  ? ` · ${new Date(linkedTask.venceEn).toLocaleDateString('es-ES')}`
+                  : ''}
               </p>
             ) : null}
           </CardContent>
@@ -154,7 +154,7 @@ export function LeadQualificationDecision({
             type="button"
             data-testid="decision-presupuesto"
             disabled={!canEdit}
-            onClick={() => setOpen("preparar_presupuesto")}
+            onClick={() => setOpen('preparar_presupuesto')}
             className="bg-primary text-primary-foreground hover:bg-primary/90 flex w-full items-center gap-4 rounded-lg p-6 text-left shadow-sm disabled:opacity-50"
           >
             <ArrowRight className="size-8 shrink-0" aria-hidden="true" />
@@ -182,7 +182,7 @@ export function LeadQualificationDecision({
         />
       ) : null}
     </div>
-  );
+  )
 }
 
 function DecisionDialog({
@@ -194,64 +194,64 @@ function DecisionDialog({
   onClose,
   onOpenQuote,
 }: {
-  tipo: TipoDecision;
-  firmId: string;
-  opportunity: OportunidadPersistida;
-  members: Array<{ id: string; nombre: string }>;
-  currentUserId: string | null;
-  onClose: () => void;
-  onOpenQuote?: (() => void) | undefined;
+  tipo: TipoDecision
+  firmId: string
+  opportunity: OportunidadPersistida
+  members: Array<{ id: string; nombre: string }>
+  currentUserId: string | null
+  onClose: () => void
+  onOpenQuote?: (() => void) | undefined
 }) {
-  const saveDetails = useActualizarDetallesOportunidad(firmId);
-  const transition = useTransicionarOportunidad(firmId);
-  const createTask = useCrearTarea(firmId);
-  const markNext = useMarcarSiguienteAccion(firmId);
-  const advance = useAvanzarLeadPorHito(firmId);
-  const inProgress = useRef(false);
-  const [motivo, setMotivo] = useState("");
-  const [instrucciones, setInstrucciones] = useState<string[]>([]);
-  const [instruccionDraft, setInstruccionDraft] = useState("");
+  const saveDetails = useActualizarDetallesOportunidad(firmId)
+  const transition = useTransicionarOportunidad(firmId)
+  const createTask = useCrearTarea(firmId)
+  const markNext = useMarcarSiguienteAccion(firmId)
+  const advance = useAvanzarLeadPorHito(firmId)
+  const inProgress = useRef(false)
+  const [motivo, setMotivo] = useState('')
+  const [instrucciones, setInstrucciones] = useState<string[]>([])
+  const [instruccionDraft, setInstruccionDraft] = useState('')
   const busy =
-    saveDetails.isPending || transition.isPending || createTask.isPending || markNext.isPending;
-  const closing = tipo === "cliente_no_continua" || tipo === "no_atendible";
-  const pending = tipo === "pendiente_cliente";
-  const budget = tipo === "preparar_presupuesto";
+    saveDetails.isPending || transition.isPending || createTask.isPending || markNext.isPending
+  const closing = tipo === 'cliente_no_continua' || tipo === 'no_atendible'
+  const pending = tipo === 'pendiente_cliente'
+  const budget = tipo === 'preparar_presupuesto'
   const choices =
-    tipo === "cliente_no_continua"
+    tipo === 'cliente_no_continua'
       ? MOTIVOS_NO_CONTINUA
-      : tipo === "no_atendible"
+      : tipo === 'no_atendible'
         ? MOTIVOS_NO_ATENDIBLE
         : pending
           ? ESPERAS_CLIENTE
-          : ANALISIS_DESPACHO;
+          : ANALISIS_DESPACHO
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (inProgress.current) return;
-    const form = new FormData(event.currentTarget);
+    event.preventDefault()
+    if (inProgress.current) return
+    const form = new FormData(event.currentTarget)
     const value = (name: string) => {
-      const raw = form.get(name);
-      return typeof raw === "string" ? raw.trim() : "";
-    };
+      const raw = form.get(name)
+      return typeof raw === 'string' ? raw.trim() : ''
+    }
     const instructions = instruccionDraft.trim()
       ? [...instrucciones, instruccionDraft.trim()]
-      : instrucciones;
-    const detail = budget ? instructions.join("\n") : value("detail");
-    const service = value("service");
-    const date = value("date");
-    const assigned = value("assigned");
+      : instrucciones
+    const detail = budget ? instructions.join('\n') : value('detail')
+    const service = value('service')
+    const date = value('date')
+    const assigned = value('assigned')
     if (!budget && !motivo) {
-      toast.error("Indica el motivo de la decisión.");
-      return;
+      toast.error('Indica el motivo de la decisión.')
+      return
     }
     if (
       (!closing && !budget && (!detail || !date || !assigned)) ||
       (budget && (!service || !date || !assigned))
     ) {
-      toast.error("Completa todos los campos obligatorios.");
-      return;
+      toast.error('Completa todos los campos obligatorios.')
+      return
     }
-    inProgress.current = true;
+    inProgress.current = true
     const decision = {
       tipo,
       fecha: new Date().toISOString(),
@@ -261,43 +261,43 @@ function DecisionDialog({
       ...(assigned ? { responsableId: assigned } : {}),
       ...(date ? { fechaRevision: date } : {}),
       ...(currentUserId ? { decididoPor: currentUserId } : {}),
-    } as const;
+    } as const
     try {
       if (closing) {
         await saveDetails.mutateAsync({
           id: opportunity.id,
           versionEsperada: opportunity.version,
           detalles: conDecision(opportunity.detalles, decision),
-        });
+        })
         await transition.mutateAsync({
           id: opportunity.id,
-          fase: "lost",
+          fase: 'lost',
           subestado: DECISION_LABEL[tipo],
-          motivo: `Cualificación · ${DECISION_LABEL[tipo]}: ${motivo}${detail ? ` · ${detail}` : ""}`,
-        });
-        toast.success(`Lead cerrado: ${DECISION_LABEL[tipo].toLowerCase()}.`);
-        onClose();
-        return;
+          motivo: `Cualificación · ${DECISION_LABEL[tipo]}: ${motivo}${detail ? ` · ${detail}` : ''}`,
+        })
+        toast.success(`Lead cerrado: ${DECISION_LABEL[tipo].toLowerCase()}.`)
+        onClose()
+        return
       }
 
       const taskInput = budget
         ? tareaPresupuesto({
-            servicio: value("service"),
+            servicio: value('service'),
             observaciones: detail,
             oportunidadId: opportunity.id,
             responsableId: assigned,
             fecha: date,
           })
         : tareaDecision({
-            tipo: tipo as "pendiente_cliente" | "en_analisis",
+            tipo: tipo as 'pendiente_cliente' | 'en_analisis',
             motivo,
             detalle: detail,
             oportunidadId: opportunity.id,
             responsableId: assigned,
             fecha: date,
-          });
-      const task = await createTask.mutateAsync(taskInput);
-      await markNext.mutateAsync({ task, enabled: true });
+          })
+      const task = await createTask.mutateAsync(taskInput)
+      await markNext.mutateAsync({ task, enabled: true })
       await saveDetails.mutateAsync({
         id: opportunity.id,
         versionEsperada: opportunity.version,
@@ -306,32 +306,32 @@ function DecisionDialog({
           tareaId: task.id,
           motivo: budget ? service : motivo,
         }),
-      });
+      })
       if (budget) {
         try {
-          await advance.mutateAsync({ id: opportunity.id, hito: "presupuesto_solicitado" });
+          await advance.mutateAsync({ id: opportunity.id, hito: 'presupuesto_solicitado' })
         } catch (error) {
           toast.warning(
-            `Decisión guardada, pero el tablero no avanzó: ${error instanceof Error ? error.message : ""}`,
-          );
+            `Decisión guardada, pero el tablero no avanzó: ${error instanceof Error ? error.message : ''}`,
+          )
         }
-        const selfAssigned = preparaYo(assigned, currentUserId);
+        const selfAssigned = preparaYo(assigned, currentUserId)
         toast.success(
           selfAssigned
-            ? "Preparar presupuesto: tarea creada como siguiente acción."
-            : "Preparación del presupuesto asignada.",
-        );
-        onClose();
-        if (selfAssigned) onOpenQuote?.();
+            ? 'Preparar presupuesto: tarea creada como siguiente acción.'
+            : 'Preparación del presupuesto asignada.',
+        )
+        onClose()
+        if (selfAssigned) onOpenQuote?.()
       } else {
-        toast.success(`${DECISION_LABEL[tipo]}: tarea creada como siguiente acción.`);
-        onClose();
+        toast.success(`${DECISION_LABEL[tipo]}: tarea creada como siguiente acción.`)
+        onClose()
       }
     } catch (error) {
-      inProgress.current = false;
-      toast.error(error instanceof Error ? error.message : "No se pudo guardar la decisión.");
+      inProgress.current = false
+      toast.error(error instanceof Error ? error.message : 'No se pudo guardar la decisión.')
     }
-  };
+  }
 
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && onClose()}>
@@ -341,14 +341,14 @@ function DecisionDialog({
             <DialogTitle>{DECISION_LABEL[tipo]}</DialogTitle>
             <DialogDescription>
               {closing
-                ? "La decisión cierra el Lead y queda registrada en su historial."
-                : "Se crea una tarea ordinaria vinculada al Lead."}
+                ? 'La decisión cierra el Lead y queda registrada en su historial.'
+                : 'Se crea una tarea ordinaria vinculada al Lead.'}
             </DialogDescription>
           </DialogHeader>
           {closing || !budget ? (
             <div className="space-y-1.5">
               <Label htmlFor="decision-reason">
-                {closing ? "Motivo *" : pending ? "Qué esperamos *" : "Qué hay que analizar *"}
+                {closing ? 'Motivo *' : pending ? 'Qué esperamos *' : 'Qué hay que analizar *'}
               </Label>
               <select
                 id="decision-reason"
@@ -378,10 +378,10 @@ function DecisionDialog({
             <div className="space-y-1.5">
               <Label htmlFor="decision-detail">
                 {closing
-                  ? "Observaciones / detalle"
+                  ? 'Observaciones / detalle'
                   : pending
-                    ? "Detalle *"
-                    : "Detalle del análisis *"}
+                    ? 'Detalle *'
+                    : 'Detalle del análisis *'}
               </Label>
               <Textarea id="decision-detail" name="detail" rows={3} required={!closing} />
             </div>
@@ -396,9 +396,9 @@ function DecisionDialog({
                 onDraftChange={setInstruccionDraft}
                 disabled={busy}
                 onAdd={(value) => {
-                  setInstrucciones((items) => [...items, value]);
-                  setInstruccionDraft("");
-                  return true;
+                  setInstrucciones((items) => [...items, value])
+                  setInstruccionDraft('')
+                  return true
                 }}
                 onRemove={(index) =>
                   setInstrucciones((items) => items.filter((_, i) => i !== index))
@@ -410,19 +410,19 @@ function DecisionDialog({
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="decision-date">
-                  {pending ? "Fecha de revisión *" : "Fecha objetivo *"}
+                  {pending ? 'Fecha de revisión *' : 'Fecha objetivo *'}
                 </Label>
                 <Input id="decision-date" name="date" type="date" required />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="decision-assignee">
-                  {budget ? "Responsable de preparación *" : "Responsable *"}
+                  {budget ? 'Responsable de preparación *' : 'Responsable *'}
                 </Label>
                 <select
                   id="decision-assignee"
                   name="assigned"
                   className={selectClassName}
-                  defaultValue={opportunity.asignadoId ?? ""}
+                  defaultValue={opportunity.asignadoId ?? ''}
                   required
                 >
                   <option value="">Selecciona…</option>
@@ -446,18 +446,18 @@ function DecisionDialog({
             </Button>
             <Button
               type="submit"
-              variant={closing ? "destructive" : "default"}
+              variant={closing ? 'destructive' : 'default'}
               disabled={busy || (!budget && !motivo)}
             >
               {closing
                 ? `Cerrar Lead · ${DECISION_LABEL[tipo]}`
                 : budget
-                  ? "Guardar y asignar preparación →"
-                  : "Guardar decisión"}
+                  ? 'Guardar y asignar preparación →'
+                  : 'Guardar decisión'}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

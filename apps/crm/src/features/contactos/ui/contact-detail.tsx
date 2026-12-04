@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -8,14 +8,14 @@ import {
   Phone,
   Plus,
   StickyNote,
-} from "lucide-react";
-import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
-import { toast } from "sonner";
+} from 'lucide-react'
+import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
+import { toast } from 'sonner'
 
-import { PendingPanel } from "@/components/common";
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PendingPanel } from '@/components/common'
+import { Badge } from '@/components/ui/badge'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -23,13 +23,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { UnderlineTabs } from "@/components/ui/underline-tabs";
-import { useActiveMembership, useAuthSession } from "@/features/auth";
-import { MEMBER_ROLE_LABELS } from "@/features/auth/application/member-role-labels";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
+import { useActiveMembership, useAuthSession } from '@/features/auth'
+import { MEMBER_ROLE_LABELS } from '@/features/auth/application/member-role-labels'
 import {
   useActualizarContacto,
   useActualizarEstadoContacto,
@@ -37,163 +37,163 @@ import {
   useContacto,
   type ContactoPersistido,
   type RelacionDespacho,
-} from "@/features/contactos";
-import { useMiembrosDespacho, useOportunidadesCompletas } from "@/features/crm";
-import { useExpedientesPersistentes } from "@/features/expedientes";
-import { formatCurrency, useFacturas } from "@/features/facturacion";
+} from '@/features/contactos'
+import { useMiembrosDespacho, useOportunidadesCompletas } from '@/features/crm'
+import { useExpedientesPersistentes } from '@/features/expedientes'
+import { formatCurrency, useFacturas } from '@/features/facturacion'
 import {
   notaDesdeRemota,
   notesForContact,
   useCrearNotaPersona,
   useNotasRemotas,
   type DisparadorNota,
-} from "@/features/notas";
-import { InternalNoteSticker } from "@/features/notas/ui/internal-note-sticker";
-import { useOnboardings } from "@/features/onboarding";
-import { useTareasPersistentes } from "@/features/tareas";
-import type { MemberRole } from "@/shared/infrastructure/supabase";
+} from '@/features/notas'
+import { InternalNoteSticker } from '@/features/notas/ui/internal-note-sticker'
+import { useOnboardings } from '@/features/onboarding'
+import { useTareasPersistentes } from '@/features/tareas'
+import type { MemberRole } from '@/shared/infrastructure/supabase'
 
-import { requiredDocumentsForContact } from "../application/lead-document-requirements";
-import { ContactBankingTab } from "./contact-banking-tab";
-import { CONTACT_ORIGINS } from "./contact-origins";
-import { ContactPersonalFilesTab } from "./contact-personal-files-tab";
-import { ContactProfileTab } from "./contact-profile-tab";
-import { DraftNote } from "./draft-note";
-import { PostalMunicipalitySuggestions, usePostalMunicipality } from "./postal-municipality";
+import { requiredDocumentsForContact } from '../application/lead-document-requirements'
+import { ContactBankingTab } from './contact-banking-tab'
+import { CONTACT_ORIGINS } from './contact-origins'
+import { ContactPersonalFilesTab } from './contact-personal-files-tab'
+import { ContactProfileTab } from './contact-profile-tab'
+import { DraftNote } from './draft-note'
+import { PostalMunicipalitySuggestions, usePostalMunicipality } from './postal-municipality'
 
-export const CONTACT_TABS = ["summary", "general", "banking", "profile", "files", "notes"] as const;
+export const CONTACT_TABS = ['summary', 'general', 'banking', 'profile', 'files', 'notes'] as const
 
-export type ContactTab = (typeof CONTACT_TABS)[number];
+export type ContactTab = (typeof CONTACT_TABS)[number]
 
 export function isContactTab(tab: unknown): tab is ContactTab {
-  return typeof tab === "string" && (CONTACT_TABS as readonly string[]).includes(tab);
+  return typeof tab === 'string' && (CONTACT_TABS as readonly string[]).includes(tab)
 }
 
-const CONTACT_STATUS_CHIP_CLASSES: Record<ContactoPersistido["estado"], string> = {
-  Activo: "border-success/30 bg-success/10 text-success",
-  Inactivo: "border-warning/30 bg-warning/10 text-warning-foreground",
-  Archivado: "border-border bg-secondary text-secondary-foreground",
-};
+const CONTACT_STATUS_CHIP_CLASSES: Record<ContactoPersistido['estado'], string> = {
+  Activo: 'border-success/30 bg-success/10 text-success',
+  Inactivo: 'border-warning/30 bg-warning/10 text-warning-foreground',
+  Archivado: 'border-border bg-secondary text-secondary-foreground',
+}
 
 export function ContactDetail({
   contactId,
   activeTab: activeTabProp,
   onSelectTab,
 }: {
-  contactId: string;
-  activeTab?: ContactTab | undefined;
-  onSelectTab?: ((tab: ContactTab) => void) | undefined;
+  contactId: string
+  activeTab?: ContactTab | undefined
+  onSelectTab?: ((tab: ContactTab) => void) | undefined
 }) {
-  const [localTab, setLocalTab] = useState<ContactTab>("summary");
-  const activeTab = activeTabProp ?? localTab;
-  const setActiveTab = onSelectTab ?? setLocalTab;
-  const session = useAuthSession();
-  const membership = useActiveMembership(session.user?.id);
-  const firmId = membership.data?.firmId;
-  const contactQuery = useContacto(firmId, contactId);
-  const contactsQuery = useContactos(firmId);
-  const casesQuery = useExpedientesPersistentes(firmId);
-  const opportunitiesQuery = useOportunidadesCompletas(firmId);
-  const membersQuery = useMiembrosDespacho(firmId);
-  const onboardingsQuery = useOnboardings(firmId);
-  const tasksQuery = useTareasPersistentes(firmId);
-  const invoicesQuery = useFacturas(firmId);
-  const notesQuery = useNotasRemotas(firmId);
-  const update = useActualizarContacto(firmId);
-  const updateStatus = useActualizarEstadoContacto(firmId);
-  const createNote = useCrearNotaPersona(firmId);
+  const [localTab, setLocalTab] = useState<ContactTab>('summary')
+  const activeTab = activeTabProp ?? localTab
+  const setActiveTab = onSelectTab ?? setLocalTab
+  const session = useAuthSession()
+  const membership = useActiveMembership(session.user?.id)
+  const firmId = membership.data?.firmId
+  const contactQuery = useContacto(firmId, contactId)
+  const contactsQuery = useContactos(firmId)
+  const casesQuery = useExpedientesPersistentes(firmId)
+  const opportunitiesQuery = useOportunidadesCompletas(firmId)
+  const membersQuery = useMiembrosDespacho(firmId)
+  const onboardingsQuery = useOnboardings(firmId)
+  const tasksQuery = useTareasPersistentes(firmId)
+  const invoicesQuery = useFacturas(firmId)
+  const notesQuery = useNotasRemotas(firmId)
+  const update = useActualizarContacto(firmId)
+  const updateStatus = useActualizarEstadoContacto(firmId)
+  const createNote = useCrearNotaPersona(firmId)
 
-  if (session.status === "loading" || membership.isPending)
-    return <PendingPanel title="Cargando contacto" description="Consultando el despacho…" />;
-  if (session.status !== "signed-in" || !firmId)
+  if (session.status === 'loading' || membership.isPending)
+    return <PendingPanel title="Cargando contacto" description="Consultando el despacho…" />
+  if (session.status !== 'signed-in' || !firmId)
     return (
       <PendingPanel title="Contacto no disponible" description="Necesitas una membresía activa." />
-    );
+    )
   if (contactQuery.isPending)
-    return <PendingPanel title="Cargando contacto" description="Consultando su ficha…" />;
+    return <PendingPanel title="Cargando contacto" description="Consultando su ficha…" />
   if (contactQuery.isError)
     return (
       <PendingPanel
         title="No se pudo cargar el contacto"
         description="Reintenta en unos instantes."
       />
-    );
+    )
   if (!contactQuery.data)
     return (
       <PendingPanel
         title="Contacto no encontrado"
         description="No existe o no pertenece al despacho."
       />
-    );
+    )
 
-  const contact = contactQuery.data;
-  const cases = (casesQuery.data ?? []).filter((item) => item.contactoPrincipalId === contactId);
+  const contact = contactQuery.data
+  const cases = (casesQuery.data ?? []).filter((item) => item.contactoPrincipalId === contactId)
   const opportunities = (opportunitiesQuery.data ?? []).filter(
     (item) => item.contactoId === contactId,
-  );
+  )
   const requiredDocumentRequests = requiredDocumentsForContact(
     opportunities.map((opportunity) => ({ detalles: opportunity.detalles })),
-    contactQuery.data.relacion === "Lead",
-  );
+    contactQuery.data.relacion === 'Lead',
+  )
   const leadToView =
-    opportunities.find((item) => item.fase !== "won" && item.fase !== "lost") ?? opportunities[0];
+    opportunities.find((item) => item.fase !== 'won' && item.fase !== 'lost') ?? opportunities[0]
   const recommendedContact = (contactsQuery.data ?? []).find(
     (item) => item.id === contact.recommendedById,
-  );
-  const onboardings = (onboardingsQuery.data ?? []).filter((item) => item.contactoId === contactId);
-  const opportunityIds = new Set(opportunities.map((item) => item.id));
-  const caseIds = new Set(cases.map((item) => item.id));
+  )
+  const onboardings = (onboardingsQuery.data ?? []).filter((item) => item.contactoId === contactId)
+  const opportunityIds = new Set(opportunities.map((item) => item.id))
+  const caseIds = new Set(cases.map((item) => item.id))
   const tasks = (tasksQuery.data ?? []).filter(
     (item) =>
       (item.expedienteId !== null && caseIds.has(item.expedienteId)) ||
       (item.oportunidadId !== null && opportunityIds.has(item.oportunidadId)),
-  );
-  const invoices = (invoicesQuery.data ?? []).filter((item) => item.contactoId === contactId);
+  )
+  const invoices = (invoicesQuery.data ?? []).filter((item) => item.contactoId === contactId)
   const notes = notesForContact(notesQuery.data ?? [], contactId, opportunityIds).map(
     notaDesdeRemota,
-  );
-  const latestNotes = notes.filter((note) => note.estado === "activa").slice(0, 3);
+  )
+  const latestNotes = notes.filter((note) => note.estado === 'activa').slice(0, 3)
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
     const changed: ContactoPersistido = {
       ...contact,
-      nombre: text(data, "name"),
-      apellidos: text(data, "lastName"),
-      razonSocial: data.has("legalName") ? text(data, "legalName") : (contact.razonSocial ?? ""),
-      codigoOrgano: text(data, "courtCode"),
-      numeroOrgano: text(data, "courtNumber"),
-      partidoJudicial: text(data, "courtDistrict"),
-      organismo: text(data, "body"),
-      unidadAdministrativa: text(data, "administrativeUnit"),
-      nif: text(data, "taxId"),
-      nacimiento: text(data, "birthDate"),
-      email: text(data, "email"),
-      email2: text(data, "email2"),
-      telefono: text(data, "phone"),
-      telefono2: text(data, "phone2"),
-      direccion: text(data, "address"),
-      cp: text(data, "postalCode"),
-      municipio: text(data, "city"),
-      provincia: text(data, "province"),
-      pais: text(data, "country"),
-      personaContacto: text(data, "contactPerson"),
-      cargoContacto: text(data, "contactRole"),
-      origen: text(data, "source"),
-      relacion: text(data, "relationship") as RelacionDespacho,
-      recomendadoPor: data.has("recommendedBy")
-        ? text(data, "recommendedBy")
-        : (contact.recomendadoPor ?? ""),
-    };
-    try {
-      await update.mutateAsync({ contacto: changed, version: contact.version });
-      toast.success("Contacto actualizado.");
-      setActiveTab("summary");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo guardar el contacto.");
+      nombre: text(data, 'name'),
+      apellidos: text(data, 'lastName'),
+      razonSocial: data.has('legalName') ? text(data, 'legalName') : (contact.razonSocial ?? ''),
+      codigoOrgano: text(data, 'courtCode'),
+      numeroOrgano: text(data, 'courtNumber'),
+      partidoJudicial: text(data, 'courtDistrict'),
+      organismo: text(data, 'body'),
+      unidadAdministrativa: text(data, 'administrativeUnit'),
+      nif: text(data, 'taxId'),
+      nacimiento: text(data, 'birthDate'),
+      email: text(data, 'email'),
+      email2: text(data, 'email2'),
+      telefono: text(data, 'phone'),
+      telefono2: text(data, 'phone2'),
+      direccion: text(data, 'address'),
+      cp: text(data, 'postalCode'),
+      municipio: text(data, 'city'),
+      provincia: text(data, 'province'),
+      pais: text(data, 'country'),
+      personaContacto: text(data, 'contactPerson'),
+      cargoContacto: text(data, 'contactRole'),
+      origen: text(data, 'source'),
+      relacion: text(data, 'relationship') as RelacionDespacho,
+      recomendadoPor: data.has('recommendedBy')
+        ? text(data, 'recommendedBy')
+        : (contact.recomendadoPor ?? ''),
     }
-  };
+    try {
+      await update.mutateAsync({ contacto: changed, version: contact.version })
+      toast.success('Contacto actualizado.')
+      setActiveTab('summary')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo guardar el contacto.')
+    }
+  }
 
   return (
     <main className="mx-auto max-w-6xl space-y-5">
@@ -210,8 +210,8 @@ export function ContactDetail({
               .split(/\s+/)
               .slice(0, 2)
               .map((part) => part.charAt(0))
-              .join("")
-              .toLocaleUpperCase("es")}
+              .join('')
+              .toLocaleUpperCase('es')}
           </div>
           <div className="min-w-0 space-y-2">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -260,7 +260,7 @@ export function ContactDetail({
             </div>
           </div>
           <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap lg:col-span-1 lg:ml-auto">
-            {contact.relacion === "Lead" ? (
+            {contact.relacion === 'Lead' ? (
               opportunitiesQuery.isPending ? (
                 <Button type="button" size="sm" className="whitespace-nowrap" disabled>
                   <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
@@ -269,11 +269,11 @@ export function ContactDetail({
               ) : opportunitiesQuery.isError ? (
                 <Link
                   to="/oportunidades"
-                  search={{ vista: "todas", abrir: "" }}
+                  search={{ vista: 'todas', abrir: '' }}
                   className={buttonVariants({
-                    size: "sm",
-                    variant: "default",
-                    className: "whitespace-nowrap",
+                    size: 'sm',
+                    variant: 'default',
+                    className: 'whitespace-nowrap',
                   })}
                 >
                   <BriefcaseBusiness className="size-4" aria-hidden="true" />
@@ -284,9 +284,9 @@ export function ContactDetail({
                   to="/oportunidades/$id"
                   params={{ id: leadToView.id }}
                   className={buttonVariants({
-                    size: "sm",
-                    variant: "default",
-                    className: "whitespace-nowrap",
+                    size: 'sm',
+                    variant: 'default',
+                    className: 'whitespace-nowrap',
                   })}
                 >
                   <ArrowUpRight className="size-4" aria-hidden="true" />
@@ -297,9 +297,9 @@ export function ContactDetail({
                   to="/oportunidades/nueva"
                   search={{ contactId: contact.id }}
                   className={buttonVariants({
-                    size: "sm",
-                    variant: "default",
-                    className: "whitespace-nowrap",
+                    size: 'sm',
+                    variant: 'default',
+                    className: 'whitespace-nowrap',
                   })}
                 >
                   <Plus className="size-4" aria-hidden="true" />
@@ -312,7 +312,7 @@ export function ContactDetail({
               size="sm"
               variant="outline"
               className="whitespace-nowrap"
-              onClick={() => setActiveTab("general")}
+              onClick={() => setActiveTab('general')}
             >
               Editar ficha
             </Button>
@@ -321,12 +321,12 @@ export function ContactDetail({
               size="sm"
               variant="outline"
               className="whitespace-nowrap"
-              disabled={updateStatus.isPending || contact.estado === "Archivado"}
+              disabled={updateStatus.isPending || contact.estado === 'Archivado'}
               onClick={() =>
                 void updateStatus
-                  .mutateAsync({ id: contact.id, status: "archived" })
-                  .then(() => toast.success("Contacto archivado."))
-                  .catch(() => toast.error("No se pudo archivar."))
+                  .mutateAsync({ id: contact.id, status: 'archived' })
+                  .then(() => toast.success('Contacto archivado.'))
+                  .catch(() => toast.error('No se pudo archivar.'))
               }
             >
               Archivar
@@ -339,17 +339,17 @@ export function ContactDetail({
         idPrefix="contact-tab"
         panelIdPrefix="contact-panel"
         items={[
-          { id: "summary", label: "Resumen" },
-          { id: "general", label: "Datos generales" },
-          { id: "banking", label: "Datos bancarios" },
-          { id: "profile", label: "Perfil" },
-          { id: "files", label: "Archivos personales" },
-          { id: "notes", label: "Notas internas" },
+          { id: 'summary', label: 'Resumen' },
+          { id: 'general', label: 'Datos generales' },
+          { id: 'banking', label: 'Datos bancarios' },
+          { id: 'profile', label: 'Perfil' },
+          { id: 'files', label: 'Archivos personales' },
+          { id: 'notes', label: 'Notas internas' },
         ]}
         value={activeTab}
         onChange={setActiveTab}
       />
-      {activeTab === "summary" ? (
+      {activeTab === 'summary' ? (
         <section
           id="contact-panel-summary"
           role="tabpanel"
@@ -380,7 +380,7 @@ export function ContactDetail({
                     contact.pais,
                   ]
                     .filter(Boolean)
-                    .join(", ")}
+                    .join(', ')}
                   wide
                 />
                 <SummaryValue label="Origen del contacto" value={contact.origen} />
@@ -388,11 +388,11 @@ export function ContactDetail({
                 <SummaryValue label="Estado" value={contact.estado} />
                 <SummaryValue
                   label="Fecha de creación"
-                  value={contact.creadoEn ? formatContactDate(contact.creadoEn) : ""}
+                  value={contact.creadoEn ? formatContactDate(contact.creadoEn) : ''}
                 />
                 <SummaryValue
                   label="Última modificación"
-                  value={contact.modificadoEn ? formatContactDate(contact.modificadoEn) : ""}
+                  value={contact.modificadoEn ? formatContactDate(contact.modificadoEn) : ''}
                 />
               </CardContent>
               <p className="text-muted-foreground px-6 pb-5 text-xs">
@@ -407,14 +407,14 @@ export function ContactDetail({
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {contact.relacion === "Lead" ? (
+                {contact.relacion === 'Lead' ? (
                   <>
                     <p className="text-muted-foreground text-sm">
                       Consulta y completa la documentación requerida para este lead.
                     </p>
                     <Link
                       to="/documentos"
-                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                      className={buttonVariants({ variant: 'outline', size: 'sm' })}
                     >
                       Abrir documentos
                     </Link>
@@ -538,7 +538,7 @@ export function ContactDetail({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => setActiveTab("notes")}
+                onClick={() => setActiveTab('notes')}
               >
                 <ArrowRight className="size-4" aria-hidden="true" />
                 Ver todas
@@ -567,7 +567,7 @@ export function ContactDetail({
                     No hay notas internas relacionadas con este contacto. Añade contexto útil para
                     el equipo.
                   </p>
-                  <Button type="button" size="sm" onClick={() => setActiveTab("notes")}>
+                  <Button type="button" size="sm" onClick={() => setActiveTab('notes')}>
                     <Plus className="size-4" aria-hidden="true" />
                     Añadir nota
                   </Button>
@@ -605,7 +605,7 @@ export function ContactDetail({
           ) : null}
         </section>
       ) : null}
-      {activeTab === "general" ? (
+      {activeTab === 'general' ? (
         <Card id="datos-generales" role="tabpanel" aria-labelledby="contact-tab-general">
           <CardHeader>
             <CardTitle className="text-base">Datos generales</CardTitle>
@@ -624,39 +624,39 @@ export function ContactDetail({
                   <Field
                     name="lastName"
                     label="Apellidos"
-                    value={contact.apellidos ?? ""}
+                    value={contact.apellidos ?? ''}
                     autoComplete="family-name"
                   />
-                  {contact.tipoPersona !== "Persona física" ? (
+                  {contact.tipoPersona !== 'Persona física' ? (
                     <Field
                       name="legalName"
                       label="Razón social"
-                      value={contact.razonSocial ?? ""}
+                      value={contact.razonSocial ?? ''}
                       autoComplete="organization"
                     />
                   ) : null}
-                  {contact.tipoPersona === "Órgano judicial" ? (
+                  {contact.tipoPersona === 'Órgano judicial' ? (
                     <>
-                      <Field name="courtNumber" label="Número" value={contact.numeroOrgano ?? ""} />
+                      <Field name="courtNumber" label="Número" value={contact.numeroOrgano ?? ''} />
                       <Field
                         name="courtDistrict"
                         label="Partido judicial"
-                        value={contact.partidoJudicial ?? ""}
+                        value={contact.partidoJudicial ?? ''}
                       />
                       <Field
                         name="courtCode"
                         label="Código del órgano"
-                        value={contact.codigoOrgano ?? ""}
+                        value={contact.codigoOrgano ?? ''}
                       />
                     </>
                   ) : null}
-                  {contact.tipoPersona === "Público" ? (
+                  {contact.tipoPersona === 'Público' ? (
                     <>
-                      <Field name="body" label="Organismo" value={contact.organismo ?? ""} />
+                      <Field name="body" label="Organismo" value={contact.organismo ?? ''} />
                       <Field
                         name="administrativeUnit"
                         label="Unidad administrativa"
-                        value={contact.unidadAdministrativa ?? ""}
+                        value={contact.unidadAdministrativa ?? ''}
                       />
                     </>
                   ) : null}
@@ -664,7 +664,7 @@ export function ContactDetail({
                   <Field
                     name="birthDate"
                     label="Fecha de nacimiento"
-                    value={contact.nacimiento ?? ""}
+                    value={contact.nacimiento ?? ''}
                     type="date"
                     autoComplete="bday"
                   />
@@ -678,7 +678,7 @@ export function ContactDetail({
                   <Field
                     name="email2"
                     label="Correo alternativo"
-                    value={contact.email2 ?? ""}
+                    value={contact.email2 ?? ''}
                     type="email"
                     autoComplete="email"
                   />
@@ -695,7 +695,7 @@ export function ContactDetail({
                   <Field
                     name="phone2"
                     label="Teléfono alternativo"
-                    value={contact.telefono2 ?? ""}
+                    value={contact.telefono2 ?? ''}
                     type="tel"
                     inputMode="tel"
                     autoComplete="tel"
@@ -736,15 +736,15 @@ export function ContactDetail({
                     value={contact.pais}
                     autoComplete="country-name"
                   />
-                  {contact.tipoPersona === "Persona jurídica" ||
-                  contact.tipoPersona === "Público" ? (
+                  {contact.tipoPersona === 'Persona jurídica' ||
+                  contact.tipoPersona === 'Público' ? (
                     <>
                       <Field
                         name="contactPerson"
                         label="Persona de contacto"
-                        value={contact.personaContacto ?? ""}
+                        value={contact.personaContacto ?? ''}
                       />
-                      <Field name="contactRole" label="Cargo" value={contact.cargoContacto ?? ""} />
+                      <Field name="contactRole" label="Cargo" value={contact.cargoContacto ?? ''} />
                     </>
                   ) : null}
                   <div className="space-y-1">
@@ -775,12 +775,12 @@ export function ContactDetail({
                       className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
                     >
                       {[
-                        "Lead",
-                        "Cliente",
-                        "Profesional / colaborador",
-                        "Tercero",
-                        "Contraparte",
-                        "Proveedor",
+                        'Lead',
+                        'Cliente',
+                        'Profesional / colaborador',
+                        'Tercero',
+                        'Contraparte',
+                        'Proveedor',
                       ].map((value) => (
                         <option key={value}>{value}</option>
                       ))}
@@ -794,7 +794,7 @@ export function ContactDetail({
                         name="recommendedBy"
                         defaultValue={
                           contact.recomendadoPor ??
-                          (recommendedContact ? displayName(recommendedContact) : "")
+                          (recommendedContact ? displayName(recommendedContact) : '')
                         }
                         placeholder="Nombre de quien lo recomienda"
                         className="uppercase"
@@ -812,22 +812,22 @@ export function ContactDetail({
           </CardContent>
         </Card>
       ) : null}
-      {activeTab === "banking" ? (
+      {activeTab === 'banking' ? (
         <section id="contact-panel-banking" role="tabpanel" aria-labelledby="contact-tab-banking">
           <ContactBankingTab firmId={firmId} contactId={contact.id} role={membership.data?.role} />
         </section>
       ) : null}
-      {activeTab === "profile" ? (
+      {activeTab === 'profile' ? (
         <section id="contact-panel-profile" role="tabpanel" aria-labelledby="contact-tab-profile">
           <ContactProfileTab
             firmId={firmId}
             contact={contact}
-            userId={session.user?.id ?? ""}
+            userId={session.user?.id ?? ''}
             role={membership.data?.role}
           />
         </section>
       ) : null}
-      {activeTab === "files" ? (
+      {activeTab === 'files' ? (
         <section id="contact-panel-files" role="tabpanel" aria-labelledby="contact-tab-files">
           <ContactPersonalFilesTab
             firmId={firmId}
@@ -838,7 +838,7 @@ export function ContactDetail({
           />
         </section>
       ) : null}
-      {activeTab === "notes" ? (
+      {activeTab === 'notes' ? (
         <ContactInternalNotes
           notes={notes}
           loading={notesQuery.isPending || opportunitiesQuery.isPending}
@@ -854,47 +854,47 @@ export function ContactDetail({
               critica: input.critical,
             })
           }
-          onCreated={() => toast.success("Nota interna guardada.")}
+          onCreated={() => toast.success('Nota interna guardada.')}
           onError={(error) =>
-            toast.error(error instanceof Error ? error.message : "No se pudo guardar la nota.")
+            toast.error(error instanceof Error ? error.message : 'No se pudo guardar la nota.')
           }
         />
       ) : null}
     </main>
-  );
+  )
 }
 
-type ContactNoteScope = "persona" | "expediente" | "oportunidad";
-type ContactNoteValidity = "permanent" | "temporary";
-type ContactNoteVisibility = "team" | "restricted";
+type ContactNoteScope = 'persona' | 'expediente' | 'oportunidad'
+type ContactNoteValidity = 'permanent' | 'temporary'
+type ContactNoteVisibility = 'team' | 'restricted'
 type ContactNoteDraft = {
-  scope: ContactNoteScope;
-  originId: string;
-  originLabel: string;
-  title: string;
-  content: string;
-  highlighted: boolean;
-  critical: boolean;
-  requiresAcknowledgement: boolean;
-  contactIds: string[];
-  validity: ContactNoteValidity;
-  reviewOn: string;
-  expiresOn: string;
-  expiryAction: "archive" | "confirm";
-  triggers: DisparadorNota[];
-  visibility: ContactNoteVisibility;
-  permittedUserIds: string[];
-};
+  scope: ContactNoteScope
+  originId: string
+  originLabel: string
+  title: string
+  content: string
+  highlighted: boolean
+  critical: boolean
+  requiresAcknowledgement: boolean
+  contactIds: string[]
+  validity: ContactNoteValidity
+  reviewOn: string
+  expiresOn: string
+  expiryAction: 'archive' | 'confirm'
+  triggers: DisparadorNota[]
+  visibility: ContactNoteVisibility
+  permittedUserIds: string[]
+}
 
 const NOTE_TRIGGERS: Array<{ id: DisparadorNota; label: string }> = [
-  { id: "abrir-contacto", label: "Al abrir el contacto" },
-  { id: "abrir-expediente", label: "Al abrir el expediente" },
-  { id: "antes-contactar", label: "Antes de contactar con la persona" },
-  { id: "llamada", label: "Al iniciar o registrar una llamada" },
-  { id: "comunicacion", label: "Al redactar una comunicación" },
-  { id: "proxima-cita", label: "En la próxima cita" },
-  { id: "siempre", label: "Siempre mientras esté activa" },
-];
+  { id: 'abrir-contacto', label: 'Al abrir el contacto' },
+  { id: 'abrir-expediente', label: 'Al abrir el expediente' },
+  { id: 'antes-contactar', label: 'Antes de contactar con la persona' },
+  { id: 'llamada', label: 'Al iniciar o registrar una llamada' },
+  { id: 'comunicacion', label: 'Al redactar una comunicación' },
+  { id: 'proxima-cita', label: 'En la próxima cita' },
+  { id: 'siempre', label: 'Siempre mientras esté activa' },
+]
 
 export function LegacyContactInternalNotes({
   notes,
@@ -913,129 +913,129 @@ export function LegacyContactInternalNotes({
   onCreated,
   onError,
 }: {
-  notes: ReturnType<typeof notaDesdeRemota>[];
-  loading: boolean;
-  error: boolean;
-  contactId: string;
-  contactOptions: ContactoPersistido[];
-  caseOptions: Array<{ id: string; referencia: string; titulo: string }>;
-  opportunityOptions: Array<{ id: string; referencia: string; titulo: string }>;
-  memberOptions: Array<{ id: string; nombre: string; rol: MemberRole }>;
-  casesLoading: boolean;
-  opportunitiesLoading: boolean;
-  membersLoading: boolean;
-  creating: boolean;
-  onCreate: (input: ContactNoteDraft) => Promise<unknown>;
-  onCreated: () => void;
-  onError: (error: unknown) => void;
+  notes: ReturnType<typeof notaDesdeRemota>[]
+  loading: boolean
+  error: boolean
+  contactId: string
+  contactOptions: ContactoPersistido[]
+  caseOptions: Array<{ id: string; referencia: string; titulo: string }>
+  opportunityOptions: Array<{ id: string; referencia: string; titulo: string }>
+  memberOptions: Array<{ id: string; nombre: string; rol: MemberRole }>
+  casesLoading: boolean
+  opportunitiesLoading: boolean
+  membersLoading: boolean
+  creating: boolean
+  onCreate: (input: ContactNoteDraft) => Promise<unknown>
+  onCreated: () => void
+  onError: (error: unknown) => void
 }) {
-  const [createNoteOpen, setCreateNoteOpen] = useState(false);
-  const [scope, setScope] = useState<ContactNoteScope>("persona");
-  const [originId, setOriginId] = useState(contactId);
-  const [relatedContacts, setRelatedContacts] = useState<string[]>([contactId]);
-  const [validity, setValidity] = useState<ContactNoteValidity>("permanent");
-  const [expiryAction, setExpiryAction] = useState<"archive" | "confirm">("archive");
-  const [visibility, setVisibility] = useState<ContactNoteVisibility>("team");
-  const [triggers, setTriggers] = useState<DisparadorNota[]>([]);
-  const [permittedUsers, setPermittedUsers] = useState<string[]>([]);
+  const [createNoteOpen, setCreateNoteOpen] = useState(false)
+  const [scope, setScope] = useState<ContactNoteScope>('persona')
+  const [originId, setOriginId] = useState(contactId)
+  const [relatedContacts, setRelatedContacts] = useState<string[]>([contactId])
+  const [validity, setValidity] = useState<ContactNoteValidity>('permanent')
+  const [expiryAction, setExpiryAction] = useState<'archive' | 'confirm'>('archive')
+  const [visibility, setVisibility] = useState<ContactNoteVisibility>('team')
+  const [triggers, setTriggers] = useState<DisparadorNota[]>([])
+  const [permittedUsers, setPermittedUsers] = useState<string[]>([])
 
   const selectableContacts = contactOptions.some((item) => item.id === contactId)
     ? contactOptions
-    : [...contactOptions, ...contactOptions.filter((item) => item.id === contactId)];
+    : [...contactOptions, ...contactOptions.filter((item) => item.id === contactId)]
   const relatedOptions =
-    scope === "persona"
+    scope === 'persona'
       ? selectableContacts.map((item) => ({ id: item.id, label: displayName(item) }))
-      : scope === "expediente"
+      : scope === 'expediente'
         ? caseOptions.map((item) => ({ id: item.id, label: `${item.referencia} · ${item.titulo}` }))
         : opportunityOptions.map((item) => ({
             id: item.id,
             label: `${item.referencia} · ${item.titulo}`,
-          }));
-  const selectedRelated = relatedOptions.find((item) => item.id === originId);
+          }))
+  const selectedRelated = relatedOptions.find((item) => item.id === originId)
 
   const changeScope = (next: ContactNoteScope) => {
-    setScope(next);
+    setScope(next)
     const nextOptions =
-      next === "persona"
+      next === 'persona'
         ? selectableContacts.map((item) => ({ id: item.id }))
-        : next === "expediente"
+        : next === 'expediente'
           ? caseOptions
-          : opportunityOptions;
-    setOriginId(nextOptions.find((item) => item.id === contactId)?.id ?? nextOptions[0]?.id ?? "");
-  };
+          : opportunityOptions
+    setOriginId(nextOptions.find((item) => item.id === contactId)?.id ?? nextOptions[0]?.id ?? '')
+  }
 
   const toggleContact = (id: string, checked: boolean) => {
     setRelatedContacts((current) =>
       checked ? Array.from(new Set([...current, id])) : current.filter((item) => item !== id),
-    );
-  };
+    )
+  }
   const toggleUser = (id: string, checked: boolean) => {
     setPermittedUsers((current) =>
       checked ? Array.from(new Set([...current, id])) : current.filter((item) => item !== id),
-    );
-  };
+    )
+  }
   const toggleTrigger = (id: DisparadorNota, checked: boolean) => {
     setTriggers((current) =>
       checked ? Array.from(new Set([...current, id])) : current.filter((item) => item !== id),
-    );
-  };
+    )
+  }
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const content = text(data, "noteContent");
+    event.preventDefault()
+    const form = event.currentTarget
+    const data = new FormData(form)
+    const content = text(data, 'noteContent')
     if (!content) {
-      onError(new Error("El contenido de la nota es obligatorio."));
-      return;
+      onError(new Error('El contenido de la nota es obligatorio.'))
+      return
     }
     if (!selectedRelated) {
-      onError(new Error("Selecciona el elemento al que quedará vinculada la nota."));
-      return;
+      onError(new Error('Selecciona el elemento al que quedará vinculada la nota.'))
+      return
     }
-    const expiresOn = text(data, "noteExpiresOn");
-    if (validity === "temporary" && !expiresOn) {
-      onError(new Error("Indica la fecha de vencimiento de la nota temporal."));
-      return;
+    const expiresOn = text(data, 'noteExpiresOn')
+    if (validity === 'temporary' && !expiresOn) {
+      onError(new Error('Indica la fecha de vencimiento de la nota temporal.'))
+      return
     }
-    if (visibility === "restricted" && !permittedUsers.length) {
-      onError(new Error("Selecciona al menos un usuario autorizado."));
-      return;
+    if (visibility === 'restricted' && !permittedUsers.length) {
+      onError(new Error('Selecciona al menos un usuario autorizado.'))
+      return
     }
     try {
       await onCreate({
         scope,
         originId,
         originLabel: selectedRelated.label,
-        title: text(data, "noteTitle"),
+        title: text(data, 'noteTitle'),
         content,
-        highlighted: data.has("noteHighlighted"),
-        critical: data.has("noteCritical"),
-        requiresAcknowledgement: data.has("noteAcknowledgement"),
+        highlighted: data.has('noteHighlighted'),
+        critical: data.has('noteCritical'),
+        requiresAcknowledgement: data.has('noteAcknowledgement'),
         contactIds: relatedContacts,
         validity,
-        reviewOn: text(data, "noteReviewOn"),
-        expiresOn: validity === "temporary" ? expiresOn : "",
+        reviewOn: text(data, 'noteReviewOn'),
+        expiresOn: validity === 'temporary' ? expiresOn : '',
         expiryAction,
         triggers,
         visibility,
-        permittedUserIds: visibility === "restricted" ? permittedUsers : [],
-      });
-      form.reset();
-      setScope("persona");
-      setOriginId(contactId);
-      setRelatedContacts([contactId]);
-      setValidity("permanent");
-      setExpiryAction("archive");
-      setVisibility("team");
-      setTriggers([]);
-      setPermittedUsers([]);
-      onCreated();
-      setCreateNoteOpen(false);
+        permittedUserIds: visibility === 'restricted' ? permittedUsers : [],
+      })
+      form.reset()
+      setScope('persona')
+      setOriginId(contactId)
+      setRelatedContacts([contactId])
+      setValidity('permanent')
+      setExpiryAction('archive')
+      setVisibility('team')
+      setTriggers([])
+      setPermittedUsers([])
+      onCreated()
+      setCreateNoteOpen(false)
     } catch (cause) {
-      onError(cause);
+      onError(cause)
     }
-  };
+  }
 
   return (
     <section
@@ -1127,18 +1127,18 @@ export function LegacyContactInternalNotes({
                     ))
                   ) : (
                     <option value="">
-                      {scope === "expediente" && casesLoading
-                        ? "Cargando expedientes…"
-                        : scope === "oportunidad" && opportunitiesLoading
-                          ? "Cargando Leads…"
-                          : "No hay elementos disponibles"}
+                      {scope === 'expediente' && casesLoading
+                        ? 'Cargando expedientes…'
+                        : scope === 'oportunidad' && opportunitiesLoading
+                          ? 'Cargando Leads…'
+                          : 'No hay elementos disponibles'}
                     </option>
                   )}
                 </select>
                 <p className="text-muted-foreground text-xs">
                   {selectedRelated
                     ? `La nota quedará vinculada a: ${selectedRelated.label}`
-                    : "Selecciona el elemento de procedencia de la nota."}
+                    : 'Selecciona el elemento de procedencia de la nota.'}
                 </p>
               </div>
               <div className="space-y-2">
@@ -1208,7 +1208,7 @@ export function LegacyContactInternalNotes({
                       <Label htmlFor="contact-note-review">Fecha de revisión (opcional)</Label>
                       <Input id="contact-note-review" name="noteReviewOn" type="date" />
                     </div>
-                    {validity === "temporary" ? (
+                    {validity === 'temporary' ? (
                       <>
                         <div className="space-y-1.5">
                           <Label htmlFor="contact-note-expires">Fecha de vencimiento</Label>
@@ -1225,7 +1225,7 @@ export function LegacyContactInternalNotes({
                             id="contact-note-expiry-action"
                             value={expiryAction}
                             onChange={(event) =>
-                              setExpiryAction(event.target.value as "archive" | "confirm")
+                              setExpiryAction(event.target.value as 'archive' | 'confirm')
                             }
                             className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
                           >
@@ -1265,7 +1265,7 @@ export function LegacyContactInternalNotes({
                         <option value="restricted">Restringida a usuarios concretos</option>
                       </select>
                     </div>
-                    {visibility === "restricted" ? (
+                    {visibility === 'restricted' ? (
                       <fieldset className="space-y-2">
                         <legend className="text-sm font-medium">Usuarios autorizados</legend>
                         {membersLoading ? (
@@ -1302,7 +1302,7 @@ export function LegacyContactInternalNotes({
                   Cancelar
                 </Button>
                 <Button type="submit" disabled={creating}>
-                  {creating ? "Guardando…" : "Guardar nota"}
+                  {creating ? 'Guardando…' : 'Guardar nota'}
                 </Button>
               </div>
             </form>
@@ -1330,7 +1330,7 @@ export function LegacyContactInternalNotes({
         </Card>
       )}
     </section>
-  );
+  )
 }
 
 export function ContactInternalNotes({
@@ -1342,18 +1342,18 @@ export function ContactInternalNotes({
   onCreated,
   onError,
 }: {
-  notes: ReturnType<typeof notaDesdeRemota>[];
-  loading: boolean;
-  error: boolean;
-  creating: boolean;
+  notes: ReturnType<typeof notaDesdeRemota>[]
+  loading: boolean
+  error: boolean
+  creating: boolean
   onCreate: (input: {
-    title: string;
-    content: string;
-    highlighted: boolean;
-    critical: boolean;
-  }) => Promise<unknown>;
-  onCreated: () => void;
-  onError: (error: unknown) => void;
+    title: string
+    content: string
+    highlighted: boolean
+    critical: boolean
+  }) => Promise<unknown>
+  onCreated: () => void
+  onError: (error: unknown) => void
 }) {
   return (
     <section
@@ -1375,8 +1375,8 @@ export function ContactInternalNotes({
         <DraftNote
           disabled={creating}
           onAdd={async (note) => {
-            await onCreate(note);
-            onCreated();
+            await onCreate(note)
+            onCreated()
           }}
           onError={onError}
         />
@@ -1396,7 +1396,7 @@ export function ContactInternalNotes({
         )}
       </div>
     </section>
-  );
+  )
 }
 
 function NoteCheckbox({
@@ -1405,10 +1405,10 @@ function NoteCheckbox({
   checked,
   onChange,
 }: {
-  name: string;
-  label: string;
-  checked?: boolean;
-  onChange?: (checked: boolean) => void;
+  name: string
+  label: string
+  checked?: boolean
+  onChange?: (checked: boolean) => void
 }) {
   return (
     <label className="flex items-center gap-2 text-sm">
@@ -1421,22 +1421,22 @@ function NoteCheckbox({
       />
       {label}
     </label>
-  );
+  )
 }
 
 function ContactGeneralForm({
   onSubmit,
   children,
 }: {
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  children: (lookup: ReturnType<typeof usePostalMunicipality>) => ReactNode;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void
+  children: (lookup: ReturnType<typeof usePostalMunicipality>) => ReactNode
 }) {
   const lookup = usePostalMunicipality({
-    codigoPostal: "postalCode",
-    municipio: "city",
-    provincia: "province",
-    pais: "country",
-  });
+    codigoPostal: 'postalCode',
+    municipio: 'city',
+    provincia: 'province',
+    pais: 'country',
+  })
   return (
     <form
       className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
@@ -1445,42 +1445,42 @@ function ContactGeneralForm({
     >
       {children(lookup)}
     </form>
-  );
+  )
 }
 
 function Field({
   name,
   label,
   value,
-  type = "text",
+  type = 'text',
   ...props
 }: {
-  name: string;
-  label: string;
-  value: string;
-  type?: InputHTMLAttributes<HTMLInputElement>["type"];
-  required?: boolean;
-  autoComplete?: InputHTMLAttributes<HTMLInputElement>["autoComplete"];
-  inputMode?: InputHTMLAttributes<HTMLInputElement>["inputMode"];
-  pattern?: string;
-  maxLength?: number;
+  name: string
+  label: string
+  value: string
+  type?: InputHTMLAttributes<HTMLInputElement>['type']
+  required?: boolean
+  autoComplete?: InputHTMLAttributes<HTMLInputElement>['autoComplete']
+  inputMode?: InputHTMLAttributes<HTMLInputElement>['inputMode']
+  pattern?: string
+  maxLength?: number
 }) {
   return (
     <div className="space-y-1">
       <Label htmlFor={`contact-${name}`}>
         {label}
-        {props.required ? " *" : ""}
+        {props.required ? ' *' : ''}
       </Label>
       <Input
         id={`contact-${name}`}
         name={name}
         type={type}
         defaultValue={value}
-        onInput={type === "tel" ? sanitizePhoneInput : undefined}
+        onInput={type === 'tel' ? sanitizePhoneInput : undefined}
         {...props}
       />
     </div>
-  );
+  )
 }
 
 function SummaryValue({
@@ -1488,26 +1488,26 @@ function SummaryValue({
   value,
   wide = false,
 }: {
-  label: string;
-  value: string;
-  wide?: boolean;
+  label: string
+  value: string
+  wide?: boolean
 }) {
   return (
-    <div className={wide ? "sm:col-span-2 xl:col-span-3" : ""}>
+    <div className={wide ? 'sm:col-span-2 xl:col-span-3' : ''}>
       <p className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
         {label}
       </p>
       <p className="bg-muted/30 mt-1 min-h-10 rounded-md border px-3 py-2 text-sm">
-        {value || "—"}
+        {value || '—'}
       </p>
     </div>
-  );
+  )
 }
 
 function sanitizePhoneInput(event: FormEvent<HTMLInputElement>) {
-  const input = event.currentTarget;
-  const sanitized = input.value.replace(/[^\d+()\s-]/g, "");
-  if (input.value !== sanitized) input.value = sanitized;
+  const input = event.currentTarget
+  const sanitized = input.value.replace(/[^\d+()\s-]/g, '')
+  if (input.value !== sanitized) input.value = sanitized
 }
 function Related({
   title,
@@ -1517,16 +1517,16 @@ function Related({
   error = false,
   children,
 }: {
-  title: string;
-  empty: string;
-  wide?: boolean;
-  loading?: boolean;
-  error?: boolean;
-  children: React.ReactNode;
+  title: string
+  empty: string
+  wide?: boolean
+  loading?: boolean
+  error?: boolean
+  children: React.ReactNode
 }) {
-  const present = Array.isArray(children) ? children.length > 0 : Boolean(children);
+  const present = Array.isArray(children) ? children.length > 0 : Boolean(children)
   return (
-    <Card className={wide ? "lg:col-span-2" : ""}>
+    <Card className={wide ? 'lg:col-span-2' : ''}>
       <CardHeader>
         <CardTitle className="text-base">{title}</CardTitle>
       </CardHeader>
@@ -1544,20 +1544,20 @@ function Related({
         )}
       </CardContent>
     </Card>
-  );
+  )
 }
 function text(data: FormData, key: string) {
-  const value = data.get(key);
-  return typeof value === "string" ? value.trim() : "";
+  const value = data.get(key)
+  return typeof value === 'string' ? value.trim() : ''
 }
 function displayName(contact: ContactoPersistido) {
-  return contact.tipoPersona === "Persona física"
-    ? `${contact.nombre} ${contact.apellidos ?? ""}`.trim()
-    : contact.razonSocial || contact.nombre;
+  return contact.tipoPersona === 'Persona física'
+    ? `${contact.nombre} ${contact.apellidos ?? ''}`.trim()
+    : contact.razonSocial || contact.nombre
 }
 function formatContactDate(value: string) {
-  const date = new Date(value);
+  const date = new Date(value)
   return Number.isNaN(date.getTime())
-    ? ""
-    : new Intl.DateTimeFormat("es-ES", { dateStyle: "medium" }).format(date);
+    ? ''
+    : new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' }).format(date)
 }

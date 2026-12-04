@@ -1,46 +1,46 @@
-import { useState } from "react";
+import { useState } from 'react'
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 
 export type DraftNoteInput = {
-  title: string;
-  content: string;
-  highlighted: boolean;
-  critical: boolean;
-};
+  title: string
+  content: string
+  highlighted: boolean
+  critical: boolean
+}
 
 export function DraftNote({
   onAdd,
   onError,
   disabled = false,
 }: {
-  onAdd: (note: DraftNoteInput) => void | Promise<unknown>;
-  onError?: (error: unknown) => void;
-  disabled?: boolean;
+  onAdd: (note: DraftNoteInput) => void | Promise<unknown>
+  onError?: (error: unknown) => void
+  disabled?: boolean
 }) {
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [highlighted, setHighlighted] = useState(false);
-  const [critical, setCritical] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [title, setTitle] = useState('')
+  const [content, setContent] = useState('')
+  const [highlighted, setHighlighted] = useState(false)
+  const [critical, setCritical] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   const addNote = async () => {
-    if (!content.trim() || disabled || saving) return;
-    setSaving(true);
+    if (!content.trim() || disabled || saving) return
+    setSaving(true)
     try {
-      await onAdd({ title: title.trim(), content: content.trim(), highlighted, critical });
-      setTitle("");
-      setContent("");
-      setHighlighted(false);
-      setCritical(false);
+      await onAdd({ title: title.trim(), content: content.trim(), highlighted, critical })
+      setTitle('')
+      setContent('')
+      setHighlighted(false)
+      setCritical(false)
     } catch (error) {
-      onError?.(error);
+      onError?.(error)
     } finally {
-      setSaving(false);
+      setSaving(false)
     }
-  };
+  }
 
   return (
     <div className="w-full max-w-xs rotate-1 rounded-sm border border-amber-300 bg-amber-100 p-4 text-amber-950 shadow-md">
@@ -88,8 +88,8 @@ export function DraftNote({
         disabled={!content.trim() || disabled || saving}
         onClick={() => void addNote()}
       >
-        {saving ? "Guardando…" : "Añadir nota"}
+        {saving ? 'Guardando…' : 'Añadir nota'}
       </Button>
     </div>
-  );
+  )
 }

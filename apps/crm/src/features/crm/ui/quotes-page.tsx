@@ -1,87 +1,87 @@
-import { Link } from "@tanstack/react-router";
-import { FileSignature, Plus } from "lucide-react";
-import { useState } from "react";
+import { Link } from '@tanstack/react-router'
+import { FileSignature, Plus } from 'lucide-react'
+import { useState } from 'react'
 
-import { PendingPanel, SectionHeader } from "@/components/common";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { useActiveMembership, useAuthSession } from "@/features/auth";
-import { useContactos } from "@/features/contactos";
-import { useOportunidadesCompletas } from "@/features/crm";
-import { useOnboardings } from "@/features/onboarding";
-import type { Json } from "@/shared/infrastructure/supabase";
+import { PendingPanel, SectionHeader } from '@/components/common'
+import { Badge } from '@/components/ui/badge'
+import { buttonVariants } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { useActiveMembership, useAuthSession } from '@/features/auth'
+import { useContactos } from '@/features/contactos'
+import { useOportunidadesCompletas } from '@/features/crm'
+import { useOnboardings } from '@/features/onboarding'
+import type { Json } from '@/shared/infrastructure/supabase'
 
-const QUOTE_STAGES = new Set(["quote", "validation", "engagement", "won"]);
+const QUOTE_STAGES = new Set(['quote', 'validation', 'engagement', 'won'])
 const STAGE_LABELS: Record<string, string> = {
-  quote: "Pendiente de preparar",
-  validation: "Pendiente de validar",
-  engagement: "Enviado al cliente",
-  won: "Aceptado",
-};
+  quote: 'Pendiente de preparar',
+  validation: 'Pendiente de validar',
+  engagement: 'Enviado al cliente',
+  won: 'Aceptado',
+}
 
 export function QuotesPage() {
-  const session = useAuthSession();
-  const membership = useActiveMembership(session.user?.id);
-  const firmId = membership.data?.firmId;
-  const opportunities = useOportunidadesCompletas(firmId);
-  const contacts = useContactos(firmId);
-  const onboardings = useOnboardings(firmId);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const session = useAuthSession()
+  const membership = useActiveMembership(session.user?.id)
+  const firmId = membership.data?.firmId
+  const opportunities = useOportunidadesCompletas(firmId)
+  const contacts = useContactos(firmId)
+  const onboardings = useOnboardings(firmId)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
 
-  if (session.status === "loading" || membership.isPending)
+  if (session.status === 'loading' || membership.isPending)
     return (
       <PendingPanel
         title="Cargando presupuestos"
         description="Consultando el pipeline comercial…"
       />
-    );
-  if (session.status !== "signed-in" || !firmId)
+    )
+  if (session.status !== 'signed-in' || !firmId)
     return (
       <PendingPanel
         title="Presupuestos no disponibles"
         description="Necesitas una membresía activa."
       />
-    );
+    )
   if (opportunities.isPending || contacts.isPending || onboardings.isPending)
     return (
       <PendingPanel title="Cargando presupuestos" description="Preparando la vista comercial…" />
-    );
+    )
   if (opportunities.isError || contacts.isError || onboardings.isError)
     return (
       <PendingPanel title="No se pudo cargar presupuestos" description="Reintenta la página." />
-    );
+    )
 
   const contactNames = new Map(
     (contacts.data ?? []).map((contact) => [
       contact.id,
-      contact.razonSocial || `${contact.nombre} ${contact.apellidos ?? ""}`.trim(),
+      contact.razonSocial || `${contact.nombre} ${contact.apellidos ?? ''}`.trim(),
     ]),
-  );
+  )
   const onboardingByOpportunity = new Map(
     (onboardings.data ?? []).map((item) => [item.oportunidadId, item]),
-  );
+  )
   const items = (opportunities.data ?? []).filter((item) => {
-    if (!QUOTE_STAGES.has(item.fase)) return false;
-    const quote = asRecord(asRecord(item.detalles)["presupuesto"]);
-    const status = text(quote["estado"]) || STAGE_LABELS[item.fase] || item.fase;
-    const searchable = `${item.titulo} ${item.referencia} ${contactNames.get(item.contactoId) ?? ""} ${status}`;
+    if (!QUOTE_STAGES.has(item.fase)) return false
+    const quote = asRecord(asRecord(item.detalles)['presupuesto'])
+    const status = text(quote['estado']) || STAGE_LABELS[item.fase] || item.fase
+    const searchable = `${item.titulo} ${item.referencia} ${contactNames.get(item.contactoId) ?? ''} ${status}`
     return (
-      searchable.toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")) &&
-      (statusFilter === "all" || status === statusFilter)
-    );
-  });
+      searchable.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')) &&
+      (statusFilter === 'all' || status === statusFilter)
+    )
+  })
   const statuses = [
     ...new Set(
       (opportunities.data ?? [])
         .filter((item) => QUOTE_STAGES.has(item.fase))
         .map((item) => {
-          const quote = asRecord(asRecord(item.detalles)["presupuesto"]);
-          return text(quote["estado"]) || STAGE_LABELS[item.fase] || item.fase;
+          const quote = asRecord(asRecord(item.detalles)['presupuesto'])
+          return text(quote['estado']) || STAGE_LABELS[item.fase] || item.fase
         }),
     ),
-  ];
+  ]
 
   return (
     <main className="mx-auto max-w-[1400px] space-y-5 p-6">
@@ -89,7 +89,7 @@ export function QuotesPage() {
         title="Presupuestos"
         meta={`${items.length} en seguimiento`}
         actions={
-          <Link to="/oportunidades/nueva" search={{}} className={buttonVariants({ size: "sm" })}>
+          <Link to="/oportunidades/nueva" search={{}} className={buttonVariants({ size: 'sm' })}>
             <Plus className="h-4 w-4" /> Crear Lead para presupuestar
           </Link>
         }
@@ -117,8 +117,8 @@ export function QuotesPage() {
           </div>
           <Link
             to="/oportunidades"
-            search={{ vista: "todas", abrir: "" }}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
+            search={{ vista: 'todas', abrir: '' }}
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
           >
             Ver Leads
           </Link>
@@ -129,14 +129,14 @@ export function QuotesPage() {
           <CardContent className="text-muted-foreground flex flex-col items-center gap-3 py-12 text-center text-sm">
             <FileSignature className="size-8" />
             <p>
-              {search || statusFilter !== "all"
-                ? "No hay propuestas que coincidan con estos filtros."
-                : "No hay Leads en fase de presupuesto."}
+              {search || statusFilter !== 'all'
+                ? 'No hay propuestas que coincidan con estos filtros.'
+                : 'No hay Leads en fase de presupuesto.'}
             </p>
             <Link
               to="/oportunidades"
-              search={{ vista: "todas", abrir: "" }}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
+              search={{ vista: 'todas', abrir: '' }}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
               Abrir pipeline comercial
             </Link>
@@ -180,14 +180,14 @@ export function QuotesPage() {
           </Card>
           <div className="grid gap-3 lg:grid-cols-2">
             {items.map((item) => {
-              const onboarding = onboardingByOpportunity.get(item.id);
-              const quote = asRecord(asRecord(item.detalles)["presupuesto"]);
-              const status = text(quote["estado"]) || STAGE_LABELS[item.fase] || item.fase;
+              const onboarding = onboardingByOpportunity.get(item.id)
+              const quote = asRecord(asRecord(item.detalles)['presupuesto'])
+              const status = text(quote['estado']) || STAGE_LABELS[item.fase] || item.fase
               const amount =
-                text(quote["honorarios"]) ||
+                text(quote['honorarios']) ||
                 (item.valorEstimado === null
-                  ? ""
-                  : `${item.valorEstimado.toLocaleString("es-ES")} €`);
+                  ? ''
+                  : `${item.valorEstimado.toLocaleString('es-ES')} €`)
               return (
                 <Card key={item.id}>
                   <CardContent className="space-y-3 pt-5">
@@ -201,50 +201,50 @@ export function QuotesPage() {
                           {item.titulo}
                         </Link>
                         <p className="text-muted-foreground text-sm">
-                          {item.referencia} · {contactNames.get(item.contactoId) ?? "Contacto"}
+                          {item.referencia} · {contactNames.get(item.contactoId) ?? 'Contacto'}
                         </p>
                       </div>
-                      <Badge variant={item.fase === "won" ? "default" : "outline"}>{status}</Badge>
+                      <Badge variant={item.fase === 'won' ? 'default' : 'outline'}>{status}</Badge>
                     </div>
                     <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                      <span>Área: {item.area || "Sin definir"}</span>
+                      <span>Área: {item.area || 'Sin definir'}</span>
                       {amount ? <span>Honorarios: {amount}</span> : null}
-                      {typeof quote["version"] === "number" ? (
-                        <span>Versión {quote["version"]}</span>
+                      {typeof quote['version'] === 'number' ? (
+                        <span>Versión {quote['version']}</span>
                       ) : null}
-                      {text(quote["responsable"]) ? (
-                        <span>Responsable: {text(quote["responsable"])}</span>
+                      {text(quote['responsable']) ? (
+                        <span>Responsable: {text(quote['responsable'])}</span>
                       ) : null}
-                      {text(quote["fechaEnvio"]) ? (
-                        <span>Enviado: {text(quote["fechaEnvio"])}</span>
+                      {text(quote['fechaEnvio']) ? (
+                        <span>Enviado: {text(quote['fechaEnvio'])}</span>
                       ) : null}
                       <span>
-                        Actualizado: {new Date(item.actualizada).toLocaleDateString("es-ES")}
+                        Actualizado: {new Date(item.actualizada).toLocaleDateString('es-ES')}
                       </span>
                       {onboarding ? <span>Onboarding: {onboarding.referencia}</span> : null}
                     </div>
                     <Link
                       to="/oportunidades/$id"
                       params={{ id: item.id }}
-                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                      className={buttonVariants({ variant: 'outline', size: 'sm' })}
                     >
                       Abrir seguimiento
                     </Link>
                   </CardContent>
                 </Card>
-              );
+              )
             })}
           </div>
         </div>
       )}
     </main>
-  );
+  )
 }
 
 function asRecord(value: Json | undefined): Record<string, Json | undefined> {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 }
 
 function text(value: Json | undefined) {
-  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 }

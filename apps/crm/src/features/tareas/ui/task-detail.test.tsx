@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import type { AnchorHTMLAttributes, ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import type { AnchorHTMLAttributes, ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   openTask: vi.fn().mockResolvedValue(undefined),
@@ -9,62 +9,62 @@ const mocks = vi.hoisted(() => ({
   addSubtask: vi.fn().mockResolvedValue(undefined),
   setSubtaskDone: vi.fn().mockResolvedValue(undefined),
   subtasks: [] as Array<{
-    id: string;
-    texto: string;
-    hecha: boolean;
-    creadaPorId: string | null;
-    creadaEn: string;
-    convertidaEnId: string | null;
+    id: string
+    texto: string
+    hecha: boolean
+    creadaPorId: string | null
+    creadaEn: string
+    convertidaEnId: string | null
   }>,
   cancelTask: vi.fn().mockResolvedValue(undefined),
   rejectTask: vi.fn().mockResolvedValue(undefined),
   updateMeeting: vi.fn().mockResolvedValue(undefined),
   updateSpecialMeeting: vi.fn().mockResolvedValue(undefined),
   meetingDetails: {} as Record<string, unknown>,
-  caseId: "case-1" as string | null,
-  participantsState: "success" as "success" | "pending" | "error",
-  role: "paralegal",
-  createTask: vi.fn().mockResolvedValue({ id: "task-new" }),
+  caseId: 'case-1' as string | null,
+  participantsState: 'success' as 'success' | 'pending' | 'error',
+  role: 'paralegal',
+  createTask: vi.fn().mockResolvedValue({ id: 'task-new' }),
   convertSubtask: vi.fn().mockResolvedValue(undefined),
   saveNote: vi.fn().mockResolvedValue(undefined),
   notes: [] as Array<Record<string, unknown>>,
   waitingMode: false,
   taskEvents: [] as Array<{
-    event_type: string;
-    payload: Record<string, unknown>;
-    created_at: string;
-    actor_id: string | null;
+    event_type: string
+    payload: Record<string, unknown>
+    created_at: string
+    actor_id: string | null
   }>,
-}));
+}))
 
-vi.mock("@/features/notas/infrastructure/supabase-notas", () => ({
+vi.mock('@/features/notas/infrastructure/supabase-notas', () => ({
   useNotasRemotas: () => ({ data: mocks.notes }),
   useGuardarNota: () => ({ mutateAsync: mocks.saveNote, isPending: false }),
-}));
+}))
 
-vi.mock("@/components/tareas/task-create-dialog", () => ({
+vi.mock('@/components/tareas/task-create-dialog', () => ({
   TaskCreateDialog: ({
     title,
     defaultTitle,
     onCreate,
   }: {
-    title: string;
-    defaultTitle: string;
-    onCreate: (input: Record<string, unknown>) => Promise<unknown>;
+    title: string
+    defaultTitle: string
+    onCreate: (input: Record<string, unknown>) => Promise<unknown>
   }) => (
     <div role="dialog" aria-label={title}>
       <span>{defaultTitle}</span>
       <button
         type="button"
-        onClick={() => void onCreate({ titulo: defaultTitle, expedienteId: "case-1" })}
+        onClick={() => void onCreate({ titulo: defaultTitle, expedienteId: 'case-1' })}
       >
         Crear tarea convertida
       </button>
     </div>
   ),
-}));
+}))
 
-vi.mock("@tanstack/react-router", () => ({
+vi.mock('@tanstack/react-router', () => ({
   Link: ({
     to,
     params,
@@ -73,107 +73,107 @@ vi.mock("@tanstack/react-router", () => ({
     children,
     ...props
   }: {
-    to: string;
-    params?: Record<string, string>;
-    search?: Record<string, string>;
-    reloadDocument?: boolean;
-    children?: ReactNode;
+    to: string
+    params?: Record<string, string>
+    search?: Record<string, string>
+    reloadDocument?: boolean
+    children?: ReactNode
   } & AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a
       href={
         to.replace(/\$(\w+)/g, (match, key: string) => params?.[key] ?? match) +
-        (search ? `?${new URLSearchParams(search)}` : "")
+        (search ? `?${new URLSearchParams(search)}` : '')
       }
       {...props}
     >
       {children}
     </a>
   ),
-}));
-vi.mock("@/features/auth", () => ({
-  useAuthSession: () => ({ status: "signed-in", user: { id: "user-1" } }),
-  useActiveMembership: () => ({ data: { firmId: "firm-1", role: mocks.role }, isPending: false }),
-}));
-vi.mock("@/features/crm", () => ({
+}))
+vi.mock('@/features/auth', () => ({
+  useAuthSession: () => ({ status: 'signed-in', user: { id: 'user-1' } }),
+  useActiveMembership: () => ({ data: { firmId: 'firm-1', role: mocks.role }, isPending: false }),
+}))
+vi.mock('@/features/crm', () => ({
   useMiembrosDespacho: () => ({
     data: [
-      { id: "user-1", nombre: "Ana Responsable" },
-      { id: "user-2", nombre: "Luis Encargante" },
+      { id: 'user-1', nombre: 'Ana Responsable' },
+      { id: 'user-2', nombre: 'Luis Encargante' },
     ],
     isPending: false,
     isError: false,
   }),
-}));
-vi.mock("@/features/expedientes", () => ({
+}))
+vi.mock('@/features/expedientes', () => ({
   useExpedientesPersistentes: () => ({
-    data: [{ id: "case-1", referencia: "EXP-001", titulo: "Sucesión" }],
+    data: [{ id: 'case-1', referencia: 'EXP-001', titulo: 'Sucesión' }],
     isPending: false,
     isError: false,
   }),
   useParticipantesPersistentes: (_firmId: string, caseId: string) => ({
     data:
-      caseId && mocks.participantsState === "success"
-        ? [{ id: "participant-1", contactoId: "contact-1", nombre: "María Cliente" }]
+      caseId && mocks.participantsState === 'success'
+        ? [{ id: 'participant-1', contactoId: 'contact-1', nombre: 'María Cliente' }]
         : undefined,
-    isPending: !caseId || mocks.participantsState === "pending",
-    isError: Boolean(caseId) && mocks.participantsState === "error",
+    isPending: !caseId || mocks.participantsState === 'pending',
+    isError: Boolean(caseId) && mocks.participantsState === 'error',
   }),
-}));
-vi.mock("@/features/contactos", () => ({
+}))
+vi.mock('@/features/contactos', () => ({
   useContactos: () => ({ data: [], isPending: false, isError: false }),
-}));
-vi.mock("@/features/tareas", () => ({
+}))
+vi.mock('@/features/tareas', () => ({
   RELEVANCIA_TAREA_LABELS: {
-    normal: "Tarea normal",
-    activity: "Actuación",
-    milestone: "Hito histórico",
+    normal: 'Tarea normal',
+    activity: 'Actuación',
+    milestone: 'Hito histórico',
   },
   leerDetalleEspera: () => ({
-    esperamosA: "Notaría Pérez",
-    detalle: "Copia simple de la escritura",
+    esperamosA: 'Notaría Pérez',
+    detalle: 'Copia simple de la escritura',
   }),
   historialEsperas: () => [
     {
-      fecha: "2026-10-01T09:00:00Z",
-      tipo: "inicio",
-      revisarEn: "2026-10-10T07:00:00Z",
-      motivo: "Esperando al cliente",
-      actorId: "user-2",
+      fecha: '2026-10-01T09:00:00Z',
+      tipo: 'inicio',
+      revisarEn: '2026-10-10T07:00:00Z',
+      motivo: 'Esperando al cliente',
+      actorId: 'user-2',
     },
   ],
   useTareasPersistentes: () => ({
     data: [
       {
-        id: "task-1",
+        id: 'task-1',
         expedienteId: mocks.caseId,
-        oportunidadId: mocks.caseId ? null : "lead-1",
-        tipo: "Evento",
-        titulo: "Preparar borrador",
-        descripcion: "Revisar la documentación.",
-        estado: mocks.waitingMode ? "En espera" : "Pendiente",
-        prioridad: "Alta",
-        venceEn: "2026-09-20T09:00:00Z",
-        recordarEn: "2026-09-19T09:00:00Z",
-        asignadoId: "user-1",
-        creadaPorId: "user-2",
+        oportunidadId: mocks.caseId ? null : 'lead-1',
+        tipo: 'Evento',
+        titulo: 'Preparar borrador',
+        descripcion: 'Revisar la documentación.',
+        estado: mocks.waitingMode ? 'En espera' : 'Pendiente',
+        prioridad: 'Alta',
+        venceEn: '2026-09-20T09:00:00Z',
+        recordarEn: '2026-09-19T09:00:00Z',
+        asignadoId: 'user-1',
+        creadaPorId: 'user-2',
         esSiguienteAccion: true,
-        motivoEspera: mocks.waitingMode ? "Esperando al cliente" : null,
-        revisarEn: mocks.waitingMode ? "2026-10-10T07:00:00Z" : null,
+        motivoEspera: mocks.waitingMode ? 'Esperando al cliente' : null,
+        revisarEn: mocks.waitingMode ? '2026-10-10T07:00:00Z' : null,
         detalleEspera: mocks.waitingMode
-          ? "Esperamos a: Notaría Pérez\nCopia simple de la escritura"
-          : "",
-        resultadoCierre: "",
-        motivoCancelacion: "",
+          ? 'Esperamos a: Notaría Pérez\nCopia simple de la escritura'
+          : '',
+        resultadoCierre: '',
+        motivoCancelacion: '',
         abiertaEn: null,
         abiertaPorId: null,
-        motivoRechazo: "",
+        motivoRechazo: '',
         rechazadaEn: null,
         tareaPadreId: null,
         origenSubtareaDeId: null,
         reunion: mocks.meetingDetails,
         subtareas: mocks.subtasks,
         bloqueada: false,
-        etiquetas: [{ id: "label-1", nombre: "Urgente", color: "#f00" }],
+        etiquetas: [{ id: 'label-1', nombre: 'Urgente', color: '#f00' }],
         version: 1,
       },
     ],
@@ -183,10 +183,10 @@ vi.mock("@/features/tareas", () => ({
   useMensajesTarea: () => ({
     data: [
       {
-        id: "message-1",
-        body: "Asignada para revisar.",
-        author_id: "user-2",
-        created_at: "2026-09-18T09:00:00Z",
+        id: 'message-1',
+        body: 'Asignada para revisar.',
+        author_id: 'user-2',
+        created_at: '2026-09-18T09:00:00Z',
       },
     ],
   }),
@@ -221,627 +221,625 @@ vi.mock("@/features/tareas", () => ({
   useCrearTarea: () => ({ mutateAsync: mocks.createTask, isPending: false }),
   useMarcarNotificacionesLeidas: () => ({ mutate: vi.fn(), isPending: false }),
   useDesvincularDocumentoTarea: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
+}))
 
-import { TaskDetail } from "./task-detail";
+import { TaskDetail } from './task-detail'
 
 afterEach(() => {
-  cleanup();
-  vi.clearAllMocks();
-  mocks.meetingDetails = {};
-  mocks.subtasks = [];
-  mocks.notes = [];
-  mocks.waitingMode = false;
-  mocks.taskEvents = [];
-  mocks.role = "paralegal";
-  mocks.caseId = "case-1";
-  mocks.participantsState = "success";
-});
+  cleanup()
+  vi.clearAllMocks()
+  mocks.meetingDetails = {}
+  mocks.subtasks = []
+  mocks.notes = []
+  mocks.waitingMode = false
+  mocks.taskEvents = []
+  mocks.role = 'paralegal'
+  mocks.caseId = 'case-1'
+  mocks.participantsState = 'success'
+})
 
-describe("TaskDetail", () => {
-  it("abre una reunión vinculada a un lead sin esperar participantes de expediente", () => {
-    mocks.caseId = null;
-    mocks.meetingDetails = { specialType: "meeting", status: "preparation" };
-    render(<TaskDetail taskId="task-1" />);
+describe('TaskDetail', () => {
+  it('abre una reunión vinculada a un lead sin esperar participantes de expediente', () => {
+    mocks.caseId = null
+    mocks.meetingDetails = { specialType: 'meeting', status: 'preparation' }
+    render(<TaskDetail taskId="task-1" />)
 
-    expect(screen.queryByText("Cargando tarea")).toBeNull();
-    expect(screen.getByText("Tarea especial · Reunión")).toBeTruthy();
-  });
+    expect(screen.queryByText('Cargando tarea')).toBeNull()
+    expect(screen.getByText('Tarea especial · Reunión')).toBeTruthy()
+  })
 
-  it("espera a los participantes cuando la reunión pertenece a un expediente", () => {
-    mocks.participantsState = "pending";
-    const { rerender } = render(<TaskDetail taskId="task-1" />);
-    expect(screen.getByText("Cargando tarea")).toBeTruthy();
+  it('espera a los participantes cuando la reunión pertenece a un expediente', () => {
+    mocks.participantsState = 'pending'
+    const { rerender } = render(<TaskDetail taskId="task-1" />)
+    expect(screen.getByText('Cargando tarea')).toBeTruthy()
 
-    mocks.participantsState = "success";
-    rerender(<TaskDetail taskId="task-1" />);
-    expect(screen.queryByText("Cargando tarea")).toBeNull();
-    expect(screen.getByText("Datos de la reunión")).toBeTruthy();
-  });
+    mocks.participantsState = 'success'
+    rerender(<TaskDetail taskId="task-1" />)
+    expect(screen.queryByText('Cargando tarea')).toBeNull()
+    expect(screen.getByText('Datos de la reunión')).toBeTruthy()
+  })
 
-  it("muestra un error si no se pueden cargar los participantes del expediente", () => {
-    mocks.participantsState = "error";
-    render(<TaskDetail taskId="task-1" />);
-    expect(screen.getByText("No se pudo cargar la tarea")).toBeTruthy();
-  });
+  it('muestra un error si no se pueden cargar los participantes del expediente', () => {
+    mocks.participantsState = 'error'
+    render(<TaskDetail taskId="task-1" />)
+    expect(screen.getByText('No se pudo cargar la tarea')).toBeTruthy()
+  })
 
-  it("muestra que la tarea no existe sin esperar una consulta desactivada", () => {
-    render(<TaskDetail taskId="missing-task" />);
-    expect(screen.getByText("Tarea no encontrada")).toBeTruthy();
-  });
+  it('muestra que la tarea no existe sin esperar una consulta desactivada', () => {
+    render(<TaskDetail taskId="missing-task" />)
+    expect(screen.getByText('Tarea no encontrada')).toBeTruthy()
+  })
 
-  it("shows who the task is waiting for and the waiting history", () => {
-    mocks.waitingMode = true;
+  it('shows who the task is waiting for and the waiting history', () => {
+    mocks.waitingMode = true
     mocks.taskEvents = [
       {
-        event_type: "waiting_started",
-        payload: { review_at: "2026-10-10T07:00:00Z", reason: "Esperando al cliente" },
-        created_at: "2026-10-01T09:00:00Z",
-        actor_id: "user-2",
+        event_type: 'waiting_started',
+        payload: { review_at: '2026-10-10T07:00:00Z', reason: 'Esperando al cliente' },
+        created_at: '2026-10-01T09:00:00Z',
+        actor_id: 'user-2',
       },
-    ];
-    render(<TaskDetail taskId="task-1" />);
+    ]
+    render(<TaskDetail taskId="task-1" />)
 
-    expect(screen.getByText(/esperamos a Notaría Pérez/)).toBeTruthy();
-    expect(screen.getByText(/seguimiento: Ana Responsable/)).toBeTruthy();
-    fireEvent.click(screen.getByText("Historial de seguimientos (1)"));
+    expect(screen.getByText(/esperamos a Notaría Pérez/)).toBeTruthy()
+    expect(screen.getByText(/seguimiento: Ana Responsable/)).toBeTruthy()
+    fireEvent.click(screen.getByText('Historial de seguimientos (1)'))
     expect(screen.getByText(/Puesta en espera \(Esperando al cliente\)/).textContent).toContain(
-      "Luis Encargante",
-    );
-  });
+      'Luis Encargante',
+    )
+  })
 
-  it("adds a checklist item to the persistent task", async () => {
-    render(<TaskDetail taskId="task-1" />);
+  it('adds a checklist item to the persistent task', async () => {
+    render(<TaskDetail taskId="task-1" />)
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Nueva subtarea" }), {
-      target: { value: "Revisar escritura" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nueva subtarea' }), {
+      target: { value: 'Revisar escritura' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir' }))
 
-    await expect.poll(() => mocks.addSubtask.mock.calls.length).toBe(1);
+    await expect.poll(() => mocks.addSubtask.mock.calls.length).toBe(1)
     expect(mocks.addSubtask).toHaveBeenCalledWith({
-      task: expect.objectContaining({ id: "task-1", version: 1 }),
-      texto: "Revisar escritura",
-    });
-  });
+      task: expect.objectContaining({ id: 'task-1', version: 1 }),
+      texto: 'Revisar escritura',
+    })
+  })
 
-  it("marks a checklist item complete through the versioned task mutation", async () => {
+  it('marks a checklist item complete through the versioned task mutation', async () => {
     mocks.subtasks = [
       {
-        id: "subtask-1",
-        texto: "Revisar escritura",
+        id: 'subtask-1',
+        texto: 'Revisar escritura',
         hecha: false,
-        creadaPorId: "user-1",
-        creadaEn: "2026-09-27T09:00:00Z",
+        creadaPorId: 'user-1',
+        creadaEn: '2026-09-27T09:00:00Z',
         convertidaEnId: null,
       },
-    ];
-    render(<TaskDetail taskId="task-1" />);
+    ]
+    render(<TaskDetail taskId="task-1" />)
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Revisar escritura" }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Revisar escritura' }))
 
-    await expect.poll(() => mocks.setSubtaskDone.mock.calls.length).toBe(1);
+    await expect.poll(() => mocks.setSubtaskDone.mock.calls.length).toBe(1)
     expect(mocks.setSubtaskDone).toHaveBeenCalledWith({
-      task: expect.objectContaining({ id: "task-1", version: 1 }),
-      subtaskId: "subtask-1",
+      task: expect.objectContaining({ id: 'task-1', version: 1 }),
+      subtaskId: 'subtask-1',
       completed: true,
-    });
-  });
+    })
+  })
 
-  it("converts a checklist item into a linked task", async () => {
+  it('converts a checklist item into a linked task', async () => {
     mocks.subtasks = [
       {
-        id: "subtask-1",
-        texto: "Pedir nota simple",
+        id: 'subtask-1',
+        texto: 'Pedir nota simple',
         hecha: false,
-        creadaPorId: "user-1",
-        creadaEn: "2026-09-27T09:00:00Z",
+        creadaPorId: 'user-1',
+        creadaEn: '2026-09-27T09:00:00Z',
         convertidaEnId: null,
       },
-    ];
-    render(<TaskDetail taskId="task-1" />);
+    ]
+    render(<TaskDetail taskId="task-1" />)
 
-    fireEvent.click(screen.getByRole("button", { name: "Convertir en tarea: Pedir nota simple" }));
-    const dialog = screen.getByRole("dialog", { name: "Convertir subtarea en tarea" });
-    expect(within(dialog).getByText("Pedir nota simple")).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Crear tarea convertida" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Convertir en tarea: Pedir nota simple' }))
+    const dialog = screen.getByRole('dialog', { name: 'Convertir subtarea en tarea' })
+    expect(within(dialog).getByText('Pedir nota simple')).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Crear tarea convertida' }))
 
-    await expect.poll(() => mocks.convertSubtask.mock.calls.length).toBe(1);
+    await expect.poll(() => mocks.convertSubtask.mock.calls.length).toBe(1)
     expect(mocks.createTask).toHaveBeenCalledWith(
-      expect.objectContaining({ titulo: "Pedir nota simple" }),
-    );
+      expect.objectContaining({ titulo: 'Pedir nota simple' }),
+    )
     expect(mocks.convertSubtask).toHaveBeenCalledWith({
-      task: expect.objectContaining({ id: "task-1" }),
-      subtaskId: "subtask-1",
-      convertedTaskId: "task-new",
-    });
-  });
+      task: expect.objectContaining({ id: 'task-1' }),
+      subtaskId: 'subtask-1',
+      convertedTaskId: 'task-new',
+    })
+  })
 
-  it("marks converted checklist items instead of offering conversion again", () => {
+  it('marks converted checklist items instead of offering conversion again', () => {
     mocks.subtasks = [
       {
-        id: "subtask-1",
-        texto: "Pedir nota simple",
+        id: 'subtask-1',
+        texto: 'Pedir nota simple',
         hecha: false,
-        creadaPorId: "user-1",
-        creadaEn: "2026-09-27T09:00:00Z",
-        convertidaEnId: "task-1",
+        creadaPorId: 'user-1',
+        creadaEn: '2026-09-27T09:00:00Z',
+        convertidaEnId: 'task-1',
       },
-    ];
-    render(<TaskDetail taskId="task-1" />);
+    ]
+    render(<TaskDetail taskId="task-1" />)
 
-    expect(screen.getByText("Convertida en")).toBeTruthy();
+    expect(screen.getByText('Convertida en')).toBeTruthy()
     expect(
-      screen.queryByRole("button", { name: "Convertir en tarea: Pedir nota simple" }),
-    ).toBeNull();
-  });
+      screen.queryByRole('button', { name: 'Convertir en tarea: Pedir nota simple' }),
+    ).toBeNull()
+  })
 
-  it("shows task traceability and lets the responsible user work without managing protected fields", async () => {
-    render(<TaskDetail taskId="task-1" />);
+  it('shows task traceability and lets the responsible user work without managing protected fields', async () => {
+    render(<TaskDetail taskId="task-1" />)
 
-    expect(screen.getAllByText("Ana Responsable")).not.toHaveLength(0);
-    expect(screen.getAllByText("Luis Encargante")).not.toHaveLength(0);
-    expect(screen.getByText("Urgente")).toBeTruthy();
-    expect(screen.getByText("Asignada para revisar.")).toBeTruthy();
-    expect(screen.getByText("Siguiente acción:")).toBeTruthy();
+    expect(screen.getAllByText('Ana Responsable')).not.toHaveLength(0)
+    expect(screen.getAllByText('Luis Encargante')).not.toHaveLength(0)
+    expect(screen.getByText('Urgente')).toBeTruthy()
+    expect(screen.getByText('Asignada para revisar.')).toBeTruthy()
+    expect(screen.getByText('Siguiente acción:')).toBeTruthy()
     expect(
-      screen.getByRole("button", { name: "Quitar siguiente acción" }).hasAttribute("disabled"),
-    ).toBe(true);
-    expect(screen.getByRole("button", { name: "Cancelar" }).hasAttribute("disabled")).toBe(true);
+      screen.getByRole('button', { name: 'Quitar siguiente acción' }).hasAttribute('disabled'),
+    ).toBe(true)
+    expect(screen.getByRole('button', { name: 'Cancelar' }).hasAttribute('disabled')).toBe(true)
 
-    fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
-    await expect.poll(() => mocks.changeStatus.mock.calls.length).toBe(1);
-    expect(mocks.changeStatus).toHaveBeenCalledWith(
-      expect.objectContaining({ estado: "En curso" }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar' }))
+    await expect.poll(() => mocks.changeStatus.mock.calls.length).toBe(1)
+    expect(mocks.changeStatus).toHaveBeenCalledWith(expect.objectContaining({ estado: 'En curso' }))
 
-    fireEvent.click(screen.getByRole("button", { name: "Rechazar" }));
-    fireEvent.change(screen.getByLabelText("Motivo del rechazo"), {
-      target: { value: "Falta documentación" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
-    await expect.poll(() => mocks.rejectTask.mock.calls.length).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Rechazar' }))
+    fireEvent.change(screen.getByLabelText('Motivo del rechazo'), {
+      target: { value: 'Falta documentación' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await expect.poll(() => mocks.rejectTask.mock.calls.length).toBe(1)
     expect(mocks.rejectTask).toHaveBeenCalledWith(
-      expect.objectContaining({ motivo: "Falta documentación" }),
-    );
-  });
+      expect.objectContaining({ motivo: 'Falta documentación' }),
+    )
+  })
 
-  it("completes a task marked as a milestone when selected", async () => {
-    render(<TaskDetail taskId="task-1" />);
+  it('completes a task marked as a milestone when selected', async () => {
+    render(<TaskDetail taskId="task-1" />)
 
-    fireEvent.click(screen.getByRole("button", { name: "Completar" }));
-    const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Resultado"), {
-      target: { value: "Escritura revisada." },
-    });
-    fireEvent.change(within(dialog).getByLabelText("Relevancia"), {
-      target: { value: "milestone" },
-    });
-    const form = dialog.querySelector("form");
-    if (!form) throw new Error("No se encontró el formulario para completar la tarea.");
-    fireEvent.submit(form);
+    fireEvent.click(screen.getByRole('button', { name: 'Completar' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Resultado'), {
+      target: { value: 'Escritura revisada.' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Relevancia'), {
+      target: { value: 'milestone' },
+    })
+    const form = dialog.querySelector('form')
+    if (!form) throw new Error('No se encontró el formulario para completar la tarea.')
+    fireEvent.submit(form)
 
-    await expect.poll(() => mocks.completeTask.mock.calls.length).toBe(1);
+    await expect.poll(() => mocks.completeTask.mock.calls.length).toBe(1)
     expect(mocks.completeTask).toHaveBeenCalledWith({
-      task: expect.objectContaining({ id: "task-1", expedienteId: "case-1" }),
-      resultado: "Escritura revisada.",
-      continuidad: "create_next_task",
-      relevancia: "milestone",
-    });
-  });
+      task: expect.objectContaining({ id: 'task-1', expedienteId: 'case-1' }),
+      resultado: 'Escritura revisada.',
+      continuidad: 'create_next_task',
+      relevancia: 'milestone',
+    })
+  })
 
-  it("keeps ordinary task completion as the default", async () => {
-    render(<TaskDetail taskId="task-1" />);
+  it('keeps ordinary task completion as the default', async () => {
+    render(<TaskDetail taskId="task-1" />)
 
-    fireEvent.click(screen.getByRole("button", { name: "Completar" }));
-    const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Resultado"), {
-      target: { value: "Revisión terminada." },
-    });
-    const form = dialog.querySelector("form");
-    if (!form) throw new Error("No se encontró el formulario para completar la tarea.");
-    fireEvent.submit(form);
+    fireEvent.click(screen.getByRole('button', { name: 'Completar' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Resultado'), {
+      target: { value: 'Revisión terminada.' },
+    })
+    const form = dialog.querySelector('form')
+    if (!form) throw new Error('No se encontró el formulario para completar la tarea.')
+    fireEvent.submit(form)
 
-    await expect.poll(() => mocks.completeTask.mock.calls.length).toBe(1);
+    await expect.poll(() => mocks.completeTask.mock.calls.length).toBe(1)
     expect(mocks.completeTask).toHaveBeenCalledWith({
-      task: expect.objectContaining({ id: "task-1" }),
-      resultado: "Revisión terminada.",
-      continuidad: "create_next_task",
-      relevancia: "normal",
-    });
-  });
+      task: expect.objectContaining({ id: 'task-1' }),
+      resultado: 'Revisión terminada.',
+      continuidad: 'create_next_task',
+      relevancia: 'normal',
+    })
+  })
 
-  it("requires acknowledging pending subtasks before completing", async () => {
+  it('requires acknowledging pending subtasks before completing', async () => {
     mocks.subtasks = [
       {
-        id: "sub-1",
-        texto: "Pedir escritura",
+        id: 'sub-1',
+        texto: 'Pedir escritura',
         hecha: false,
         creadaPorId: null,
-        creadaEn: "",
+        creadaEn: '',
         convertidaEnId: null,
       },
       {
-        id: "sub-2",
-        texto: "Revisar correo",
+        id: 'sub-2',
+        texto: 'Revisar correo',
         hecha: true,
         creadaPorId: null,
-        creadaEn: "",
+        creadaEn: '',
         convertidaEnId: null,
       },
-    ];
-    render(<TaskDetail taskId="task-1" />);
-    fireEvent.click(screen.getByRole("button", { name: "Completar" }));
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("Pedir escritura")).toBeTruthy();
-    expect(within(dialog).queryByText("Revisar correo")).toBeNull();
-    fireEvent.change(within(dialog).getByLabelText("Resultado"), {
-      target: { value: "Terminado" },
-    });
-    const form = dialog.querySelector("form");
-    if (!form) throw new Error("Falta el formulario de cierre");
-    fireEvent.submit(form);
-    expect(mocks.completeTask).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /He revisado las subtareas/ }));
-    fireEvent.submit(form);
-    await expect.poll(() => mocks.completeTask.mock.calls.length).toBe(1);
+    ]
+    render(<TaskDetail taskId="task-1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Completar' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('Pedir escritura')).toBeTruthy()
+    expect(within(dialog).queryByText('Revisar correo')).toBeNull()
+    fireEvent.change(within(dialog).getByLabelText('Resultado'), {
+      target: { value: 'Terminado' },
+    })
+    const form = dialog.querySelector('form')
+    if (!form) throw new Error('Falta el formulario de cierre')
+    fireEvent.submit(form)
+    expect(mocks.completeTask).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /He revisado las subtareas/ }))
+    fireEvent.submit(form)
+    await expect.poll(() => mocks.completeTask.mock.calls.length).toBe(1)
     expect(mocks.completeTask).toHaveBeenCalledWith(
-      expect.objectContaining({ continuidad: "create_next_task" }),
-    );
-  });
+      expect.objectContaining({ continuidad: 'create_next_task' }),
+    )
+  })
 
-  it("permite copiar las subtareas pendientes a la continuación sin incluir las convertidas", async () => {
+  it('permite copiar las subtareas pendientes a la continuación sin incluir las convertidas', async () => {
     mocks.subtasks = [
       {
-        id: "sub-1",
-        texto: "Pedir escritura",
+        id: 'sub-1',
+        texto: 'Pedir escritura',
         hecha: false,
         creadaPorId: null,
-        creadaEn: "",
+        creadaEn: '',
         convertidaEnId: null,
       },
       {
-        id: "sub-2",
-        texto: "Solicitar informe",
+        id: 'sub-2',
+        texto: 'Solicitar informe',
         hecha: false,
         creadaPorId: null,
-        creadaEn: "",
-        convertidaEnId: "task-2",
+        creadaEn: '',
+        convertidaEnId: 'task-2',
       },
-    ];
-    render(<TaskDetail taskId="task-1" />);
-    fireEvent.click(screen.getByRole("button", { name: "Completar" }));
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("Solicitar informe (convertida en tarea)")).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText("Resultado"), {
-      target: { value: "Terminado" },
-    });
-    fireEvent.change(within(dialog).getByLabelText("Continuidad"), {
-      target: { value: "create_next_task_with_subtasks" },
-    });
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /He revisado las subtareas/ }));
-    const form = dialog.querySelector("form");
-    if (!form) throw new Error("Falta el formulario de cierre");
-    fireEvent.submit(form);
-    await expect.poll(() => mocks.completeTask.mock.calls.length).toBe(1);
+    ]
+    render(<TaskDetail taskId="task-1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Completar' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('Solicitar informe (convertida en tarea)')).toBeTruthy()
+    fireEvent.change(within(dialog).getByLabelText('Resultado'), {
+      target: { value: 'Terminado' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Continuidad'), {
+      target: { value: 'create_next_task_with_subtasks' },
+    })
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /He revisado las subtareas/ }))
+    const form = dialog.querySelector('form')
+    if (!form) throw new Error('Falta el formulario de cierre')
+    fireEvent.submit(form)
+    await expect.poll(() => mocks.completeTask.mock.calls.length).toBe(1)
     expect(mocks.completeTask).toHaveBeenCalledWith(
-      expect.objectContaining({ continuidad: "create_next_task_with_subtasks" }),
-    );
-  });
+      expect.objectContaining({ continuidad: 'create_next_task_with_subtasks' }),
+    )
+  })
 
-  it("preselects case contacts and saves enriched meeting details for a manager", async () => {
-    mocks.role = "owner";
-    render(<TaskDetail taskId="task-1" />);
+  it('preselects case contacts and saves enriched meeting details for a manager', async () => {
+    mocks.role = 'owner'
+    render(<TaskDetail taskId="task-1" />)
 
-    expect(screen.getByText("Datos de la reunión")).toBeTruthy();
+    expect(screen.getByText('Datos de la reunión')).toBeTruthy()
     expect(
-      (screen.getByRole("option", { name: "María Cliente" }) as HTMLOptionElement).selected,
-    ).toBe(true);
-    fireEvent.change(screen.getByLabelText("Inicio"), { target: { value: "2026-09-20T09:00" } });
-    fireEvent.change(screen.getByLabelText("Fin"), { target: { value: "2026-09-20T10:00" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar reunión" }));
+      (screen.getByRole('option', { name: 'María Cliente' }) as HTMLOptionElement).selected,
+    ).toBe(true)
+    fireEvent.change(screen.getByLabelText('Inicio'), { target: { value: '2026-09-20T09:00' } })
+    fireEvent.change(screen.getByLabelText('Fin'), { target: { value: '2026-09-20T10:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar reunión' }))
 
-    await expect.poll(() => mocks.updateMeeting.mock.calls.length).toBe(1);
+    await expect.poll(() => mocks.updateMeeting.mock.calls.length).toBe(1)
     expect(mocks.updateMeeting).toHaveBeenCalledWith(
       expect.objectContaining({
         details: expect.objectContaining({
-          attendeeContactIds: ["contact-1"],
-          mode: "office_bilbao",
+          attendeeContactIds: ['contact-1'],
+          mode: 'office_bilbao',
         }),
       }),
-    );
-  });
+    )
+  })
 
-  it("lets the assigned scheduler confirm without editing the request or managing the task", async () => {
+  it('lets the assigned scheduler confirm without editing the request or managing the task', async () => {
     mocks.meetingDetails = {
-      specialType: "meeting",
-      status: "preparation",
-      startsAt: "2026-09-20T09:00:00.000Z",
-      endsAt: "2026-09-20T10:00:00.000Z",
-      mode: "office_bilbao",
-      location: "Sala Bilbao",
-      preferredLocation: "Sala Bilbao",
-      meetingUrl: "",
-      preparation: "Revisar documentación",
-      internalInstructions: "Llevar escritura",
-      meetingType: "Seguimiento",
-      subject: "Estado del expediente",
-      attendeeContactIds: ["contact-1"],
-      attendeeUserIds: ["user-2"],
-      attendeeNames: ["Asistente externo"],
+      specialType: 'meeting',
+      status: 'preparation',
+      startsAt: '2026-09-20T09:00:00.000Z',
+      endsAt: '2026-09-20T10:00:00.000Z',
+      mode: 'office_bilbao',
+      location: 'Sala Bilbao',
+      preferredLocation: 'Sala Bilbao',
+      meetingUrl: '',
+      preparation: 'Revisar documentación',
+      internalInstructions: 'Llevar escritura',
+      meetingType: 'Seguimiento',
+      subject: 'Estado del expediente',
+      attendeeContactIds: ['contact-1'],
+      attendeeUserIds: ['user-2'],
+      attendeeNames: ['Asistente externo'],
       durationMinutes: 60,
-      preferredDate: "2026-09-20",
-      preferredTimeSlot: "Mañana",
-      summary: "Resumen guardado",
-      decisions: "Decisiones guardadas",
-      outcome: "Resultado guardado",
-      transcription: "Transcripción guardada",
-    };
-    render(<TaskDetail taskId="task-1" />);
+      preferredDate: '2026-09-20',
+      preferredTimeSlot: 'Mañana',
+      summary: 'Resumen guardado',
+      decisions: 'Decisiones guardadas',
+      outcome: 'Resultado guardado',
+      transcription: 'Transcripción guardada',
+    }
+    render(<TaskDetail taskId="task-1" />)
 
-    expect((screen.getByLabelText("Objeto de la reunión") as HTMLInputElement).disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: "Añadir contacto" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Añadir compañero" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Fin"), { target: { value: "2026-09-20T14:00" } });
-    const endsAt = new Date("2026-09-20T14:00").toISOString();
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar cita con el cliente" }));
+    expect((screen.getByLabelText('Objeto de la reunión') as HTMLInputElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Añadir contacto' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Añadir compañero' })).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Fin'), { target: { value: '2026-09-20T14:00' } })
+    const endsAt = new Date('2026-09-20T14:00').toISOString()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar cita con el cliente' }))
 
-    await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1);
+    await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1)
     expect(mocks.updateSpecialMeeting).toHaveBeenCalledWith(
       expect.objectContaining({
         details: expect.objectContaining({
-          status: "scheduled",
-          startsAt: "2026-09-20T09:00:00.000Z",
+          status: 'scheduled',
+          startsAt: '2026-09-20T09:00:00.000Z',
           endsAt,
-          location: "Sala Bilbao",
-          attendeeContactIds: ["contact-1"],
-          attendeeUserIds: ["user-2"],
-          attendeeNames: ["Asistente externo"],
-          summary: "Resumen guardado",
-          decisions: "Decisiones guardadas",
-          outcome: "Resultado guardado",
-          transcription: "Transcripción guardada",
+          location: 'Sala Bilbao',
+          attendeeContactIds: ['contact-1'],
+          attendeeUserIds: ['user-2'],
+          attendeeNames: ['Asistente externo'],
+          summary: 'Resumen guardado',
+          decisions: 'Decisiones guardadas',
+          outcome: 'Resultado guardado',
+          transcription: 'Transcripción guardada',
         }),
       }),
-    );
-  });
+    )
+  })
 
-  it("persists preparation checklist items for a special meeting", async () => {
-    mocks.role = "owner";
+  it('persists preparation checklist items for a special meeting', async () => {
+    mocks.role = 'owner'
     mocks.meetingDetails = {
-      specialType: "meeting",
-      status: "preparation",
-      startsAt: "",
-      endsAt: "",
-      mode: "office_bilbao",
-      location: "",
-      meetingUrl: "",
-      preparation: "",
+      specialType: 'meeting',
+      status: 'preparation',
+      startsAt: '',
+      endsAt: '',
+      mode: 'office_bilbao',
+      location: '',
+      meetingUrl: '',
+      preparation: '',
       attendeeContactIds: [],
       attendeeUserIds: [],
-    };
-    render(<TaskDetail taskId="task-1" />);
+    }
+    render(<TaskDetail taskId="task-1" />)
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Clase del punto" }), {
-      target: { value: "Documentación a solicitar" },
-    });
-    fireEvent.change(screen.getByRole("textbox", { name: "Punto de preparación" }), {
-      target: { value: "Solicitar escritura" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Añadir punto de preparación" }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Clase del punto' }), {
+      target: { value: 'Documentación a solicitar' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Punto de preparación' }), {
+      target: { value: 'Solicitar escritura' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir punto de preparación' }))
 
-    await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1);
+    await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1)
     expect(mocks.updateSpecialMeeting).toHaveBeenCalledWith(
       expect.objectContaining({
         details: expect.objectContaining({
-          status: "preparation",
+          status: 'preparation',
           preparationItems: [
             expect.objectContaining({
-              text: "Solicitar escritura",
+              text: 'Solicitar escritura',
               done: false,
-              category: "Documentación a solicitar",
-              createdById: "user-1",
-              createdByName: "Ana Responsable",
+              category: 'Documentación a solicitar',
+              createdById: 'user-1',
+              createdByName: 'Ana Responsable',
               createdAt: expect.any(String),
             }),
           ],
         }),
       }),
-    );
-  });
+    )
+  })
 
-  it("removes a preparation point from a special meeting", async () => {
-    mocks.role = "owner";
+  it('removes a preparation point from a special meeting', async () => {
+    mocks.role = 'owner'
     mocks.meetingDetails = {
-      specialType: "meeting",
-      status: "preparation",
-      startsAt: "",
-      endsAt: "",
-      mode: "office_bilbao",
-      location: "",
-      meetingUrl: "",
-      preparation: "",
-      preparationItems: [{ id: "prep-1", text: "Solicitar escritura", done: false }],
+      specialType: 'meeting',
+      status: 'preparation',
+      startsAt: '',
+      endsAt: '',
+      mode: 'office_bilbao',
+      location: '',
+      meetingUrl: '',
+      preparation: '',
+      preparationItems: [{ id: 'prep-1', text: 'Solicitar escritura', done: false }],
       attendeeContactIds: [],
       attendeeUserIds: [],
-    };
-    render(<TaskDetail taskId="task-1" />);
+    }
+    render(<TaskDetail taskId="task-1" />)
 
-    fireEvent.click(screen.getByRole("button", { name: "Quitar punto: Solicitar escritura" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar punto: Solicitar escritura' }))
 
-    await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1);
+    await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1)
     expect(mocks.updateSpecialMeeting).toHaveBeenCalledWith(
       expect.objectContaining({
         details: expect.objectContaining({ preparationItems: [] }),
       }),
-    );
-  });
+    )
+  })
 
-  it("records the reason and previous schedule when reprogramming a special meeting", async () => {
-    mocks.role = "owner";
+  it('records the reason and previous schedule when reprogramming a special meeting', async () => {
+    mocks.role = 'owner'
     mocks.meetingDetails = {
-      specialType: "meeting",
-      status: "scheduled",
-      startsAt: "2026-09-25T09:00:00.000Z",
-      endsAt: "2026-09-25T10:00:00.000Z",
-      mode: "office_bilbao",
-      location: "Sala Bilbao",
-      meetingUrl: "",
-      preparation: "",
+      specialType: 'meeting',
+      status: 'scheduled',
+      startsAt: '2026-09-25T09:00:00.000Z',
+      endsAt: '2026-09-25T10:00:00.000Z',
+      mode: 'office_bilbao',
+      location: 'Sala Bilbao',
+      meetingUrl: '',
+      preparation: '',
       attendeeContactIds: [],
       attendeeUserIds: [],
-    };
-    render(<TaskDetail taskId="task-1" />);
+    }
+    render(<TaskDetail taskId="task-1" />)
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Motivo de reprogramación" }), {
-      target: { value: "El cliente no puede acudir." },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Reprogramar reunión" }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Motivo de reprogramación' }), {
+      target: { value: 'El cliente no puede acudir.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Reprogramar reunión' }))
 
-    await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1);
+    await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1)
     expect(mocks.updateSpecialMeeting).toHaveBeenCalledWith(
       expect.objectContaining({
         details: expect.objectContaining({
-          status: "preparation",
-          startsAt: "",
-          endsAt: "",
+          status: 'preparation',
+          startsAt: '',
+          endsAt: '',
           rescheduleHistory: [
             expect.objectContaining({
-              reason: "El cliente no puede acudir.",
-              previousStartsAt: "2026-09-25T09:00:00.000Z",
-              previousEndsAt: "2026-09-25T10:00:00.000Z",
+              reason: 'El cliente no puede acudir.',
+              previousStartsAt: '2026-09-25T09:00:00.000Z',
+              previousEndsAt: '2026-09-25T10:00:00.000Z',
             }),
           ],
-          internalNotes: ["Reprogramación: El cliente no puede acudir."],
+          internalNotes: ['Reprogramación: El cliente no puede acudir.'],
         }),
       }),
-    );
-  });
+    )
+  })
 
-  it("requires and records a reason when a special meeting is cancelled", async () => {
-    mocks.role = "owner";
+  it('requires and records a reason when a special meeting is cancelled', async () => {
+    mocks.role = 'owner'
     mocks.meetingDetails = {
-      specialType: "meeting",
-      status: "scheduled",
-      startsAt: "2026-09-25T09:00:00.000Z",
-      endsAt: "2026-09-25T10:00:00.000Z",
-      mode: "office_bilbao",
-      location: "Sala Bilbao",
-      meetingUrl: "",
-      preparation: "",
+      specialType: 'meeting',
+      status: 'scheduled',
+      startsAt: '2026-09-25T09:00:00.000Z',
+      endsAt: '2026-09-25T10:00:00.000Z',
+      mode: 'office_bilbao',
+      location: 'Sala Bilbao',
+      meetingUrl: '',
+      preparation: '',
       attendeeContactIds: [],
       attendeeUserIds: [],
-    };
-    render(<TaskDetail taskId="task-1" />);
+    }
+    render(<TaskDetail taskId="task-1" />)
 
     fireEvent.change(
-      screen.getByRole("textbox", { name: "Motivo de cancelación o no celebración" }),
-      { target: { value: "La persona asistente ha cancelado." } },
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar reunión" }));
+      screen.getByRole('textbox', { name: 'Motivo de cancelación o no celebración' }),
+      { target: { value: 'La persona asistente ha cancelado.' } },
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar reunión' }))
 
-    await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1);
+    await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1)
     expect(mocks.updateSpecialMeeting).toHaveBeenCalledWith(
       expect.objectContaining({
         details: expect.objectContaining({
-          status: "cancelled",
-          statusReason: "La persona asistente ha cancelado.",
+          status: 'cancelled',
+          statusReason: 'La persona asistente ha cancelado.',
         }),
       }),
-    );
-  });
+    )
+  })
 
-  it.each(["scheduled", "in_progress", "finished"])(
-    "opens the case appointment from a %s task instead of offering a second meeting workflow",
+  it.each(['scheduled', 'in_progress', 'finished'])(
+    'opens the case appointment from a %s task instead of offering a second meeting workflow',
     (status) => {
       mocks.meetingDetails = {
-        specialType: "meeting",
+        specialType: 'meeting',
         status,
-        startsAt: "2026-09-25T09:00:00.000Z",
-        endsAt: "2026-09-25T10:00:00.000Z",
+        startsAt: '2026-09-25T09:00:00.000Z',
+        endsAt: '2026-09-25T10:00:00.000Z',
         startedAt: new Date(Date.now() - 65_000).toISOString(),
-        mode: "office_bilbao",
-        location: "Sala Bilbao",
-        meetingUrl: "",
-        preparation: "",
+        mode: 'office_bilbao',
+        location: 'Sala Bilbao',
+        meetingUrl: '',
+        preparation: '',
         attendeeContactIds: [],
         attendeeUserIds: [],
-      };
-      render(<TaskDetail taskId="task-1" />);
+      }
+      render(<TaskDetail taskId="task-1" />)
 
       expect(
-        screen.getByRole("link", { name: "Abrir ficha de la cita" }).getAttribute("href"),
-      ).toBe("/expedientes/case-1?tab=appointments&appointmentId=task-1");
-      expect(screen.queryByRole("button", { name: "Comenzar reunión" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Finalizar reunión" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Completar" })).toBeNull();
+        screen.getByRole('link', { name: 'Abrir ficha de la cita' }).getAttribute('href'),
+      ).toBe('/expedientes/case-1?tab=appointments&appointmentId=task-1')
+      expect(screen.queryByRole('button', { name: 'Comenzar reunión' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Finalizar reunión' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Completar' })).toBeNull()
     },
-  );
+  )
 
-  it("saves a meeting internal note linked to the task and lists linked notes", async () => {
-    mocks.role = "owner";
+  it('saves a meeting internal note linked to the task and lists linked notes', async () => {
+    mocks.role = 'owner'
     mocks.meetingDetails = {
-      specialType: "meeting",
-      status: "preparation",
-      attendeeContactIds: ["contact-1"],
+      specialType: 'meeting',
+      status: 'preparation',
+      attendeeContactIds: ['contact-1'],
       attendeeUserIds: [],
-    };
+    }
     mocks.notes = [
       {
-        id: "note-a",
-        title: "Normal",
-        content: "Nota normal",
+        id: 'note-a',
+        title: 'Normal',
+        content: 'Nota normal',
         highlighted: false,
         critical: false,
-        details: { taskId: "task-1" },
+        details: { taskId: 'task-1' },
         created_by: null,
-        created_at: "2026-09-20T10:00:00Z",
+        created_at: '2026-09-20T10:00:00Z',
         actorNames: {},
       },
       {
-        id: "note-b",
-        title: "Destacada",
-        content: "Nota destacada",
+        id: 'note-b',
+        title: 'Destacada',
+        content: 'Nota destacada',
         highlighted: true,
         critical: false,
-        details: { taskId: "task-1" },
+        details: { taskId: 'task-1' },
         created_by: null,
-        created_at: "2026-09-20T09:00:00Z",
+        created_at: '2026-09-20T09:00:00Z',
         actorNames: {},
       },
       {
-        id: "note-c",
-        title: "Otra tarea",
-        content: "Nota ajena",
+        id: 'note-c',
+        title: 'Otra tarea',
+        content: 'Nota ajena',
         highlighted: false,
         critical: false,
-        details: { taskId: "other-task" },
+        details: { taskId: 'other-task' },
         created_by: null,
-        created_at: "2026-09-20T09:00:00Z",
+        created_at: '2026-09-20T09:00:00Z',
         actorNames: {},
       },
-    ];
-    render(<TaskDetail taskId="task-1" />);
+    ]
+    render(<TaskDetail taskId="task-1" />)
 
-    expect(screen.queryByText("Nota ajena")).toBeNull();
-    const cards = screen.getAllByRole("article").map((card) => card.textContent ?? "");
-    expect(cards[0]).toContain("Nota destacada");
+    expect(screen.queryByText('Nota ajena')).toBeNull()
+    const cards = screen.getAllByRole('article').map((card) => card.textContent ?? '')
+    expect(cards[0]).toContain('Nota destacada')
 
-    fireEvent.change(screen.getByLabelText("Contenido de nota interna"), {
-      target: { value: "Acordamos revisar la escritura." },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Añadir nota" }));
+    fireEvent.change(screen.getByLabelText('Contenido de nota interna'), {
+      target: { value: 'Acordamos revisar la escritura.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir nota' }))
 
     await vi.waitFor(() =>
       expect(mocks.saveNote).toHaveBeenCalledWith(
         expect.objectContaining({
-          scope: "case",
-          caseId: "case-1",
-          content: "Acordamos revisar la escritura.",
+          scope: 'case',
+          caseId: 'case-1',
+          content: 'Acordamos revisar la escritura.',
           requiresAcknowledgement: false,
-          extraDetails: { taskId: "task-1" },
+          extraDetails: { taskId: 'task-1' },
         }),
       ),
-    );
-  });
-});
+    )
+  })
+})

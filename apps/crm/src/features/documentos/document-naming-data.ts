@@ -1,37 +1,37 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery } from '@tanstack/react-query'
 
-import { BUILTIN_DOCUMENT_TYPES, type DocumentType } from "./document-naming";
-import { looseClient, requireTable, type Listing } from "./loose-supabase";
+import { BUILTIN_DOCUMENT_TYPES, type DocumentType } from './document-naming'
+import { looseClient, requireTable, type Listing } from './loose-supabase'
 
 export type DocumentNaming = {
-  logical_document_id: string;
-  firm_id: string;
-  case_id: string;
-  type_id: string | null;
-  description: string;
-  display_name: string;
-  original_name: string;
-  document_date: string | null;
-  origin_stage: string | null;
-  closed_pdf: boolean;
-  metadata: { parties?: string[]; court?: string | null; procedureNumber?: string | null };
-  ai_suggestion: unknown;
-  confirmed_at: string;
-};
-
-export type NamingRule = { id: string; rule: string; active: boolean };
-
-function table(name: string) {
-  return looseClient()?.from(name) ?? null;
+  logical_document_id: string
+  firm_id: string
+  case_id: string
+  type_id: string | null
+  description: string
+  display_name: string
+  original_name: string
+  document_date: string | null
+  origin_stage: string | null
+  closed_pdf: boolean
+  metadata: { parties?: string[]; court?: string | null; procedureNumber?: string | null }
+  ai_suggestion: unknown
+  confirmed_at: string
 }
 
-export const documentTypesKey = (firmId: string | undefined) => ["crm", "document-types", firmId];
-export const documentNamingKey = (firmId: string | undefined) => ["crm", "document-naming", firmId];
+export type NamingRule = { id: string; rule: string; active: boolean }
+
+function table(name: string) {
+  return looseClient()?.from(name) ?? null
+}
+
+export const documentTypesKey = (firmId: string | undefined) => ['crm', 'document-types', firmId]
+export const documentNamingKey = (firmId: string | undefined) => ['crm', 'document-naming', firmId]
 export const namingRulesKey = (firmId: string | undefined) => [
-  "crm",
-  "document-naming-rules",
+  'crm',
+  'document-naming-rules',
   firmId,
-];
+]
 
 const builtins: DocumentType[] = BUILTIN_DOCUMENT_TYPES.map((name, index) => ({
   id: name,
@@ -39,25 +39,25 @@ const builtins: DocumentType[] = BUILTIN_DOCUMENT_TYPES.map((name, index) => ({
   suggestions: [],
   sort_order: index * 10,
   active: true,
-}));
+}))
 
 export function useDocumentTypes(firmId: string | undefined) {
   return useQuery({
     queryKey: documentTypesKey(firmId),
     enabled: Boolean(firmId),
     queryFn: async (): Promise<Listing<DocumentType>> => {
-      const source = table("crm_document_types");
-      if (!source || !firmId) return { available: false, rows: builtins };
+      const source = table('crm_document_types')
+      if (!source || !firmId) return { available: false, rows: builtins }
       const { data, error } = await source
-        .select("id,name,suggestions,sort_order,active")
-        .eq("firm_id", firmId)
-        .order("sort_order")
-        .order("name");
+        .select('id,name,suggestions,sort_order,active')
+        .eq('firm_id', firmId)
+        .order('sort_order')
+        .order('name')
       return error
         ? { available: false, rows: builtins }
-        : { available: true, rows: data as DocumentType[] };
+        : { available: true, rows: data as DocumentType[] }
     },
-  });
+  })
 }
 
 export function useDocumentNamings(firmId: string | undefined) {
@@ -65,12 +65,12 @@ export function useDocumentNamings(firmId: string | undefined) {
     queryKey: documentNamingKey(firmId),
     enabled: Boolean(firmId),
     queryFn: async (): Promise<{
-      available: boolean;
-      byLogicalId: Record<string, DocumentNaming>;
+      available: boolean
+      byLogicalId: Record<string, DocumentNaming>
     }> => {
-      const source = table("crm_document_naming");
-      if (!source || !firmId) return { available: false, byLogicalId: {} };
-      const { data, error } = await source.select("*").eq("firm_id", firmId);
+      const source = table('crm_document_naming')
+      if (!source || !firmId) return { available: false, byLogicalId: {} }
+      const { data, error } = await source.select('*').eq('firm_id', firmId)
       return error
         ? { available: false, byLogicalId: {} }
         : {
@@ -78,9 +78,9 @@ export function useDocumentNamings(firmId: string | undefined) {
             byLogicalId: Object.fromEntries(
               (data as DocumentNaming[]).map((naming) => [naming.logical_document_id, naming]),
             ),
-          };
+          }
     },
-  });
+  })
 }
 
 export function useNamingRules(firmId: string | undefined) {
@@ -88,35 +88,35 @@ export function useNamingRules(firmId: string | undefined) {
     queryKey: namingRulesKey(firmId),
     enabled: Boolean(firmId),
     queryFn: async (): Promise<Listing<NamingRule>> => {
-      const source = table("crm_document_naming_rules");
-      if (!source || !firmId) return { available: false, rows: [] };
+      const source = table('crm_document_naming_rules')
+      if (!source || !firmId) return { available: false, rows: [] }
       const { data, error } = await source
-        .select("id,rule,active")
-        .eq("firm_id", firmId)
-        .order("created_at");
+        .select('id,rule,active')
+        .eq('firm_id', firmId)
+        .order('created_at')
       return error
         ? { available: false, rows: [] }
-        : { available: true, rows: data as NamingRule[] };
+        : { available: true, rows: data as NamingRule[] }
     },
-  });
+  })
 }
 
-export async function saveDocumentNaming(row: Omit<DocumentNaming, "confirmed_at">) {
-  const source = table("crm_document_naming");
-  if (!source) throw new Error("No hay conexión con el despacho.");
-  const { error } = await source.upsert(row, { onConflict: "logical_document_id" });
-  if (error) throw error;
+export async function saveDocumentNaming(row: Omit<DocumentNaming, 'confirmed_at'>) {
+  const source = table('crm_document_naming')
+  if (!source) throw new Error('No hay conexión con el despacho.')
+  const { error } = await source.upsert(row, { onConflict: 'logical_document_id' })
+  if (error) throw error
 }
 
 async function run(query: PromiseLike<{ error: unknown }>) {
-  const { error } = await query;
-  if (error) throw error;
+  const { error } = await query
+  if (error) throw error
 }
 
 export const documentTypesApi = {
   create: (firmId: string, name: string, sortOrder: number, suggestions: string[]) =>
     run(
-      requireTable("crm_document_types").insert({
+      requireTable('crm_document_types').insert({
         firm_id: firmId,
         name,
         sort_order: sortOrder,
@@ -125,15 +125,15 @@ export const documentTypesApi = {
     ),
   update: (
     id: string,
-    patch: Partial<Pick<DocumentType, "name" | "suggestions" | "sort_order" | "active">>,
+    patch: Partial<Pick<DocumentType, 'name' | 'suggestions' | 'sort_order' | 'active'>>,
   ) =>
     run(
-      requireTable("crm_document_types")
+      requireTable('crm_document_types')
         .update({ ...patch, updated_at: new Date().toISOString() })
-        .eq("id", id),
+        .eq('id', id),
     ),
   addRule: (firmId: string, rule: string) =>
-    run(requireTable("crm_document_naming_rules").insert({ firm_id: firmId, rule })),
+    run(requireTable('crm_document_naming_rules').insert({ firm_id: firmId, rule })),
   setRuleActive: (id: string, active: boolean) =>
-    run(requireTable("crm_document_naming_rules").update({ active }).eq("id", id)),
-};
+    run(requireTable('crm_document_naming_rules').update({ active }).eq('id', id)),
+}

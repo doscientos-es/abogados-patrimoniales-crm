@@ -1,42 +1,42 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { FileType2, Plus } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { useQueryClient } from '@tanstack/react-query'
+import { FileType2, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import {
   normalizeTypeName,
   validateTypeName,
   type DocumentType,
-} from "@/features/documentos/document-naming";
+} from '@/features/documentos/document-naming'
 import {
   documentTypesApi,
   documentTypesKey,
   namingRulesKey,
   useDocumentTypes,
   useNamingRules,
-} from "@/features/documentos/document-naming-data";
+} from '@/features/documentos/document-naming-data'
 
 export function DocumentTypesCatalog({
   firmId,
   canManage,
 }: {
-  firmId: string;
-  canManage: boolean;
+  firmId: string
+  canManage: boolean
 }) {
-  const queryClient = useQueryClient();
-  const types = useDocumentTypes(firmId);
-  const rules = useNamingRules(firmId);
-  const [name, setName] = useState("");
-  const [suggestions, setSuggestions] = useState("");
-  const [rule, setRule] = useState("");
+  const queryClient = useQueryClient()
+  const types = useDocumentTypes(firmId)
+  const rules = useNamingRules(firmId)
+  const [name, setName] = useState('')
+  const [suggestions, setSuggestions] = useState('')
+  const [rule, setRule] = useState('')
   const [editing, setEditing] = useState<{ id: string; name: string; suggestions: string } | null>(
     null,
-  );
-  const rows = types.data?.rows ?? [];
-  const editable = canManage && Boolean(types.data?.available);
+  )
+  const rows = types.data?.rows ?? []
+  const editable = canManage && Boolean(types.data?.available)
 
   const act = async (
     operation: () => Promise<void>,
@@ -44,46 +44,46 @@ export function DocumentTypesCatalog({
     key = documentTypesKey(firmId),
   ) => {
     try {
-      await operation();
-      toast.success(success);
-      void queryClient.invalidateQueries({ queryKey: key });
-      return true;
+      await operation()
+      toast.success(success)
+      void queryClient.invalidateQueries({ queryKey: key })
+      return true
     } catch {
-      toast.error("No se ha podido guardar el cambio.");
-      return false;
+      toast.error('No se ha podido guardar el cambio.')
+      return false
     }
-  };
+  }
 
   const addType = async () => {
-    const validation = validateTypeName(name, rows);
-    if (validation) return void toast.error(validation);
-    const order = rows.reduce((max, type) => Math.max(max, type.sort_order), 0) + 10;
+    const validation = validateTypeName(name, rows)
+    if (validation) return void toast.error(validation)
+    const order = rows.reduce((max, type) => Math.max(max, type.sort_order), 0) + 10
     const suggestedDescriptions = suggestions
-      .split(";")
+      .split(';')
       .map((item) => item.trim())
       .filter(Boolean)
-      .slice(0, 20);
+      .slice(0, 20)
     if (
       await act(
         () =>
           documentTypesApi.create(firmId, normalizeTypeName(name), order, suggestedDescriptions),
-        "Tipo documental añadido.",
+        'Tipo documental añadido.',
       )
     ) {
-      setName("");
-      setSuggestions("");
+      setName('')
+      setSuggestions('')
     }
-  };
+  }
 
   const saveType = async () => {
-    if (!editing) return;
-    const validation = validateTypeName(editing.name, rows, editing.id);
-    if (validation) return void toast.error(validation);
+    if (!editing) return
+    const validation = validateTypeName(editing.name, rows, editing.id)
+    if (validation) return void toast.error(validation)
     const list = editing.suggestions
-      .split(";")
+      .split(';')
       .map((item) => item.trim())
       .filter(Boolean)
-      .slice(0, 20);
+      .slice(0, 20)
     if (
       await act(
         () =>
@@ -91,24 +91,24 @@ export function DocumentTypesCatalog({
             name: normalizeTypeName(editing.name),
             suggestions: list,
           }),
-        "Tipo actualizado.",
+        'Tipo actualizado.',
       )
     )
-      setEditing(null);
-  };
+      setEditing(null)
+  }
 
   const addRule = async () => {
-    const text = rule.trim();
-    if (text.length < 3) return;
+    const text = rule.trim()
+    if (text.length < 3) return
     if (
       await act(
         () => documentTypesApi.addRule(firmId, text),
-        "Regla añadida.",
+        'Regla añadida.',
         namingRulesKey(firmId),
       )
     )
-      setRule("");
-  };
+      setRule('')
+  }
 
   return (
     <Card>
@@ -132,8 +132,8 @@ export function DocumentTypesCatalog({
           <form
             className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
             onSubmit={(event) => {
-              event.preventDefault();
-              void addType();
+              event.preventDefault()
+              void addType()
             }}
           >
             <Input
@@ -175,10 +175,10 @@ export function DocumentTypesCatalog({
                 </div>
               ) : (
                 <span
-                  className={`min-w-0 flex-1 ${type.active ? "" : "text-muted-foreground line-through"}`}
+                  className={`min-w-0 flex-1 ${type.active ? '' : 'text-muted-foreground line-through'}`}
                 >
                   {type.name}
-                  {type.suggestions.length ? ` · ${type.suggestions.join("; ")}` : ""}
+                  {type.suggestions.length ? ` · ${type.suggestions.join('; ')}` : ''}
                 </span>
               )}
               {canManage && types.data?.available ? (
@@ -196,7 +196,7 @@ export function DocumentTypesCatalog({
                         setEditing({
                           id: type.id,
                           name: type.name,
-                          suggestions: type.suggestions.join("; "),
+                          suggestions: type.suggestions.join('; '),
                         })
                       }
                     >
@@ -210,11 +210,11 @@ export function DocumentTypesCatalog({
                     onClick={() =>
                       void act(
                         () => documentTypesApi.update(type.id, { active: !type.active }),
-                        type.active ? "Tipo desactivado." : "Tipo reactivado.",
+                        type.active ? 'Tipo desactivado.' : 'Tipo reactivado.',
                       )
                     }
                   >
-                    {type.active ? "Desactivar" : "Reactivar"}
+                    {type.active ? 'Desactivar' : 'Reactivar'}
                   </Button>
                 </div>
               ) : null}
@@ -232,8 +232,8 @@ export function DocumentTypesCatalog({
             <form
               className="flex gap-2"
               onSubmit={(event) => {
-                event.preventDefault();
-                void addRule();
+                event.preventDefault()
+                void addRule()
               }}
             >
               <Input
@@ -253,7 +253,7 @@ export function DocumentTypesCatalog({
               key={item.id}
               className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
             >
-              <span className={item.active ? "" : "text-muted-foreground line-through"}>
+              <span className={item.active ? '' : 'text-muted-foreground line-through'}>
                 {item.rule}
               </span>
               {canManage ? (
@@ -264,12 +264,12 @@ export function DocumentTypesCatalog({
                   onClick={() =>
                     void act(
                       () => documentTypesApi.setRuleActive(item.id, !item.active),
-                      "Regla actualizada.",
+                      'Regla actualizada.',
                       namingRulesKey(firmId),
                     )
                   }
                 >
-                  {item.active ? "Desactivar" : "Reactivar"}
+                  {item.active ? 'Desactivar' : 'Reactivar'}
                 </Button>
               ) : null}
             </div>
@@ -277,5 +277,5 @@ export function DocumentTypesCatalog({
         </div>
       </CardContent>
     </Card>
-  );
+  )
 }

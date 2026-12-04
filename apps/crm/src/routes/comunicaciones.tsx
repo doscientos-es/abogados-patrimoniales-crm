@@ -1,91 +1,90 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowRight, Check, Mail, MessageSquareText, Phone, Send, Users } from "lucide-react";
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { ArrowRight, Check, Mail, MessageSquareText, Phone, Send, Users } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 
-import { PendingPanel, SectionHeader } from "@/components/common";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { useActiveMembership, useAuthSession } from "@/features/auth";
+import { PendingPanel, SectionHeader } from '@/components/common'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { useActiveMembership, useAuthSession } from '@/features/auth'
 import {
   EMPTY_COMMUNICATION_FILTERS,
   filterLeadCommunications,
-} from "@/features/comunicaciones/application/communication-filters";
-import { useComunicacionesOportunidad, useMiembrosDespacho } from "@/features/crm";
+} from '@/features/comunicaciones/application/communication-filters'
+import { useComunicacionesOportunidad, useMiembrosDespacho } from '@/features/crm'
 import {
   useComunicacionesExpedientesDespacho,
   useExpedientesPersistentes,
-} from "@/features/expedientes";
-import { useConfirmarLectura, useCrearConversacion, useNotasRemotas } from "@/features/notas";
+} from '@/features/expedientes'
+import { useConfirmarLectura, useCrearConversacion, useNotasRemotas } from '@/features/notas'
 
-export const Route = createFileRoute("/comunicaciones")({
+export const Route = createFileRoute('/comunicaciones')({
   head: () => ({
     meta: [
-      { title: "Comunicaciones — LEX" },
-      { name: "description", content: "Seguimiento persistente de comunicaciones del despacho." },
-      { name: "robots", content: "noindex, nofollow, noarchive" },
+      { title: 'Comunicaciones — LEX' },
+      { name: 'description', content: 'Seguimiento persistente de comunicaciones del despacho.' },
+      { name: 'robots', content: 'noindex, nofollow, noarchive' },
     ],
   }),
   component: ComunicacionesPage,
-});
+})
 
 export function ComunicacionesPage() {
-  const session = useAuthSession();
-  const membership = useActiveMembership(session.user?.id);
-  const notes = useNotasRemotas(membership.data?.firmId);
-  const members = useMiembrosDespacho(membership.data?.firmId);
-  const leadCommunications = useComunicacionesOportunidad(membership.data?.firmId);
-  const caseCommunications = useComunicacionesExpedientesDespacho(membership.data?.firmId);
-  const cases = useExpedientesPersistentes(membership.data?.firmId);
-  const createConversation = useCrearConversacion(membership.data?.firmId);
-  const confirmRead = useConfirmarLectura(membership.data?.firmId);
-  const [message, setMessage] = useState("");
-  const [title, setTitle] = useState("");
-  const [requiresAck, setRequiresAck] = useState(false);
-  const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
-  const [communicationFilters, setCommunicationFilters] = useState(EMPTY_COMMUNICATION_FILTERS);
+  const session = useAuthSession()
+  const membership = useActiveMembership(session.user?.id)
+  const notes = useNotasRemotas(membership.data?.firmId)
+  const members = useMiembrosDespacho(membership.data?.firmId)
+  const leadCommunications = useComunicacionesOportunidad(membership.data?.firmId)
+  const caseCommunications = useComunicacionesExpedientesDespacho(membership.data?.firmId)
+  const cases = useExpedientesPersistentes(membership.data?.firmId)
+  const createConversation = useCrearConversacion(membership.data?.firmId)
+  const confirmRead = useConfirmarLectura(membership.data?.firmId)
+  const [message, setMessage] = useState('')
+  const [title, setTitle] = useState('')
+  const [requiresAck, setRequiresAck] = useState(false)
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([])
+  const [communicationFilters, setCommunicationFilters] = useState(EMPTY_COMMUNICATION_FILTERS)
   const filteredLeadCommunications = useMemo(
     () => filterLeadCommunications(leadCommunications.data ?? [], communicationFilters),
     [communicationFilters, leadCommunications.data],
-  );
+  )
   const activeCommunicationFilterCount =
-    Number(communicationFilters.tipo !== "all") +
+    Number(communicationFilters.tipo !== 'all') +
     Number(Boolean(communicationFilters.desde)) +
     Number(Boolean(communicationFilters.hasta)) +
-    Number(Boolean(communicationFilters.busqueda.trim()));
+    Number(Boolean(communicationFilters.busqueda.trim()))
   const activity = useMemo(
     () =>
       (notes.data ?? []).filter(
-        (note) => note.scope === "execution" || note.scope === "case" || note.scope === "person",
+        (note) => note.scope === 'execution' || note.scope === 'case' || note.scope === 'person',
       ),
     [notes.data],
-  );
+  )
   const conversations = useMemo(() => {
-    const groups = new Map<string, typeof activity>();
+    const groups = new Map<string, typeof activity>()
     for (const note of activity) {
       const details =
-        note.details && typeof note.details === "object" && !Array.isArray(note.details)
+        note.details && typeof note.details === 'object' && !Array.isArray(note.details)
           ? note.details
-          : {};
-      const id =
-        typeof details["conversationId"] === "string" ? details["conversationId"] : note.id;
+          : {}
+      const id = typeof details['conversationId'] === 'string' ? details['conversationId'] : note.id
       groups.set(
         id,
         [...(groups.get(id) ?? []), note].sort((a, b) => a.created_at.localeCompare(b.created_at)),
-      );
+      )
     }
     return [...groups.values()].sort((a, b) =>
-      (b.at(-1)?.created_at ?? "").localeCompare(a.at(-1)?.created_at ?? ""),
-    );
-  }, [activity]);
-  const [selectedConversation, setSelectedConversation] = useState(0);
-  const currentConversation = conversations[selectedConversation] ?? conversations[0] ?? [];
+      (b.at(-1)?.created_at ?? '').localeCompare(a.at(-1)?.created_at ?? ''),
+    )
+  }, [activity])
+  const [selectedConversation, setSelectedConversation] = useState(0)
+  const currentConversation = conversations[selectedConversation] ?? conversations[0] ?? []
 
   if (
-    session.status === "loading" ||
+    session.status === 'loading' ||
     membership.isPending ||
     notes.isPending ||
     members.isPending ||
@@ -93,14 +92,14 @@ export function ComunicacionesPage() {
     caseCommunications.isPending ||
     cases.isPending
   )
-    return <PendingPanel title="Cargando comunicaciones" description="Consultando el despacho…" />;
-  if (session.status !== "signed-in" || !membership.data)
+    return <PendingPanel title="Cargando comunicaciones" description="Consultando el despacho…" />
+  if (session.status !== 'signed-in' || !membership.data)
     return (
       <PendingPanel
         title="Comunicaciones no disponibles"
         description="Necesitas una membresía activa."
       />
-    );
+    )
   if (
     notes.isError ||
     members.isError ||
@@ -113,7 +112,7 @@ export function ComunicacionesPage() {
         title="No se pudieron cargar las comunicaciones"
         description="Reintenta en unos instantes."
       />
-    );
+    )
 
   return (
     <main className="mx-auto max-w-6xl space-y-5 p-6">
@@ -130,12 +129,12 @@ export function ComunicacionesPage() {
           <div className="flex gap-2">
             <Link
               to="/oportunidades"
-              search={{ vista: "todas", abrir: "" }}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
+              search={{ vista: 'todas', abrir: '' }}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
               Ir a Leads <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link to="/onboarding" className={buttonVariants({ size: "sm" })}>
+            <Link to="/onboarding" className={buttonVariants({ size: 'sm' })}>
               Ir a Onboarding
             </Link>
           </div>
@@ -149,7 +148,7 @@ export function ComunicacionesPage() {
           {caseCommunications.data?.length ? (
             <ol className="divide-y rounded-xl border">
               {caseCommunications.data.map((communication) => {
-                const caseRecord = cases.data?.find((item) => item.id === communication.case_id);
+                const caseRecord = cases.data?.find((item) => item.id === communication.case_id)
                 return (
                   <li key={communication.id} className="flex flex-wrap gap-3 p-4">
                     <Phone
@@ -164,31 +163,31 @@ export function ComunicacionesPage() {
                           className="font-medium hover:underline"
                         >
                           {communication.subject ||
-                            communication.communication_type.replaceAll("_", " ")}{" "}
+                            communication.communication_type.replaceAll('_', ' ')}{' '}
                           · {caseRecord.referencia} · {caseRecord.titulo}
                         </Link>
                       ) : (
                         <p className="font-medium">
                           {communication.subject ||
-                            communication.communication_type.replaceAll("_", " ")}
+                            communication.communication_type.replaceAll('_', ' ')}
                         </p>
                       )}
                       <p className="text-muted-foreground mt-1 text-sm whitespace-pre-wrap">
                         {communication.content}
                       </p>
                       <p className="text-muted-foreground mt-1 text-xs">
-                        {communication.direction === "inbound" ? "Entrante" : "Saliente"} ·{" "}
-                        {communication.channel.replaceAll("_", " ")}
+                        {communication.direction === 'inbound' ? 'Entrante' : 'Saliente'} ·{' '}
+                        {communication.channel.replaceAll('_', ' ')}
                       </p>
                     </div>
                     <time
                       dateTime={communication.occurred_at}
                       className="text-muted-foreground text-xs"
                     >
-                      {new Date(communication.occurred_at).toLocaleString("es-ES")}
+                      {new Date(communication.occurred_at).toLocaleString('es-ES')}
                     </time>
                   </li>
-                );
+                )
               })}
             </ol>
           ) : (
@@ -269,7 +268,7 @@ export function ComunicacionesPage() {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 xl:col-span-5">
               <p className="text-muted-foreground text-xs" aria-live="polite">
-                Mostrando {filteredLeadCommunications.length} de{" "}
+                Mostrando {filteredLeadCommunications.length} de{' '}
                 {leadCommunications.data?.length ?? 0} comunicaciones recientes. La consulta recoge
                 como máximo las 20 últimas.
               </p>
@@ -288,7 +287,7 @@ export function ComunicacionesPage() {
           {filteredLeadCommunications.length ? (
             <ol className="divide-y rounded-xl border">
               {filteredLeadCommunications.map((communication) => {
-                const TypeIcon = communicationIcon[communication.tipo];
+                const TypeIcon = communicationIcon[communication.tipo]
                 return (
                   <li key={communication.id} className="flex gap-3 p-4">
                     <TypeIcon className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />
@@ -298,7 +297,7 @@ export function ComunicacionesPage() {
                         params={{ id: communication.leadId }}
                         className="font-medium hover:underline"
                       >
-                        {communicationLabel[communication.tipo]} · {communication.leadReferencia} ·{" "}
+                        {communicationLabel[communication.tipo]} · {communication.leadReferencia} ·{' '}
                         {communication.leadTitulo}
                       </Link>
                       <p className="text-muted-foreground mt-1 text-sm whitespace-pre-wrap">
@@ -309,10 +308,10 @@ export function ComunicacionesPage() {
                       dateTime={communication.creadoEn}
                       className="text-muted-foreground shrink-0 text-xs"
                     >
-                      {new Date(communication.creadoEn).toLocaleString("es-ES")}
+                      {new Date(communication.creadoEn).toLocaleString('es-ES')}
                     </time>
                   </li>
-                );
+                )
               })}
             </ol>
           ) : leadCommunications.data?.length ? (
@@ -395,20 +394,20 @@ export function ComunicacionesPage() {
                 },
                 {
                   onSuccess: () => {
-                    setMessage("");
-                    setTitle("");
-                    setRequiresAck(false);
-                    setSelectedUsers([]);
-                    toast.success("Conversación enviada al despacho.");
+                    setMessage('')
+                    setTitle('')
+                    setRequiresAck(false)
+                    setSelectedUsers([])
+                    toast.success('Conversación enviada al despacho.')
                   },
                   onError: () =>
-                    toast.error("No se pudo enviar la conversación. Inténtalo de nuevo."),
+                    toast.error('No se pudo enviar la conversación. Inténtalo de nuevo.'),
                 },
               )
             }
           >
             <Send className="mr-2 h-4 w-4" />
-            {createConversation.isPending ? "Enviando…" : "Enviar"}
+            {createConversation.isPending ? 'Enviando…' : 'Enviar'}
           </Button>
         </CardContent>
       </Card>
@@ -422,26 +421,26 @@ export function ComunicacionesPage() {
           <div className="grid gap-4 md:grid-cols-[minmax(220px,0.7fr)_minmax(0,1.5fr)]">
             <div className="space-y-2">
               {conversations.map((conversation, index) => {
-                const last = conversation.at(-1);
-                if (!last) return null;
+                const last = conversation.at(-1)
+                if (!last) return null
                 return (
                   <button
                     key={last.id}
                     onClick={() => setSelectedConversation(index)}
-                    className={`hover:bg-muted/60 w-full rounded-xl border p-3 text-left transition ${index === selectedConversation ? "border-primary bg-primary/5" : ""}`}
+                    className={`hover:bg-muted/60 w-full rounded-xl border p-3 text-left transition ${index === selectedConversation ? 'border-primary bg-primary/5' : ''}`}
                   >
                     <p className="font-medium">
-                      {conversation[0]?.title || "Conversación interna"}
+                      {conversation[0]?.title || 'Conversación interna'}
                     </p>
                     <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">
                       {last.content}
                     </p>
                     <p className="text-muted-foreground mt-2 text-[11px]">
-                      {conversation.length} mensaje{conversation.length === 1 ? "" : "s"} ·{" "}
-                      {new Date(last.created_at).toLocaleDateString("es-ES")}
+                      {conversation.length} mensaje{conversation.length === 1 ? '' : 's'} ·{' '}
+                      {new Date(last.created_at).toLocaleDateString('es-ES')}
                     </p>
                   </button>
-                );
+                )
               })}
             </div>
             <div className="bg-muted/20 min-h-80 space-y-3 rounded-2xl border p-4">
@@ -453,10 +452,10 @@ export function ComunicacionesPage() {
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm font-semibold">
                       {(note.created_by ? note.actorNames[note.created_by] : undefined) ||
-                        "Miembro del despacho"}
+                        'Miembro del despacho'}
                     </p>
                     <span className="text-muted-foreground text-xs">
-                      {new Date(note.created_at).toLocaleString("es-ES")}
+                      {new Date(note.created_at).toLocaleString('es-ES')}
                     </span>
                   </div>
                   <p className="mt-2 text-sm whitespace-pre-wrap">{note.content}</p>
@@ -465,20 +464,20 @@ export function ComunicacionesPage() {
                       <span className="text-muted-foreground flex items-center gap-1">
                         <Check className="h-3 w-3" /> Confirmación requerida
                       </span>
-                      {!note.acknowledgedUserIds.includes(session.user?.id ?? "") ? (
+                      {!note.acknowledgedUserIds.includes(session.user?.id ?? '') ? (
                         <Button
                           size="sm"
                           variant="outline"
                           disabled={confirmRead.isPending}
                           onClick={() =>
                             confirmRead.mutate(note.id, {
-                              onSuccess: () => toast.success("Lectura confirmada."),
+                              onSuccess: () => toast.success('Lectura confirmada.'),
                               onError: () =>
-                                toast.error("No se pudo confirmar la lectura. Inténtalo de nuevo."),
+                                toast.error('No se pudo confirmar la lectura. Inténtalo de nuevo.'),
                             })
                           }
                         >
-                          {confirmRead.isPending ? "Guardando…" : "Confirmo que lo he leído"}
+                          {confirmRead.isPending ? 'Guardando…' : 'Confirmo que lo he leído'}
                         </Button>
                       ) : (
                         <span className="text-primary">Leído por ti</span>
@@ -503,17 +502,17 @@ export function ComunicacionesPage() {
         </CardContent>
       </Card>
     </main>
-  );
+  )
 }
 
 const communicationLabel = {
-  email_draft: "Borrador de email",
-  phone_call: "Llamada",
-  meeting: "Reunión",
-} as const;
+  email_draft: 'Borrador de email',
+  phone_call: 'Llamada',
+  meeting: 'Reunión',
+} as const
 
 const communicationIcon = {
   email_draft: Mail,
   phone_call: Phone,
   meeting: Users,
-} as const;
+} as const

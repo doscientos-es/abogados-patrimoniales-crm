@@ -1,7 +1,7 @@
-import { CalendarPlus, Mail, Phone } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { CalendarPlus, Mail, Phone } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -10,47 +10,47 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 
-type CommunicationType = "email_draft" | "phone_call" | "meeting";
+type CommunicationType = 'email_draft' | 'phone_call' | 'meeting'
 
 const communicationCopy = {
   email_draft: {
-    trigger: "Nuevo email",
-    title: "Nuevo email",
-    submit: "Guardar borrador",
+    trigger: 'Nuevo email',
+    title: 'Nuevo email',
+    submit: 'Guardar borrador',
     description:
-      "Guarda un borrador interno en la trazabilidad; no se enviará ningún email desde aquí.",
+      'Guarda un borrador interno en la trazabilidad; no se enviará ningún email desde aquí.',
     Icon: Mail,
   },
   phone_call: {
-    trigger: "Registrar llamada",
-    title: "Registrar llamada",
-    submit: "Registrar llamada",
+    trigger: 'Registrar llamada',
+    title: 'Registrar llamada',
+    submit: 'Registrar llamada',
     description:
-      "Deja constancia del resultado de la conversación para que el equipo pueda continuarla.",
+      'Deja constancia del resultado de la conversación para que el equipo pueda continuarla.',
     Icon: Phone,
   },
   meeting: {
-    trigger: "Nueva reunión",
-    title: "Nueva reunión",
-    submit: "Registrar reunión",
-    description: "Añade el contexto y los acuerdos de la reunión al histórico del Lead.",
+    trigger: 'Nueva reunión',
+    title: 'Nueva reunión',
+    submit: 'Registrar reunión',
+    description: 'Añade el contexto y los acuerdos de la reunión al histórico del Lead.',
     Icon: CalendarPlus,
   },
-} as const;
+} as const
 
 export function LeadCommunicationDialogs({
   reference,
   pending,
   onSave,
 }: {
-  reference: string;
-  pending: boolean;
-  onSave: (type: CommunicationType, summary: string) => Promise<unknown>;
+  reference: string
+  pending: boolean
+  onSave: (type: CommunicationType, summary: string) => Promise<unknown>
 }) {
   return (
     <div className="flex flex-wrap gap-2" aria-label="Registrar comunicación">
@@ -64,7 +64,7 @@ export function LeadCommunicationDialogs({
         />
       ))}
     </div>
-  );
+  )
 }
 
 function LeadCommunicationDialog({
@@ -73,31 +73,31 @@ function LeadCommunicationDialog({
   pending,
   onSave,
 }: {
-  type: CommunicationType;
-  reference: string;
-  pending: boolean;
-  onSave: (type: CommunicationType, summary: string) => Promise<unknown>;
+  type: CommunicationType
+  reference: string
+  pending: boolean
+  onSave: (type: CommunicationType, summary: string) => Promise<unknown>
 }) {
-  const [open, setOpen] = useState(false);
-  const copy = communicationCopy[type];
-  const prefix = `lead-communication-${type}`;
+  const [open, setOpen] = useState(false)
+  const copy = communicationCopy[type]
+  const prefix = `lead-communication-${type}`
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
+    event.preventDefault()
+    const form = event.currentTarget
     try {
-      await onSave(type, communicationSummary(type, new FormData(form)));
-      form.reset();
-      setOpen(false);
+      await onSave(type, communicationSummary(type, new FormData(form)))
+      form.reset()
+      setOpen(false)
     } catch {
       // The parent mutation exposes the specific failure and preserves the form values.
     }
-  };
+  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant={type === "email_draft" ? "default" : "outline"} size="sm">
+        <Button type="button" variant={type === 'email_draft' ? 'default' : 'outline'} size="sm">
           <copy.Icon className="h-4 w-4" aria-hidden="true" />
           {copy.trigger}
         </Button>
@@ -116,9 +116,9 @@ function LeadCommunicationDialog({
           aria-busy={pending}
           onSubmit={(event) => void submit(event)}
         >
-          {type === "email_draft" ? <EmailFields prefix={prefix} /> : null}
-          {type === "phone_call" ? <CallFields prefix={prefix} /> : null}
-          {type === "meeting" ? <MeetingFields prefix={prefix} /> : null}
+          {type === 'email_draft' ? <EmailFields prefix={prefix} /> : null}
+          {type === 'phone_call' ? <CallFields prefix={prefix} /> : null}
+          {type === 'meeting' ? <MeetingFields prefix={prefix} /> : null}
           <DialogFooter>
             <Button
               type="button"
@@ -129,13 +129,13 @@ function LeadCommunicationDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? "Guardando…" : copy.submit}
+              {pending ? 'Guardando…' : copy.submit}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
 function EmailFields({ prefix }: { prefix: string }) {
@@ -163,7 +163,7 @@ function EmailFields({ prefix }: { prefix: string }) {
         required
       />
     </div>
-  );
+  )
 }
 
 function CallFields({ prefix }: { prefix: string }) {
@@ -190,7 +190,7 @@ function CallFields({ prefix }: { prefix: string }) {
         helper="Opcional. Si procede, crea después una tarea para asegurar el seguimiento."
       />
     </div>
-  );
+  )
 }
 
 function MeetingFields({ prefix }: { prefix: string }) {
@@ -220,7 +220,7 @@ function MeetingFields({ prefix }: { prefix: string }) {
         helper="Opcional. Si hay que actuar, crea una tarea vinculada al Lead."
       />
     </div>
-  );
+  )
 }
 
 function CommunicationField({
@@ -231,17 +231,17 @@ function CommunicationField({
   multiline,
   ...props
 }: {
-  prefix: string;
-  name: string;
-  label: string;
-  helper?: string;
-  multiline?: boolean;
-  type?: string;
-  required?: boolean;
-  placeholder?: string;
+  prefix: string
+  name: string
+  label: string
+  helper?: string
+  multiline?: boolean
+  type?: string
+  required?: boolean
+  placeholder?: string
 }) {
-  const id = `${prefix}-${name}`;
-  const helpId = helper ? `${id}-help` : undefined;
+  const id = `${prefix}-${name}`
+  const helpId = helper ? `${id}-help` : undefined
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -263,34 +263,34 @@ function CommunicationField({
         </p>
       ) : null}
     </div>
-  );
+  )
 }
 
 function communicationSummary(type: CommunicationType, form: FormData) {
   const value = (name: string) => {
-    const item = form.get(name);
-    return typeof item === "string" ? item.trim() : "";
-  };
+    const item = form.get(name)
+    return typeof item === 'string' ? item.trim() : ''
+  }
   const fields = {
     email_draft: [
-      ["Para", value("recipient")],
-      ["Asunto", value("subject")],
-      ["Contenido", value("summary")],
+      ['Para', value('recipient')],
+      ['Asunto', value('subject')],
+      ['Contenido', value('summary')],
     ],
     phone_call: [
-      ["Interlocutor", value("contact")],
-      ["Resumen", value("summary")],
-      ["Siguiente paso", value("nextStep")],
+      ['Interlocutor', value('contact')],
+      ['Resumen', value('summary')],
+      ['Siguiente paso', value('nextStep')],
     ],
     meeting: [
-      ["Fecha", value("date")],
-      ["Asistentes", value("attendees")],
-      ["Acuerdos y resumen", value("summary")],
-      ["Siguiente paso", value("nextStep")],
+      ['Fecha', value('date')],
+      ['Asistentes', value('attendees')],
+      ['Acuerdos y resumen', value('summary')],
+      ['Siguiente paso', value('nextStep')],
     ],
-  }[type];
+  }[type]
   return fields
     .filter(([, item]) => item)
     .map(([label, item]) => `${label}: ${item}`)
-    .join("\n");
+    .join('\n')
 }

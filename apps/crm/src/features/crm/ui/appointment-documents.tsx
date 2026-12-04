@@ -1,18 +1,18 @@
-import { useState } from "react";
-import { toast } from "sonner";
+import { useState } from 'react'
+import { toast } from 'sonner'
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { uploadContactDocument } from "@/features/contactos";
-import { uploadCaseDocument } from "@/features/expedientes";
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { uploadContactDocument } from '@/features/contactos'
+import { uploadCaseDocument } from '@/features/expedientes'
 import {
   useActualizarReunionEspecial,
   type DetallesReunion,
   type TareaPersistida,
-} from "@/features/tareas";
+} from '@/features/tareas'
 
-type Document = NonNullable<DetallesReunion["receivedDocuments"]>[number];
+type Document = NonNullable<DetallesReunion['receivedDocuments']>[number]
 
 export function AppointmentDocuments({
   firmId,
@@ -20,22 +20,22 @@ export function AppointmentDocuments({
   contactId,
   canEdit,
 }: {
-  firmId: string;
-  task: TareaPersistida;
-  contactId: string;
-  canEdit: boolean;
+  firmId: string
+  task: TareaPersistida
+  contactId: string
+  canEdit: boolean
 }) {
-  const update = useActualizarReunionEspecial(firmId);
-  const [unlinked, setUnlinked] = useState<Document[]>([]);
-  const [files, setFiles] = useState<File[]>([]);
-  const [inputKey, setInputKey] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const details = task.reunion as unknown as DetallesReunion;
-  const documents = Array.isArray(details.receivedDocuments) ? details.receivedDocuments : [];
+  const update = useActualizarReunionEspecial(firmId)
+  const [unlinked, setUnlinked] = useState<Document[]>([])
+  const [files, setFiles] = useState<File[]>([])
+  const [inputKey, setInputKey] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const details = task.reunion as unknown as DetallesReunion
+  const documents = Array.isArray(details.receivedDocuments) ? details.receivedDocuments : []
 
   const save = async () => {
-    setBusy(true);
-    const uploaded = [...unlinked];
+    setBusy(true)
+    const uploaded = [...unlinked]
     try {
       for (const file of files) {
         const document = task.expedienteId
@@ -43,41 +43,41 @@ export function AppointmentDocuments({
               firmId,
               caseId: task.expedienteId,
               file,
-              category: "Otros",
+              category: 'Otros',
             }).then((saved) => ({ id: saved.documentId, name: saved.nombre }))
           : await uploadContactDocument({
               firmId,
               contactId,
               file,
               name: file.name,
-              type: "other",
+              type: 'other',
               observations: `Recibido en ${task.titulo}`,
-            });
-        uploaded.push(document);
-        setFiles((remaining) => remaining.filter((item) => item !== file));
-        setUnlinked([...uploaded]);
+            })
+        uploaded.push(document)
+        setFiles((remaining) => remaining.filter((item) => item !== file))
+        setUnlinked([...uploaded])
       }
       await update.mutateAsync({
         task,
         details: {
           ...details,
-          specialType: "meeting",
+          specialType: 'meeting',
           receivedDocuments: [...documents, ...uploaded],
         },
-      });
-      setUnlinked([]);
-      setInputKey((key) => key + 1);
-      toast.success("Documentación incorporada a la cita.");
+      })
+      setUnlinked([])
+      setInputKey((key) => key + 1)
+      toast.success('Documentación incorporada a la cita.')
     } catch (error) {
       toast.error(
-        error && typeof error === "object" && "message" in error
+        error && typeof error === 'object' && 'message' in error
           ? String(error.message)
-          : "No se pudo incorporar toda la documentación.",
-      );
+          : 'No se pudo incorporar toda la documentación.',
+      )
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   return (
     <Card>
@@ -95,15 +95,15 @@ export function AppointmentDocuments({
         {canEdit && (task.expedienteId || contactId) ? (
           <>
             <p className="text-muted-foreground text-xs">
-              Los archivos se guardan en{" "}
-              {task.expedienteId ? "el expediente" : "la ficha del contacto"}.
+              Los archivos se guardan en{' '}
+              {task.expedienteId ? 'el expediente' : 'la ficha del contacto'}.
             </p>
             <Input
               key={inputKey}
               aria-label="Archivos de la cita"
               type="file"
               multiple
-              accept={task.expedienteId ? undefined : "application/pdf,image/jpeg,image/png"}
+              accept={task.expedienteId ? undefined : 'application/pdf,image/jpeg,image/png'}
               disabled={busy}
               onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
             />
@@ -119,11 +119,11 @@ export function AppointmentDocuments({
               disabled={busy || !(files.length || unlinked.length)}
               onClick={() => void save()}
             >
-              {busy ? "Guardando…" : "Añadir documentos"}
+              {busy ? 'Guardando…' : 'Añadir documentos'}
             </Button>
           </>
         ) : null}
       </CardContent>
     </Card>
-  );
+  )
 }

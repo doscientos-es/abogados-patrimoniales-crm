@@ -1,10 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, ChevronDown, ListOrdered, MessageSquare, Plus } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
-import { toast } from "sonner";
+import { useQuery } from '@tanstack/react-query'
+import { CalendarClock, ChevronDown, ListOrdered, MessageSquare, Plus } from 'lucide-react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { toast } from 'sonner'
 
-import { MeetingAttendeesPicker } from "@/components/tareas/meeting-attendees-picker";
-import { Button } from "@/components/ui/button";
+import { MeetingAttendeesPicker } from '@/components/tareas/meeting-attendees-picker'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -13,77 +13,77 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { useAuthSession } from "@/features/auth";
-import { useParticipantesPersistentes } from "@/features/expedientes/infrastructure/supabase-expedientes";
-import type { CrearTareaInput, DetallesReunion } from "@/features/tareas/application/task-types";
-import { cn } from "@/lib/utils";
-import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { useAuthSession } from '@/features/auth'
+import { useParticipantesPersistentes } from '@/features/expedientes/infrastructure/supabase-expedientes'
+import type { CrearTareaInput, DetallesReunion } from '@/features/tareas/application/task-types'
+import { cn } from '@/lib/utils'
+import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
 
-export type TaskLabelOption = { id: string; nombre: string; color: string };
-type SpecialTask = "none" | "meeting" | "communication";
+export type TaskLabelOption = { id: string; nombre: string; color: string }
+type SpecialTask = 'none' | 'meeting' | 'communication'
 
 export type MeetingPreset = {
-  meetingType: string;
-  subject: string;
-  contactIds: string[];
-  contactLabel?: string;
-};
+  meetingType: string
+  subject: string
+  contactIds: string[]
+  contactLabel?: string
+}
 
 export type TaskCreateDialogProps = {
-  firmId?: string | undefined;
-  expedienteId?: string | null;
-  lineaId?: string | null;
-  oportunidadId?: string | null;
-  cases?: Array<{ id: string; referencia: string; titulo: string }>;
-  title?: string;
-  contextLabel?: string;
-  defaultAssigneeId?: string | null;
-  members: Array<{ id: string; nombre: string }>;
-  labels?: TaskLabelOption[];
-  titleTemplates?: string[];
-  titleAriaLabel?: string;
-  trigger?: ReactNode;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  description?: string | undefined;
-  defaultKind?: CrearTareaInput["tipo"];
-  defaultDueDate?: string | undefined;
-  defaultDueTime?: string | undefined;
-  defaultTitle?: string | undefined;
-  defaultDescription?: string | undefined;
-  pending: boolean;
-  successMessage?: string;
-  onCreate: (input: CrearTareaInput) => Promise<unknown>;
-  meetingPreset?: MeetingPreset | undefined;
-};
+  firmId?: string | undefined
+  expedienteId?: string | null
+  lineaId?: string | null
+  oportunidadId?: string | null
+  cases?: Array<{ id: string; referencia: string; titulo: string }>
+  title?: string
+  contextLabel?: string
+  defaultAssigneeId?: string | null
+  members: Array<{ id: string; nombre: string }>
+  labels?: TaskLabelOption[]
+  titleTemplates?: string[]
+  titleAriaLabel?: string
+  trigger?: ReactNode
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  description?: string | undefined
+  defaultKind?: CrearTareaInput['tipo']
+  defaultDueDate?: string | undefined
+  defaultDueTime?: string | undefined
+  defaultTitle?: string | undefined
+  defaultDescription?: string | undefined
+  pending: boolean
+  successMessage?: string
+  onCreate: (input: CrearTareaInput) => Promise<unknown>
+  meetingPreset?: MeetingPreset | undefined
+}
 
 export function specialMeetingCreationIssue(details: DetallesReunion): string | null {
-  if (!details.subject?.trim()) return "Indica el objeto de la reunión.";
+  if (!details.subject?.trim()) return 'Indica el objeto de la reunión.'
   if (
     !details.attendeeContactIds.length &&
     !details.attendeeUserIds.length &&
     !details.attendeeNames?.some((name) => name.trim())
   ) {
-    return "Añade al menos una persona asistente.";
+    return 'Añade al menos una persona asistente.'
   }
-  return null;
+  return null
 }
 
 export function taskLabelClass(color: string) {
   const classes: Record<string, string> = {
-    gray: "border-border text-muted-foreground",
-    blue: "border-blue-500/30 text-blue-700 dark:text-blue-300",
-    amber: "border-amber-500/30 text-amber-700 dark:text-amber-300",
-    rose: "border-rose-500/30 text-rose-700 dark:text-rose-300",
-    green: "border-green-500/30 text-green-700 dark:text-green-300",
-    purple: "border-purple-500/30 text-purple-700 dark:text-purple-300",
-    teal: "border-teal-500/30 text-teal-700 dark:text-teal-300",
-  };
-  return classes[color] ?? classes["gray"];
+    gray: 'border-border text-muted-foreground',
+    blue: 'border-blue-500/30 text-blue-700 dark:text-blue-300',
+    amber: 'border-amber-500/30 text-amber-700 dark:text-amber-300',
+    rose: 'border-rose-500/30 text-rose-700 dark:text-rose-300',
+    green: 'border-green-500/30 text-green-700 dark:text-green-300',
+    purple: 'border-purple-500/30 text-purple-700 dark:text-purple-300',
+    teal: 'border-teal-500/30 text-teal-700 dark:text-teal-300',
+  }
+  return classes[color] ?? classes['gray']
 }
 
 export function TaskCreateDialog({
@@ -92,7 +92,7 @@ export function TaskCreateDialog({
   lineaId,
   oportunidadId,
   cases,
-  title = "Nueva tarea",
+  title = 'Nueva tarea',
   contextLabel,
   defaultAssigneeId,
   members,
@@ -103,117 +103,117 @@ export function TaskCreateDialog({
   open: openProp,
   onOpenChange,
   description,
-  defaultKind = "Tarea",
+  defaultKind = 'Tarea',
   defaultDueDate,
   defaultDueTime,
-  defaultTitle = "",
+  defaultTitle = '',
   defaultDescription,
   pending,
   successMessage,
   onCreate,
   meetingPreset,
 }: TaskCreateDialogProps) {
-  const session = useAuthSession();
-  const currentUserId = session.user?.id;
-  const [internalOpen, setInternalOpen] = useState(false);
-  const controlled = openProp !== undefined;
-  const open = controlled ? openProp : internalOpen;
+  const session = useAuthSession()
+  const currentUserId = session.user?.id
+  const [internalOpen, setInternalOpen] = useState(false)
+  const controlled = openProp !== undefined
+  const open = controlled ? openProp : internalOpen
   const setOpen = (next: boolean) => {
-    if (!controlled) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
-  const [kind, setKind] = useState<CrearTareaInput["tipo"]>(defaultKind);
-  const [special, setSpecial] = useState<SpecialTask>(meetingPreset ? "meeting" : "none");
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [caseId, setCaseId] = useState(expedienteId ?? "");
-  const [labelIds, setLabelIds] = useState<string[]>([]);
-  const [titleValue, setTitleValue] = useState(defaultTitle);
-  const firstMeeting = meetingPreset?.meetingType === "Primera cita";
-  const selectCase = !expedienteId && !oportunidadId && cases !== undefined;
-  const allowsDeadline = Boolean(expedienteId) || selectCase;
-  const showAdvanced = advancedOpen || kind !== "Tarea" || special !== "none";
+    if (!controlled) setInternalOpen(next)
+    onOpenChange?.(next)
+  }
+  const [kind, setKind] = useState<CrearTareaInput['tipo']>(defaultKind)
+  const [special, setSpecial] = useState<SpecialTask>(meetingPreset ? 'meeting' : 'none')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [caseId, setCaseId] = useState(expedienteId ?? '')
+  const [labelIds, setLabelIds] = useState<string[]>([])
+  const [titleValue, setTitleValue] = useState(defaultTitle)
+  const firstMeeting = meetingPreset?.meetingType === 'Primera cita'
+  const selectCase = !expedienteId && !oportunidadId && cases !== undefined
+  const allowsDeadline = Boolean(expedienteId) || selectCase
+  const showAdvanced = advancedOpen || kind !== 'Tarea' || special !== 'none'
 
   const reset = () => {
-    setKind(defaultKind);
-    setSpecial(meetingPreset ? "meeting" : "none");
-    setAdvancedOpen(false);
-    setCaseId(expedienteId ?? "");
-    setLabelIds([]);
-    setTitleValue(defaultTitle);
-  };
+    setKind(defaultKind)
+    setSpecial(meetingPreset ? 'meeting' : 'none')
+    setAdvancedOpen(false)
+    setCaseId(expedienteId ?? '')
+    setLabelIds([])
+    setTitleValue(defaultTitle)
+  }
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
+    event.preventDefault()
+    const form = event.currentTarget
+    const data = new FormData(form)
     const details = firstMeeting
       ? firstMeetingDetails(data, members)
-      : special === "meeting"
+      : special === 'meeting'
         ? meetingDetails(data)
-        : special === "communication"
+        : special === 'communication'
           ? communicationDetails(data)
-          : undefined;
+          : undefined
     const titulo =
-      firstMeeting || special === "meeting"
-        ? `Reunión: ${details?.subject?.trim() ?? ""}`.trim()
-        : text(data, "title").trim();
-    if (!titulo || titulo === "Reunión:") {
+      firstMeeting || special === 'meeting'
+        ? `Reunión: ${details?.subject?.trim() ?? ''}`.trim()
+        : text(data, 'title').trim()
+    if (!titulo || titulo === 'Reunión:') {
       toast.error(
-        firstMeeting || special === "meeting"
-          ? "Indica el objeto de la reunión."
-          : "Indica al menos un título.",
-      );
-      return;
+        firstMeeting || special === 'meeting'
+          ? 'Indica el objeto de la reunión.'
+          : 'Indica al menos un título.',
+      )
+      return
     }
     const issue = firstMeeting
       ? firstMeetingCreationIssue(data, members)
-      : details?.specialType === "meeting"
+      : details?.specialType === 'meeting'
         ? specialMeetingCreationIssue(details)
-        : null;
+        : null
     if (issue) {
-      toast.error(issue);
-      return;
+      toast.error(issue)
+      return
     }
-    const meetingRequest = details?.specialType === "meeting";
-    const dueDate = meetingRequest ? "" : text(data, "dueDate");
+    const meetingRequest = details?.specialType === 'meeting'
+    const dueDate = meetingRequest ? '' : text(data, 'dueDate')
     try {
       await onCreate({
-        expedienteId: expedienteId ?? (text(data, "case") || null),
+        expedienteId: expedienteId ?? (text(data, 'case') || null),
         oportunidadId: oportunidadId ?? null,
         ...(lineaId ? { lineaId } : {}),
-        tipo: meetingRequest ? "Evento" : kind,
+        tipo: meetingRequest ? 'Evento' : kind,
         titulo,
-        descripcion: text(data, "description"),
-        prioridad: (text(data, "priority") || "Media") as CrearTareaInput["prioridad"],
-        venceEn: dueDate ? iso(`${dueDate}T${text(data, "dueTime") || "09:00"}`) : null,
-        recordarEn: iso(text(data, "reminder")),
+        descripcion: text(data, 'description'),
+        prioridad: (text(data, 'priority') || 'Media') as CrearTareaInput['prioridad'],
+        venceEn: dueDate ? iso(`${dueDate}T${text(data, 'dueTime') || '09:00'}`) : null,
+        recordarEn: iso(text(data, 'reminder')),
         clasePlazo:
-          !meetingRequest && kind === "Plazo"
-            ? ((text(data, "deadlineClass") || "Judicial") as CrearTareaInput["clasePlazo"])
+          !meetingRequest && kind === 'Plazo'
+            ? ((text(data, 'deadlineClass') || 'Judicial') as CrearTareaInput['clasePlazo'])
             : null,
-        critico: data.get("critical") === "on",
+        critico: data.get('critical') === 'on',
         asignadoId: firstMeeting
-          ? text(data, "firstMeetingLawyer")
-          : text(data, "assignee") || null,
-        mensajeInicial: text(data, "initialMessage"),
+          ? text(data, 'firstMeetingLawyer')
+          : text(data, 'assignee') || null,
+        mensajeInicial: text(data, 'initialMessage'),
         etiquetaIds: labelIds,
         ...(details ? { detallesReunion: details } : {}),
-      });
+      })
       toast.success(
         successMessage ??
-          (!meetingRequest && kind === "Plazo"
-            ? "Plazo propuesto; requiere validación."
-            : "Tarea creada."),
-      );
-      form.reset();
-      reset();
-      setOpen(false);
+          (!meetingRequest && kind === 'Plazo'
+            ? 'Plazo propuesto; requiere validación.'
+            : 'Tarea creada.'),
+      )
+      form.reset()
+      reset()
+      setOpen(false)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo crear la tarea.");
+      toast.error(error instanceof Error ? error.message : 'No se pudo crear la tarea.')
     }
-  };
+  }
 
-  const forcedAdvanced = kind !== "Tarea" || special !== "none";
+  const forcedAdvanced = kind !== 'Tarea' || special !== 'none'
   const casePicker = selectCase ? (
     <SelectField
       name="case"
@@ -223,18 +223,18 @@ export function TaskCreateDialog({
       value={caseId}
       onChange={setCaseId}
       options={[
-        ["", "Selecciona expediente"],
+        ['', 'Selecciona expediente'],
         ...(cases ?? []).map((item) => [item.id, `${item.referencia} · ${item.titulo}`] as const),
       ]}
     />
-  ) : null;
+  ) : null
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) reset();
+        setOpen(next)
+        if (!next) reset()
       }}
     >
       {trigger || !controlled ? (
@@ -247,20 +247,20 @@ export function TaskCreateDialog({
         </DialogTrigger>
       ) : null}
       <DialogContent
-        size={firstMeeting ? "lg" : special === "meeting" ? "2xl" : "xl"}
-        className={firstMeeting ? "first-meeting-dialog" : ""}
+        size={firstMeeting ? 'lg' : special === 'meeting' ? '2xl' : 'xl'}
+        className={firstMeeting ? 'first-meeting-dialog' : ''}
       >
         <DialogHeader>
-          <DialogTitle className={firstMeeting ? "text-lg tracking-normal normal-case" : ""}>
-            {firstMeeting && title === "Nueva tarea" ? "Programar primera cita" : title}
+          <DialogTitle className={firstMeeting ? 'text-lg tracking-normal normal-case' : ''}>
+            {firstMeeting && title === 'Nueva tarea' ? 'Programar primera cita' : title}
           </DialogTitle>
           <DialogDescription>
             {description ??
               (firstMeeting
-                ? "Elige quién atenderá la cita y cuándo tendrá lugar."
+                ? 'Elige quién atenderá la cita y cuándo tendrá lugar.'
                 : contextLabel
-                  ? `Quedará vinculada ${contextLabel.startsWith("el ") ? `al ${contextLabel.slice(3)}` : `a ${contextLabel}`}.`
-                  : "Sólo el título es obligatorio; el resto puede completarse después.")}
+                  ? `Quedará vinculada ${contextLabel.startsWith('el ') ? `al ${contextLabel.slice(3)}` : `a ${contextLabel}`}.`
+                  : 'Sólo el título es obligatorio; el resto puede completarse después.')}
           </DialogDescription>
         </DialogHeader>
         {selectCase && !cases?.length ? (
@@ -275,7 +275,7 @@ export function TaskCreateDialog({
                 contextLabel={contextLabel}
                 members={members}
               />
-            ) : special === "meeting" ? (
+            ) : special === 'meeting' ? (
               <>
                 {casePicker}
                 <MeetingFields
@@ -285,7 +285,7 @@ export function TaskCreateDialog({
                   preset={meetingPreset}
                   currentUserId={currentUserId}
                   defaultAssigneeId={defaultAssigneeId}
-                  onBack={() => setSpecial("none")}
+                  onBack={() => setSpecial('none')}
                 />
               </>
             ) : (
@@ -306,8 +306,8 @@ export function TaskCreateDialog({
                         presets={titleTemplates}
                         onPick={setTitleValue}
                         onSpecial={(next) => {
-                          setSpecial(next);
-                          setAdvancedOpen(true);
+                          setSpecial(next)
+                          setAdvancedOpen(true)
                         }}
                       />
                     }
@@ -316,16 +316,16 @@ export function TaskCreateDialog({
 
                   {casePicker}
                   <SelectField
-                    key={currentUserId ?? ""}
+                    key={currentUserId ?? ''}
                     name="assignee"
                     label="Asignada a"
-                    defaultValue={defaultAssigneeId ?? currentUserId ?? ""}
+                    defaultValue={defaultAssigneeId ?? currentUserId ?? ''}
                     options={[
-                      ...(currentUserId ? [[currentUserId, "Asignarme a mí mismo"] as const] : []),
+                      ...(currentUserId ? [[currentUserId, 'Asignarme a mí mismo'] as const] : []),
                       ...members
                         .filter((member) => member.id !== currentUserId)
                         .map((member) => [member.id, member.nombre] as const),
-                      ["", "Sin asignar"],
+                      ['', 'Sin asignar'],
                     ]}
                   />
                   <SelectField
@@ -336,9 +336,9 @@ export function TaskCreateDialog({
                   />
                   <Field
                     name="dueDate"
-                    label={kind === "Plazo" ? "Vencimiento *" : "Vencimiento"}
+                    label={kind === 'Plazo' ? 'Vencimiento *' : 'Vencimiento'}
                     type="date"
-                    required={kind === "Plazo"}
+                    required={kind === 'Plazo'}
                     defaultValue={defaultDueDate}
                   />
                   <Field
@@ -374,31 +374,31 @@ export function TaskCreateDialog({
                     onClick={() => setAdvancedOpen((value) => !value)}
                   >
                     <ChevronDown
-                      className={cn("h-4 w-4 transition-transform", showAdvanced && "rotate-180")}
+                      className={cn('h-4 w-4 transition-transform', showAdvanced && 'rotate-180')}
                       aria-hidden="true"
                     />
                     Más opciones
                   </Button>
                   <div
                     id="task-create-advanced"
-                    className={cn("grid gap-4 pt-3 sm:grid-cols-2", !showAdvanced && "hidden")}
+                    className={cn('grid gap-4 pt-3 sm:grid-cols-2', !showAdvanced && 'hidden')}
                   >
                     <SelectField
                       name="kind"
                       label="Tipo"
                       value={kind}
-                      onChange={(value) => setKind(value as CrearTareaInput["tipo"])}
-                      options={KINDS.filter((value) => allowsDeadline || value !== "Plazo").map(
+                      onChange={(value) => setKind(value as CrearTareaInput['tipo'])}
+                      options={KINDS.filter((value) => allowsDeadline || value !== 'Plazo').map(
                         (value) => [value, value] as const,
                       )}
                     />
-                    {kind === "Plazo" ? (
+                    {kind === 'Plazo' ? (
                       <SelectField
                         name="deadlineClass"
                         label="Clase de plazo *"
                         options={[
-                          ["Judicial", "Judicial"],
-                          ["Extrajudicial", "Extrajudicial"],
+                          ['Judicial', 'Judicial'],
+                          ['Extrajudicial', 'Extrajudicial'],
                         ]}
                       />
                     ) : null}
@@ -409,9 +409,9 @@ export function TaskCreateDialog({
                       value={special}
                       onChange={(value) => setSpecial(value as SpecialTask)}
                       options={[
-                        ["none", "Ninguna"],
-                        ["meeting", "Reunión"],
-                        ["communication", "Comunicación"],
+                        ['none', 'Ninguna'],
+                        ['meeting', 'Reunión'],
+                        ['communication', 'Comunicación'],
                       ]}
                     />
                     <Field
@@ -426,7 +426,7 @@ export function TaskCreateDialog({
                       <input name="critical" type="checkbox" className="accent-primary h-4 w-4" />
                       Marcar como crítica
                     </label>
-                    {special === "communication" ? <CommunicationFields /> : null}
+                    {special === 'communication' ? <CommunicationFields /> : null}
                   </div>
                 </div>
               </>
@@ -442,25 +442,25 @@ export function TaskCreateDialog({
               </Button>
               <Button type="submit" disabled={pending || (firstMeeting && !members.length)}>
                 {pending
-                  ? "Creando…"
+                  ? 'Creando…'
                   : firstMeeting
-                    ? "Crear primera cita"
-                    : special === "meeting"
-                      ? "Crear reunión"
-                      : "Crear tarea"}
+                    ? 'Crear primera cita'
+                    : special === 'meeting'
+                      ? 'Crear reunión'
+                      : 'Crear tarea'}
               </Button>
             </DialogFooter>
           </form>
         )}
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
-const PRIORITIES = ["Alta", "Media", "Baja"] as const;
-const KINDS: CrearTareaInput["tipo"][] = ["Tarea", "Recordatorio", "Evento", "Plazo"];
+const PRIORITIES = ['Alta', 'Media', 'Baja'] as const
+const KINDS: CrearTareaInput['tipo'][] = ['Tarea', 'Recordatorio', 'Evento', 'Plazo']
 const selectClassName =
-  "border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  'border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 function LabelPicker({
   labels,
@@ -468,18 +468,18 @@ function LabelPicker({
   onChange,
   className,
 }: {
-  labels: TaskLabelOption[];
-  value: string[];
-  onChange: (value: string[]) => void;
-  className?: string;
+  labels: TaskLabelOption[]
+  value: string[]
+  onChange: (value: string[]) => void
+  className?: string
 }) {
   return (
-    <fieldset className={cn("space-y-1.5", className)}>
+    <fieldset className={cn('space-y-1.5', className)}>
       <legend className="text-sm font-medium">Etiquetas</legend>
       {labels.length ? (
         <div className="flex flex-wrap gap-1.5">
           {labels.map((label) => {
-            const selected = value.includes(label.id);
+            const selected = value.includes(label.id)
             return (
               <button
                 key={label.id}
@@ -489,21 +489,21 @@ function LabelPicker({
                   onChange(selected ? value.filter((id) => id !== label.id) : [...value, label.id])
                 }
                 className={cn(
-                  "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+                  'rounded-full border px-2.5 py-0.5 text-xs transition-colors',
                   taskLabelClass(label.color),
-                  selected ? "bg-accent font-medium" : "opacity-70 hover:opacity-100",
+                  selected ? 'bg-accent font-medium' : 'opacity-70 hover:opacity-100',
                 )}
               >
                 {label.nombre}
               </button>
-            );
+            )
           })}
         </div>
       ) : (
         <p className="text-muted-foreground text-xs">No hay etiquetas configuradas.</p>
       )}
     </fieldset>
-  );
+  )
 }
 
 function MeetingFields({
@@ -515,18 +515,18 @@ function MeetingFields({
   defaultAssigneeId,
   onBack,
 }: {
-  firmId?: string | undefined;
-  caseId: string;
-  members: Array<{ id: string; nombre: string }>;
-  preset?: MeetingPreset | undefined;
-  currentUserId?: string | undefined;
-  defaultAssigneeId?: string | null | undefined;
-  onBack: () => void;
+  firmId?: string | undefined
+  caseId: string
+  members: Array<{ id: string; nombre: string }>
+  preset?: MeetingPreset | undefined
+  currentUserId?: string | undefined
+  defaultAssigneeId?: string | null | undefined
+  onBack: () => void
 }) {
-  const participants = useParticipantesPersistentes(firmId, caseId);
-  const [datePreference, setDatePreference] = useState("Sin preferencia");
-  const [meetingMode, setMeetingMode] = useState("office_bilbao");
-  const heading = "text-muted-foreground text-[11px] font-medium tracking-wide uppercase";
+  const participants = useParticipantesPersistentes(firmId, caseId)
+  const [datePreference, setDatePreference] = useState('Sin preferencia')
+  const [meetingMode, setMeetingMode] = useState('office_bilbao')
+  const heading = 'text-muted-foreground text-[11px] font-medium tracking-wide uppercase'
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-2">
@@ -544,14 +544,14 @@ function MeetingFields({
             name="meetingType"
             label="Tipo de reunión"
             required
-            defaultValue={preset?.meetingType ?? "Primera cita"}
+            defaultValue={preset?.meetingType ?? 'Primera cita'}
             options={[
-              "Primera cita",
-              "Seguimiento",
-              "Firma / formalización",
-              "Económica",
-              "Interna",
-              "Externa",
+              'Primera cita',
+              'Seguimiento',
+              'Firma / formalización',
+              'Económica',
+              'Interna',
+              'Externa',
             ].map((value) => [value, value] as const)}
           />
           <Field
@@ -581,16 +581,16 @@ function MeetingFields({
       <section className="space-y-3">
         <h3 className={heading}>Quién la prepara</h3>
         <SelectField
-          key={currentUserId ?? ""}
+          key={currentUserId ?? ''}
           name="assignee"
           label="Responsable de preparación"
-          defaultValue={defaultAssigneeId ?? currentUserId ?? ""}
+          defaultValue={defaultAssigneeId ?? currentUserId ?? ''}
           options={[
-            ...(currentUserId ? [[currentUserId, "Asignarme a mí mismo"] as const] : []),
+            ...(currentUserId ? [[currentUserId, 'Asignarme a mí mismo'] as const] : []),
             ...members
               .filter((member) => member.id !== currentUserId)
               .map((member) => [member.id, member.nombre] as const),
-            ["", "Sin asignar"],
+            ['', 'Sin asignar'],
           ]}
         />
         <p className="text-muted-foreground text-[11px]">
@@ -604,7 +604,7 @@ function MeetingFields({
             name="meetingDuration"
             label="Duración estimada"
             defaultValue="60"
-            options={["15", "30", "45", "60", "90"].map(
+            options={['15', '30', '45', '60', '90'].map(
               (value) => [value, `${value} minutos`] as const,
             )}
           />
@@ -614,26 +614,26 @@ function MeetingFields({
             value={datePreference}
             onChange={setDatePreference}
             options={[
-              "Sin preferencia",
-              "Lo antes posible",
-              "Esta semana",
-              "Próxima semana",
-              "Antes de una fecha",
-              "Fecha concreta preferente",
+              'Sin preferencia',
+              'Lo antes posible',
+              'Esta semana',
+              'Próxima semana',
+              'Antes de una fecha',
+              'Fecha concreta preferente',
             ].map((value) => [value, value] as const)}
           />
-          {datePreference === "Antes de una fecha" ||
-          datePreference === "Fecha concreta preferente" ? (
+          {datePreference === 'Antes de una fecha' ||
+          datePreference === 'Fecha concreta preferente' ? (
             <Field
               name="meetingPreferredDate"
-              label={datePreference === "Antes de una fecha" ? "Fecha límite" : "Fecha preferente"}
+              label={datePreference === 'Antes de una fecha' ? 'Fecha límite' : 'Fecha preferente'}
               type="date"
             />
           ) : null}
           <SelectField
             name="meetingTimeSlot"
             label="Franja preferida"
-            options={["Indiferente", "Mañana", "Tarde"].map((value) => [value, value] as const)}
+            options={['Indiferente', 'Mañana', 'Tarde'].map((value) => [value, value] as const)}
           />
           <SelectField
             name="meetingMode"
@@ -641,13 +641,13 @@ function MeetingFields({
             value={meetingMode}
             onChange={setMeetingMode}
             options={[
-              ["office_bilbao", "Despacho Bilbao"],
-              ["office_recalde", "Despacho Rekalde"],
-              ["phone", "Teléfono"],
-              ["outside_office", "Fuera del despacho / videollamada"],
+              ['office_bilbao', 'Despacho Bilbao'],
+              ['office_recalde', 'Despacho Rekalde'],
+              ['phone', 'Teléfono'],
+              ['outside_office', 'Fuera del despacho / videollamada'],
             ]}
           />
-          {meetingMode === "outside_office" ? (
+          {meetingMode === 'outside_office' ? (
             <Field name="meetingPreferredLocation" label="Dirección" />
           ) : null}
           <Field
@@ -663,7 +663,7 @@ function MeetingFields({
         al agendarla.
       </p>
     </div>
-  );
+  )
 }
 
 function CommunicationFields() {
@@ -672,12 +672,12 @@ function CommunicationFields() {
       <SelectField
         name="communicationChannel"
         label="Canal"
-        options={["Email", "WhatsApp", "Llamada"].map((value) => [value, value] as const)}
+        options={['Email', 'WhatsApp', 'Llamada'].map((value) => [value, value] as const)}
       />
       <SelectField
         name="communicationDirection"
         label="Sentido"
-        options={["Entrada", "Salida"].map((value) => [value, value] as const)}
+        options={['Entrada', 'Salida'].map((value) => [value, value] as const)}
       />
       <Field name="communicationContact" label="Contacto" />
       <Field name="communicationPhone" label="Teléfono" type="tel" />
@@ -693,7 +693,7 @@ function CommunicationFields() {
         otra tarea.
       </p>
     </div>
-  );
+  )
 }
 
 function Field({
@@ -706,26 +706,26 @@ function Field({
   onChange,
   ...props
 }: {
-  name: string;
-  label: string;
-  action?: ReactNode;
-  value?: string;
-  onChange?: (value: string) => void;
-  helper?: string;
-  multiline?: boolean;
-  className?: string;
-  type?: string;
-  required?: boolean;
-  maxLength?: number;
-  placeholder?: string;
-  list?: string | undefined;
-  defaultValue?: string | undefined;
-  "aria-label"?: string | undefined;
+  name: string
+  label: string
+  action?: ReactNode
+  value?: string
+  onChange?: (value: string) => void
+  helper?: string
+  multiline?: boolean
+  className?: string
+  type?: string
+  required?: boolean
+  maxLength?: number
+  placeholder?: string
+  list?: string | undefined
+  defaultValue?: string | undefined
+  'aria-label'?: string | undefined
 }) {
-  const id = `task-create-${name}`;
-  const helpId = helper ? `${id}-help` : undefined;
+  const id = `task-create-${name}`
+  const helpId = helper ? `${id}-help` : undefined
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn('space-y-1.5', className)}>
       <Label htmlFor={id}>{label}</Label>
       {multiline ? (
         <Textarea
@@ -754,40 +754,40 @@ function Field({
         </p>
       ) : null}
     </div>
-  );
+  )
 }
 
 const DEFAULT_TASK_PRESETS = [
-  "NOTA SIMPLE - SOLICITUD",
-  "NOTA SIMPLE - REVISIÓN",
-  "REVISAR DIOR Y DAR CURSO",
-  "LLAMAR AL CLIENTE",
-  "PREPARAR ESCRITO",
-  "PRESENTAR ESCRITO",
-  "SOLICITAR DOCUMENTACIÓN AL CLIENTE",
-  "REVISAR RESOLUCIÓN JUDICIAL",
-  "CONTROL DE PAGO",
-];
+  'NOTA SIMPLE - SOLICITUD',
+  'NOTA SIMPLE - REVISIÓN',
+  'REVISAR DIOR Y DAR CURSO',
+  'LLAMAR AL CLIENTE',
+  'PREPARAR ESCRITO',
+  'PRESENTAR ESCRITO',
+  'SOLICITAR DOCUMENTACIÓN AL CLIENTE',
+  'REVISAR RESOLUCIÓN JUDICIAL',
+  'CONTROL DE PAGO',
+]
 
 /** Plantillas de título del despacho (Configuración > Catálogos). */
 function useTitleTemplates(firmId: string | undefined) {
   return useQuery({
-    queryKey: ["task-title-templates", firmId],
+    queryKey: ['task-title-templates', firmId],
     enabled: Boolean(firmId),
     queryFn: async () => {
-      const client = getSupabaseBrowserClient();
-      if (!client || !firmId) return [] as string[];
+      const client = getSupabaseBrowserClient()
+      if (!client || !firmId) return [] as string[]
       const { data, error } = await client
-        .from("crm_task_title_templates")
-        .select("title")
-        .eq("firm_id", firmId)
-        .eq("archived", false)
-        .order("sort_order")
-        .order("title");
-      if (error) throw error;
-      return data.map((row) => row.title);
+        .from('crm_task_title_templates')
+        .select('title')
+        .eq('firm_id', firmId)
+        .eq('archived', false)
+        .order('sort_order')
+        .order('title')
+      if (error) throw error
+      return data.map((row) => row.title)
     },
-  });
+  })
 }
 
 /**
@@ -800,33 +800,33 @@ export function PresetPicker({
   onPick,
   onSpecial,
 }: {
-  firmId: string | undefined;
-  presets?: string[];
-  onPick: (title: string) => void;
-  onSpecial?: (special: SpecialTask) => void;
+  firmId: string | undefined
+  presets?: string[]
+  onPick: (title: string) => void
+  onSpecial?: (special: SpecialTask) => void
 }) {
-  const stored = useTitleTemplates(firmId);
-  const custom = [...extraPresets, ...(stored.data ?? [])];
+  const stored = useTitleTemplates(firmId)
+  const custom = [...extraPresets, ...(stored.data ?? [])]
   // Sin catálogo en Configuración se ofrecen las tareas base del prototipo.
-  const presets = Array.from(new Set(custom.length ? custom : DEFAULT_TASK_PRESETS));
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const needle = query.trim().toLowerCase();
-  const filtered = presets.filter((preset) => preset.toLowerCase().includes(needle));
+  const presets = Array.from(new Set(custom.length ? custom : DEFAULT_TASK_PRESETS))
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const needle = query.trim().toLowerCase()
+  const filtered = presets.filter((preset) => preset.toLowerCase().includes(needle))
   const specials = onSpecial
     ? (
         [
-          ["meeting", "Reunión", CalendarClock],
-          ["communication", "Comunicación", MessageSquare],
+          ['meeting', 'Reunión', CalendarClock],
+          ['communication', 'Comunicación', MessageSquare],
         ] as const
       ).filter(([, name]) => name.toLowerCase().includes(needle))
-    : [];
+    : []
   const close = () => {
-    setOpen(false);
-    setQuery("");
-  };
+    setOpen(false)
+    setQuery('')
+  }
   const itemClass =
-    "hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none";
+    'hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none'
   return (
     <div className="relative shrink-0">
       <Button
@@ -844,9 +844,9 @@ export function PresetPicker({
           role="menu"
           className="bg-popover text-popover-foreground absolute right-0 z-50 mt-1 w-[22rem] max-w-[80vw] rounded-md border shadow-md"
           onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.stopPropagation();
-              close();
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              close()
             }
           }}
         >
@@ -871,8 +871,8 @@ export function PresetPicker({
                     role="menuitem"
                     className={itemClass}
                     onClick={() => {
-                      onPick(preset);
-                      close();
+                      onPick(preset)
+                      close()
                     }}
                   >
                     {preset}
@@ -892,8 +892,8 @@ export function PresetPicker({
                     role="menuitem"
                     className={itemClass}
                     onClick={() => {
-                      onSpecial?.(value);
-                      close();
+                      onSpecial?.(value)
+                      close()
                     }}
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -909,7 +909,7 @@ export function PresetPicker({
         </div>
       ) : null}
     </div>
-  );
+  )
 }
 
 function SelectField({
@@ -920,18 +920,18 @@ function SelectField({
   onChange,
   ...props
 }: {
-  name: string;
-  label: string;
-  options: ReadonlyArray<readonly [string, string]>;
-  className?: string;
-  required?: boolean;
-  value?: string;
-  defaultValue?: string;
-  onChange?: (value: string) => void;
+  name: string
+  label: string
+  options: ReadonlyArray<readonly [string, string]>
+  className?: string
+  required?: boolean
+  value?: string
+  defaultValue?: string
+  onChange?: (value: string) => void
 }) {
-  const id = `task-create-${name}`;
+  const id = `task-create-${name}`
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn('space-y-1.5', className)}>
       <Label htmlFor={id}>{label}</Label>
       <select
         id={id}
@@ -947,34 +947,34 @@ function SelectField({
         ))}
       </select>
     </div>
-  );
+  )
 }
 
 function meetingDetails(data: FormData): DetallesReunion {
   return {
-    startsAt: "",
-    endsAt: "",
-    mode: text(data, "meetingMode") as DetallesReunion["mode"],
-    location: text(data, "meetingPreferredLocation"),
-    meetingUrl: "",
-    preparation: text(data, "meetingPreparation"),
-    attendeeContactIds: values(data, "meetingContacts"),
-    attendeeUserIds: values(data, "meetingUsers"),
-    specialType: "meeting",
-    status: "preparation",
-    meetingType: text(data, "meetingType"),
-    subject: text(data, "meetingSubject"),
-    attendeeNames: text(data, "meetingOtherAttendees")
-      .split(",")
+    startsAt: '',
+    endsAt: '',
+    mode: text(data, 'meetingMode') as DetallesReunion['mode'],
+    location: text(data, 'meetingPreferredLocation'),
+    meetingUrl: '',
+    preparation: text(data, 'meetingPreparation'),
+    attendeeContactIds: values(data, 'meetingContacts'),
+    attendeeUserIds: values(data, 'meetingUsers'),
+    specialType: 'meeting',
+    status: 'preparation',
+    meetingType: text(data, 'meetingType'),
+    subject: text(data, 'meetingSubject'),
+    attendeeNames: text(data, 'meetingOtherAttendees')
+      .split(',')
       .map((name) => name.trim())
       .filter(Boolean),
-    durationMinutes: Number(text(data, "meetingDuration")) || 60,
-    preferredDateType: text(data, "meetingDatePreference"),
-    preferredDate: text(data, "meetingPreferredDate"),
-    preferredTimeSlot: text(data, "meetingTimeSlot"),
-    preferredLocation: text(data, "meetingPreferredLocation"),
-    internalInstructions: text(data, "meetingInstructions"),
-  };
+    durationMinutes: Number(text(data, 'meetingDuration')) || 60,
+    preferredDateType: text(data, 'meetingDatePreference'),
+    preferredDate: text(data, 'meetingPreferredDate'),
+    preferredTimeSlot: text(data, 'meetingTimeSlot'),
+    preferredLocation: text(data, 'meetingPreferredLocation'),
+    internalInstructions: text(data, 'meetingInstructions'),
+  }
 }
 
 function FirstMeetingFields({
@@ -982,9 +982,9 @@ function FirstMeetingFields({
   contextLabel,
   members,
 }: {
-  preset: MeetingPreset;
-  contextLabel?: string | undefined;
-  members: Array<{ id: string; nombre: string }>;
+  preset: MeetingPreset
+  contextLabel?: string | undefined
+  members: Array<{ id: string; nombre: string }>
 }) {
   return (
     <div className="space-y-5">
@@ -997,7 +997,7 @@ function FirstMeetingFields({
         <div className="bg-muted/50 text-muted-foreground flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm">
           <CalendarClock className="size-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">
-            {[contextLabel, preset.contactLabel].filter(Boolean).join(" · ")}
+            {[contextLabel, preset.contactLabel].filter(Boolean).join(' · ')}
           </span>
         </div>
       ) : null}
@@ -1042,16 +1042,16 @@ function FirstMeetingFields({
           name="meetingDuration"
           label="Duración"
           defaultValue="30"
-          options={["30", "45", "60"].map((value) => [value, `${value} minutos`] as const)}
+          options={['30', '45', '60'].map((value) => [value, `${value} minutos`] as const)}
         />
         <SelectField
           name="meetingMode"
           label="Modalidad / lugar"
           defaultValue="office_bilbao"
           options={[
-            ["office_bilbao", "Despacho Bilbao"],
-            ["office_recalde", "Despacho Rekalde"],
-            ["phone", "Telefónica"],
+            ['office_bilbao', 'Despacho Bilbao'],
+            ['office_recalde', 'Despacho Rekalde'],
+            ['phone', 'Telefónica'],
           ]}
         />
       </div>
@@ -1060,81 +1060,81 @@ function FirstMeetingFields({
         de la cita o del Lead, y quedan vinculadas a ellos.
       </p>
     </div>
-  );
+  )
 }
 
 function firstMeetingCreationIssue(data: FormData, members: Array<{ id: string }>): string | null {
-  if (!members.some((member) => member.id === text(data, "firstMeetingLawyer")))
-    return "Elige el abogado de la Primera Cita.";
-  if (!text(data, "firstMeetingDate")) return "Indica la fecha de la cita.";
-  if (!text(data, "firstMeetingTime")) return "Indica la hora de la cita.";
-  return null;
+  if (!members.some((member) => member.id === text(data, 'firstMeetingLawyer')))
+    return 'Elige el abogado de la Primera Cita.'
+  if (!text(data, 'firstMeetingDate')) return 'Indica la fecha de la cita.'
+  if (!text(data, 'firstMeetingTime')) return 'Indica la hora de la cita.'
+  return null
 }
 
 function firstMeetingDetails(
   data: FormData,
   members: Array<{ id: string; nombre: string }>,
 ): DetallesReunion {
-  const duration = Number(text(data, "meetingDuration")) || 30;
-  const date = text(data, "firstMeetingDate");
-  const time = text(data, "firstMeetingTime");
-  const lawyer = members.find((member) => member.id === text(data, "firstMeetingLawyer"));
-  const start = date && time ? new Date(`${date}T${time}`) : null;
-  const valid = start && !Number.isNaN(start.getTime());
+  const duration = Number(text(data, 'meetingDuration')) || 30
+  const date = text(data, 'firstMeetingDate')
+  const time = text(data, 'firstMeetingTime')
+  const lawyer = members.find((member) => member.id === text(data, 'firstMeetingLawyer'))
+  const start = date && time ? new Date(`${date}T${time}`) : null
+  const valid = start && !Number.isNaN(start.getTime())
   return {
-    startsAt: valid ? start.toISOString() : "",
-    endsAt: valid ? new Date(start.getTime() + duration * 60_000).toISOString() : "",
-    mode: (text(data, "meetingMode") || "office_bilbao") as DetallesReunion["mode"],
-    location: "",
-    meetingUrl: "",
-    preparation: "",
-    attendeeContactIds: values(data, "meetingContacts"),
+    startsAt: valid ? start.toISOString() : '',
+    endsAt: valid ? new Date(start.getTime() + duration * 60_000).toISOString() : '',
+    mode: (text(data, 'meetingMode') || 'office_bilbao') as DetallesReunion['mode'],
+    location: '',
+    meetingUrl: '',
+    preparation: '',
+    attendeeContactIds: values(data, 'meetingContacts'),
     attendeeUserIds: [],
-    specialType: "meeting",
-    status: "preparation",
-    meetingType: text(data, "meetingType"),
-    subject: text(data, "meetingSubject"),
+    specialType: 'meeting',
+    status: 'preparation',
+    meetingType: text(data, 'meetingType'),
+    subject: text(data, 'meetingSubject'),
     durationMinutes: duration,
-    preferredDateType: "Fecha concreta preferente",
+    preferredDateType: 'Fecha concreta preferente',
     preferredDate: date,
-    abogadoPrimeraCita: lawyer?.nombre ?? "",
-    abogadoPrimeraCitaId: lawyer?.id ?? "",
-  };
+    abogadoPrimeraCita: lawyer?.nombre ?? '',
+    abogadoPrimeraCitaId: lawyer?.id ?? '',
+  }
 }
 
 function communicationDetails(data: FormData): DetallesReunion {
   return {
-    startsAt: "",
-    endsAt: "",
-    mode: "office_bilbao",
-    location: "",
-    meetingUrl: "",
-    preparation: "",
+    startsAt: '',
+    endsAt: '',
+    mode: 'office_bilbao',
+    location: '',
+    meetingUrl: '',
+    preparation: '',
     attendeeContactIds: [],
     attendeeUserIds: [],
-    specialType: "communication",
-    communicationChannel: text(data, "communicationChannel") as NonNullable<
-      DetallesReunion["communicationChannel"]
+    specialType: 'communication',
+    communicationChannel: text(data, 'communicationChannel') as NonNullable<
+      DetallesReunion['communicationChannel']
     >,
-    communicationDirection: text(data, "communicationDirection") as NonNullable<
-      DetallesReunion["communicationDirection"]
+    communicationDirection: text(data, 'communicationDirection') as NonNullable<
+      DetallesReunion['communicationDirection']
     >,
-    communicationContact: text(data, "communicationContact"),
-    communicationPhone: text(data, "communicationPhone"),
-    communicationSubject: text(data, "communicationSubject"),
-    communicationOriginalContent: text(data, "communicationOriginalContent"),
-  };
+    communicationContact: text(data, 'communicationContact'),
+    communicationPhone: text(data, 'communicationPhone'),
+    communicationSubject: text(data, 'communicationSubject'),
+    communicationOriginalContent: text(data, 'communicationOriginalContent'),
+  }
 }
 
 function text(data: FormData, name: string) {
-  const value = data.get(name);
-  return typeof value === "string" ? value : "";
+  const value = data.get(name)
+  return typeof value === 'string' ? value : ''
 }
 
 function values(data: FormData, name: string) {
-  return data.getAll(name).filter((value): value is string => typeof value === "string" && !!value);
+  return data.getAll(name).filter((value): value is string => typeof value === 'string' && !!value)
 }
 
 function iso(value: string) {
-  return value ? new Date(value).toISOString() : null;
+  return value ? new Date(value).toISOString() : null
 }

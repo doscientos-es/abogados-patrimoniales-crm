@@ -1,1 +1,1 @@
-export { Badge, badgeVariants, type BadgeProps } from "@doscientos/ui";
+export { Badge, badgeVariants, type BadgeProps } from '@doscientos/ui'

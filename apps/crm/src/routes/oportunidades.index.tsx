@@ -7,16 +7,16 @@ import {
   SelectList,
   SelectTrigger,
   SelectValue,
-} from "@doscientos/ui";
-import { Link, createFileRoute } from "@tanstack/react-router";
-import { Plus, Search, SlidersHorizontal, X } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { toast } from "sonner";
+} from '@doscientos/ui'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { Plus, Search, SlidersHorizontal, X } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
 
-import { PendingPanel, SectionHeader, ViewSwitch } from "@/components/common";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { PendingPanel, SectionHeader, ViewSwitch } from '@/components/common'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import {
   Table,
   TableBody,
@@ -24,9 +24,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { useActiveMembership, useAuthSession } from "@/features/auth";
-import { useContactos, type ContactoPersistido } from "@/features/contactos";
+} from '@/components/ui/table'
+import { useActiveMembership, useAuthSession } from '@/features/auth'
+import { useContactos, type ContactoPersistido } from '@/features/contactos'
 import {
   ALL_LEAD_FILTER,
   EMPTY_LEAD_FILTER,
@@ -41,32 +41,32 @@ import {
   type LeadFilters,
   type MiembroDespacho,
   type OportunidadResumen,
-} from "@/features/crm";
-import { PipelineBoard, STAGE_COLOR_CLASS } from "@/features/crm-presentation";
-import type { OpportunityStage } from "@/shared/infrastructure/supabase";
+} from '@/features/crm'
+import { PipelineBoard, STAGE_COLOR_CLASS } from '@/features/crm-presentation'
+import type { OpportunityStage } from '@/shared/infrastructure/supabase'
 
-export const Route = createFileRoute("/oportunidades/")({
+export const Route = createFileRoute('/oportunidades/')({
   validateSearch: (search: Record<string, unknown>) => ({
-    vista: typeof search["vista"] === "string" ? (search["vista"] as string) : "todas",
-    abrir: typeof search["abrir"] === "string" ? (search["abrir"] as string) : "",
+    vista: typeof search['vista'] === 'string' ? (search['vista'] as string) : 'todas',
+    abrir: typeof search['abrir'] === 'string' ? (search['abrir'] as string) : '',
   }),
   head: () => ({
     meta: [
-      { title: "Leads — LEX" },
+      { title: 'Leads — LEX' },
       {
-        name: "description",
+        name: 'description',
         content:
-          "Kanban comercial de ocho fases con gates, subestados, próxima acción, tareas y actividades vinculadas.",
+          'Kanban comercial de ocho fases con gates, subestados, próxima acción, tareas y actividades vinculadas.',
       },
-      { property: "og:title", content: "Leads — LEX" },
+      { property: 'og:title', content: 'Leads — LEX' },
       {
-        property: "og:description",
-        content: "Núcleo del CRM del despacho: del primer contacto a la apertura del expediente.",
+        property: 'og:description',
+        content: 'Núcleo del CRM del despacho: del primer contacto a la apertura del expediente.',
       },
     ],
   }),
   component: LeadsPage,
-});
+})
 
 /** El alta se realiza en su propia pantalla central: /oportunidades/nueva */
 function NuevaOportunidadBoton() {
@@ -74,33 +74,33 @@ function NuevaOportunidadBoton() {
     <Link
       to="/oportunidades/nueva"
       search={{}}
-      className={buttonVariants({ size: "sm", className: "gap-1.5" })}
+      className={buttonVariants({ size: 'sm', className: 'gap-1.5' })}
     >
       <Plus className="h-4 w-4" /> Nuevo Lead
     </Link>
-  );
+  )
 }
 
 function LeadsPage() {
-  const session = useAuthSession();
-  const membership = useActiveMembership(session.user?.id);
-  const oportunidades = useOportunidades(membership.data?.firmId);
-  const contactos = useContactos(membership.data?.firmId);
-  const miembros = useMiembrosDespacho(membership.data?.firmId);
+  const session = useAuthSession()
+  const membership = useActiveMembership(session.user?.id)
+  const oportunidades = useOportunidades(membership.data?.firmId)
+  const contactos = useContactos(membership.data?.firmId)
+  const miembros = useMiembrosDespacho(membership.data?.firmId)
 
-  if (session.status === "loading") {
-    return <PendingPanel title="Cargando Leads" description="Consultando el despacho activo…" />;
+  if (session.status === 'loading') {
+    return <PendingPanel title="Cargando Leads" description="Consultando el despacho activo…" />
   }
-  if (session.status !== "signed-in") {
+  if (session.status !== 'signed-in') {
     return (
       <PendingPanel
         title="Leads no disponibles"
         description="Necesitas una sesión y una membresía activa en un despacho. No se cargarán datos demo."
       />
-    );
+    )
   }
   if (membership.isPending) {
-    return <PendingPanel title="Cargando Leads" description="Consultando el despacho activo…" />;
+    return <PendingPanel title="Cargando Leads" description="Consultando el despacho activo…" />
   }
   if (!membership.data) {
     return (
@@ -108,7 +108,7 @@ function LeadsPage() {
         title="Leads no disponibles"
         description="Tu usuario no tiene una membresía activa en un despacho."
       />
-    );
+    )
   }
   return (
     <LeadsPersistidos
@@ -119,30 +119,30 @@ function LeadsPage() {
       cargando={oportunidades.isLoading || contactos.isLoading || miembros.isLoading}
       error={oportunidades.isError || contactos.isError || miembros.isError}
     />
-  );
+  )
 }
 
 const NOMBRES_FASE: Record<string, string> = {
-  entry: "Entrada",
-  qualification: "Cualificación",
-  first_meeting: "Primera cita",
-  quote: "Solicitud de presupuesto",
-  validation: "Validación",
-  engagement: "Enviado al cliente",
-  won: "Aceptado",
-  lost: "Cerrado / Perdido",
-};
+  entry: 'Entrada',
+  qualification: 'Cualificación',
+  first_meeting: 'Primera cita',
+  quote: 'Solicitud de presupuesto',
+  validation: 'Validación',
+  engagement: 'Enviado al cliente',
+  won: 'Aceptado',
+  lost: 'Cerrado / Perdido',
+}
 
 const INITIAL_FILTERS: LeadFilters = {
-  query: "",
+  query: '',
   responsableId: ALL_LEAD_FILTER,
   fase: ALL_LEAD_FILTER,
   estadoOperativo: ALL_LEAD_FILTER,
   origen: ALL_LEAD_FILTER,
   prioridad: ALL_LEAD_FILTER,
-};
+}
 
-type ActiveFilter = { label: string; value: string; onRemove: () => void };
+type ActiveFilter = { label: string; value: string; onRemove: () => void }
 
 function LeadsPersistidos({
   firmId,
@@ -152,85 +152,85 @@ function LeadsPersistidos({
   cargando,
   error,
 }: {
-  firmId: string;
-  oportunidades: OportunidadResumen[];
-  contactos: ContactoPersistido[];
-  miembros: MiembroDespacho[];
-  cargando: boolean;
-  error: boolean;
+  firmId: string
+  oportunidades: OportunidadResumen[]
+  contactos: ContactoPersistido[]
+  miembros: MiembroDespacho[]
+  cargando: boolean
+  error: boolean
 }) {
-  const [modo, setModo] = useState("kanban");
-  const [filters, setFilters] = useState<LeadFilters>(INITIAL_FILTERS);
-  const transition = useTransicionarOportunidad(firmId);
+  const [modo, setModo] = useState('kanban')
+  const [filters, setFilters] = useState<LeadFilters>(INITIAL_FILTERS)
+  const transition = useTransicionarOportunidad(firmId)
   const contactosPorId = useMemo(
     () =>
       new Map(
         contactos.map((contacto) => [
           contacto.id,
-          contacto.razonSocial || `${contacto.nombre} ${contacto.apellidos ?? ""}`.trim(),
+          contacto.razonSocial || `${contacto.nombre} ${contacto.apellidos ?? ''}`.trim(),
         ]),
       ),
     [contactos],
-  );
+  )
   const miembrosPorId = useMemo(
     () => new Map(miembros.map((miembro) => [miembro.id, miembro.nombre])),
     [miembros],
-  );
+  )
   const estadosOperativos = useMemo(
     () => uniqueNonEmptyValues(oportunidades.map((oportunidad) => oportunidad.estadoOperativo)),
     [oportunidades],
-  );
+  )
   const origenes = useMemo(
     () => uniqueNonEmptyValues(oportunidades.map((oportunidad) => oportunidad.origen)),
     [oportunidades],
-  );
-  const filtradas = filterLeads(oportunidades, contactosPorId, filters);
+  )
+  const filtradas = filterLeads(oportunidades, contactosPorId, filters)
   const setFilter = <Key extends keyof LeadFilters>(key: Key, value: LeadFilters[Key]) => {
-    setFilters((current) => ({ ...current, [key]: value }));
-  };
-  const clearFilters = () => setFilters(INITIAL_FILTERS);
+    setFilters((current) => ({ ...current, [key]: value }))
+  }
+  const clearFilters = () => setFilters(INITIAL_FILTERS)
   const activeFilters = [
     filters.responsableId !== ALL_LEAD_FILTER && {
-      label: "Responsable",
+      label: 'Responsable',
       value:
         filters.responsableId === UNASSIGNED_LEAD_FILTER
-          ? "Sin asignar"
-          : (miembrosPorId.get(filters.responsableId) ?? "Usuario no disponible"),
-      onRemove: () => setFilter("responsableId", ALL_LEAD_FILTER),
+          ? 'Sin asignar'
+          : (miembrosPorId.get(filters.responsableId) ?? 'Usuario no disponible'),
+      onRemove: () => setFilter('responsableId', ALL_LEAD_FILTER),
     },
     filters.fase !== ALL_LEAD_FILTER && {
-      label: "Fase",
+      label: 'Fase',
       value: NOMBRES_FASE[filters.fase] ?? filters.fase,
-      onRemove: () => setFilter("fase", ALL_LEAD_FILTER),
+      onRemove: () => setFilter('fase', ALL_LEAD_FILTER),
     },
     filters.estadoOperativo !== ALL_LEAD_FILTER && {
-      label: "Estado",
-      value: filters.estadoOperativo === EMPTY_LEAD_FILTER ? "Sin estado" : filters.estadoOperativo,
-      onRemove: () => setFilter("estadoOperativo", ALL_LEAD_FILTER),
+      label: 'Estado',
+      value: filters.estadoOperativo === EMPTY_LEAD_FILTER ? 'Sin estado' : filters.estadoOperativo,
+      onRemove: () => setFilter('estadoOperativo', ALL_LEAD_FILTER),
     },
     filters.origen !== ALL_LEAD_FILTER && {
-      label: "Origen",
-      value: filters.origen === EMPTY_LEAD_FILTER ? "Sin origen" : filters.origen,
-      onRemove: () => setFilter("origen", ALL_LEAD_FILTER),
+      label: 'Origen',
+      value: filters.origen === EMPTY_LEAD_FILTER ? 'Sin origen' : filters.origen,
+      onRemove: () => setFilter('origen', ALL_LEAD_FILTER),
     },
     filters.prioridad !== ALL_LEAD_FILTER && {
-      label: "Prioridad",
+      label: 'Prioridad',
       value: filters.prioridad,
-      onRemove: () => setFilter("prioridad", ALL_LEAD_FILTER),
+      onRemove: () => setFilter('prioridad', ALL_LEAD_FILTER),
     },
-  ].filter((filter): filter is ActiveFilter => Boolean(filter));
+  ].filter((filter): filter is ActiveFilter => Boolean(filter))
   const advance = async (oportunidad: OportunidadResumen, target: OpportunityStage) => {
     try {
       await transition.mutateAsync({
         id: oportunidad.id,
         fase: target,
-        subestado: "Sin revisar",
-      });
-      toast.success(`${oportunidad.referencia} → ${OPPORTUNITY_STAGE_LABELS[target]}`);
+        subestado: 'Sin revisar',
+      })
+      toast.success(`${oportunidad.referencia} → ${OPPORTUNITY_STAGE_LABELS[target]}`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo avanzar el Lead.");
+      toast.error(error instanceof Error ? error.message : 'No se pudo avanzar el Lead.')
     }
-  };
+  }
 
   return (
     <div className="mx-auto max-w-[1400px]">
@@ -242,8 +242,8 @@ function LeadsPersistidos({
               value={modo}
               onChange={setModo}
               options={[
-                { id: "kanban", label: "Kanban" },
-                { id: "lista", label: "Lista" },
+                { id: 'kanban', label: 'Kanban' },
+                { id: 'lista', label: 'Lista' },
               ]}
             />
             <NuevaOportunidadBoton />
@@ -261,7 +261,7 @@ function LeadsPersistidos({
             <Input
               id="lead-search"
               value={filters.query}
-              onChange={(event) => setFilter("query", event.target.value)}
+              onChange={(event) => setFilter('query', event.target.value)}
               placeholder="Buscar código, contacto o asunto…"
               className="border-border/80 bg-card focus-visible:bg-background h-9 !pl-10 shadow-none"
             />
@@ -287,7 +287,7 @@ function LeadsPersistidos({
               <div className="border-border flex items-center justify-between border-b px-4 py-3">
                 <p className="text-sm font-semibold">Filtros de Leads</p>
                 <span className="text-muted-foreground text-xs tabular-nums">
-                  {activeFilters.length ? `${activeFilters.length} activos` : "Sin filtros"}
+                  {activeFilters.length ? `${activeFilters.length} activos` : 'Sin filtros'}
                 </span>
               </div>
               <div className="grid gap-4 p-4 sm:grid-cols-2">
@@ -295,7 +295,7 @@ function LeadsPersistidos({
                   <LeadFilter
                     label="Filtrar por responsable"
                     value={filters.responsableId}
-                    onValueChange={(value) => setFilter("responsableId", value)}
+                    onValueChange={(value) => setFilter('responsableId', value)}
                   >
                     <SelectItem id={ALL_LEAD_FILTER}>Todos los responsables</SelectItem>
                     <SelectItem id={UNASSIGNED_LEAD_FILTER}>Sin asignar</SelectItem>
@@ -310,7 +310,7 @@ function LeadsPersistidos({
                   <LeadFilter
                     label="Filtrar por fase"
                     value={filters.fase}
-                    onValueChange={(value) => setFilter("fase", value)}
+                    onValueChange={(value) => setFilter('fase', value)}
                   >
                     <SelectItem id={ALL_LEAD_FILTER}>Todas las fases</SelectItem>
                     {OPPORTUNITY_STAGES.map((fase) => (
@@ -324,7 +324,7 @@ function LeadsPersistidos({
                   <LeadFilter
                     label="Filtrar por estado operativo"
                     value={filters.estadoOperativo}
-                    onValueChange={(value) => setFilter("estadoOperativo", value)}
+                    onValueChange={(value) => setFilter('estadoOperativo', value)}
                   >
                     <SelectItem id={ALL_LEAD_FILTER}>Todos los estados operativos</SelectItem>
                     <SelectItem id={EMPTY_LEAD_FILTER}>Sin estado operativo</SelectItem>
@@ -339,7 +339,7 @@ function LeadsPersistidos({
                   <LeadFilter
                     label="Filtrar por origen"
                     value={filters.origen}
-                    onValueChange={(value) => setFilter("origen", value)}
+                    onValueChange={(value) => setFilter('origen', value)}
                   >
                     <SelectItem id={ALL_LEAD_FILTER}>Todos los orígenes</SelectItem>
                     <SelectItem id={EMPTY_LEAD_FILTER}>Sin origen</SelectItem>
@@ -354,7 +354,7 @@ function LeadsPersistidos({
                   <LeadFilter
                     label="Filtrar por prioridad"
                     value={filters.prioridad}
-                    onValueChange={(value) => setFilter("prioridad", value)}
+                    onValueChange={(value) => setFilter('prioridad', value)}
                   >
                     <SelectItem id={ALL_LEAD_FILTER}>Todas las prioridades</SelectItem>
                     <SelectItem id="Alta">Alta</SelectItem>
@@ -380,9 +380,9 @@ function LeadsPersistidos({
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <p className="text-muted-foreground text-xs">
-            {filtradas.length} {filtradas.length === 1 ? "Lead" : "Leads"}
-            {" en la vista actual, incluidos aceptados y perdidos si coinciden con los filtros"}
-            {modo === "kanban" ? " · Arrastra las tarjetas para cambiar de fase" : ""}
+            {filtradas.length} {filtradas.length === 1 ? 'Lead' : 'Leads'}
+            {' en la vista actual, incluidos aceptados y perdidos si coinciden con los filtros'}
+            {modo === 'kanban' ? ' · Arrastra las tarjetas para cambiar de fase' : ''}
           </p>
           {activeFilters.length ? (
             <>
@@ -414,7 +414,7 @@ function LeadsPersistidos({
       {error ? (
         <p className="text-destructive mb-4 text-sm">No se han podido cargar los Leads.</p>
       ) : null}
-      {modo === "kanban" ? (
+      {modo === 'kanban' ? (
         <PipelineBoard
           oportunidades={filtradas}
           contactosPorId={contactosPorId}
@@ -454,7 +454,7 @@ function LeadsPersistidos({
                       {oportunidad.referencia}
                     </TableCell>
                     <TableCell className="font-medium">
-                      {contactosPorId.get(oportunidad.contactoId) ?? "Contacto eliminado"}
+                      {contactosPorId.get(oportunidad.contactoId) ?? 'Contacto eliminado'}
                     </TableCell>
                     <TableCell className="max-w-[360px] truncate">
                       <Link
@@ -476,10 +476,10 @@ function LeadsPersistidos({
                       {oportunidad.subestadoMostrado ?? oportunidad.subestado}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {oportunidad.origen || "—"}
+                      {oportunidad.origen || '—'}
                     </TableCell>
                     <TableCell className="text-muted-foreground tabular-nums">
-                      {new Intl.DateTimeFormat("es-ES").format(new Date(oportunidad.actualizada))}
+                      {new Intl.DateTimeFormat('es-ES').format(new Date(oportunidad.actualizada))}
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1.5">
@@ -487,9 +487,9 @@ function LeadsPersistidos({
                           to="/oportunidades/$id"
                           params={{ id: oportunidad.id }}
                           className={buttonVariants({
-                            variant: "ghost",
-                            size: "sm",
-                            className: "h-7 px-2 text-xs",
+                            variant: 'ghost',
+                            size: 'sm',
+                            className: 'h-7 px-2 text-xs',
                           })}
                         >
                           Abrir
@@ -526,7 +526,7 @@ function LeadsPersistidos({
         </p>
       ) : null}
     </div>
-  );
+  )
 }
 
 function LeadFilter({
@@ -535,17 +535,17 @@ function LeadFilter({
   onValueChange,
   children,
 }: {
-  label: string;
-  value: string;
-  onValueChange: (value: string) => void;
-  children: ReactNode;
+  label: string
+  value: string
+  onValueChange: (value: string) => void
+  children: ReactNode
 }) {
   return (
     <Select
       aria-label={label}
       value={value}
       onChange={(selected) => {
-        if (typeof selected === "string") onValueChange(selected);
+        if (typeof selected === 'string') onValueChange(selected)
       }}
     >
       <SelectTrigger
@@ -558,7 +558,7 @@ function LeadFilter({
         <SelectList>{children}</SelectList>
       </SelectContent>
     </Select>
-  );
+  )
 }
 
 function FilterField({ label, children }: { label: string; children: ReactNode }) {
@@ -567,11 +567,11 @@ function FilterField({ label, children }: { label: string; children: ReactNode }
       <p className="text-muted-foreground text-[11px] font-medium tracking-wide">{label}</p>
       {children}
     </div>
-  );
+  )
 }
 
 function uniqueNonEmptyValues(values: string[]) {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort((first, second) =>
-    first.localeCompare(second, "es"),
-  );
+    first.localeCompare(second, 'es'),
+  )
 }

@@ -1,8 +1,8 @@
-import { Link } from "@tanstack/react-router";
-import { Children, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { toast } from "sonner";
+import { Link } from '@tanstack/react-router'
+import { Children, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { toast } from 'sonner'
 
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -11,170 +11,170 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { UnderlineTabs } from "@/components/ui/underline-tabs";
-import type { MiembroDespacho } from "@/features/crm";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
+import type { MiembroDespacho } from '@/features/crm'
 import type {
   ActuacionPersistida,
   ActualizarLineaInput,
   EventoExpediente,
   LineaPersistida,
   PrioridadExpediente,
-} from "@/features/expedientes/application/case-types";
-import type { TareaPersistida } from "@/features/tareas";
-import type { CaseDocumentRow, Json } from "@/shared/infrastructure/supabase";
+} from '@/features/expedientes/application/case-types'
+import type { TareaPersistida } from '@/features/tareas'
+import type { CaseDocumentRow, Json } from '@/shared/infrastructure/supabase'
 
-type Section = "ficha" | "estrategia" | "seguimiento" | "vinculados" | "historico";
+type Section = 'ficha' | 'estrategia' | 'seguimiento' | 'vinculados' | 'historico'
 
 const SECTIONS: Array<{ id: Section; label: string }> = [
-  { id: "ficha", label: "Ficha" },
-  { id: "estrategia", label: "Estrategia" },
-  { id: "seguimiento", label: "Seguimiento" },
-  { id: "vinculados", label: "Elementos vinculados" },
-  { id: "historico", label: "Histórico" },
-];
+  { id: 'ficha', label: 'Ficha' },
+  { id: 'estrategia', label: 'Estrategia' },
+  { id: 'seguimiento', label: 'Seguimiento' },
+  { id: 'vinculados', label: 'Elementos vinculados' },
+  { id: 'historico', label: 'Histórico' },
+]
 
 const STATUS_OPTIONS = [
-  ["pending", "Pendiente"],
-  ["in_analysis", "En análisis"],
-  ["in_progress", "En curso"],
-  ["on_hold", "En espera"],
-  ["resolved", "Resuelta"],
-  ["closed", "Cerrada"],
-  ["discarded", "Descartada"],
-] as const;
+  ['pending', 'Pendiente'],
+  ['in_analysis', 'En análisis'],
+  ['in_progress', 'En curso'],
+  ['on_hold', 'En espera'],
+  ['resolved', 'Resuelta'],
+  ['closed', 'Cerrada'],
+  ['discarded', 'Descartada'],
+] as const
 
 const TEXT_FIELDS = [
-  { key: "objetivo", label: "Objetivo o resultado esperado", multiline: true },
-  { key: "criterioFinalizacion", label: "¿Cuándo se dará por cumplida?", multiline: true },
-  { key: "indicador", label: "Indicador de consecución" },
-  { key: "alcance", label: "Alcance", multiline: true },
-  { key: "exclusiones", label: "Aspectos excluidos", multiline: true },
-  { key: "resultadoEsperado", label: "Resultado esperado", multiline: true },
-  { key: "resultadoObtenido", label: "Resultado obtenido", multiline: true },
-  { key: "motivoCierre", label: "Motivo de cierre o descarte", multiline: true },
-  { key: "valoracion", label: "Valoración final", multiline: true },
-] as const;
+  { key: 'objetivo', label: 'Objetivo o resultado esperado', multiline: true },
+  { key: 'criterioFinalizacion', label: '¿Cuándo se dará por cumplida?', multiline: true },
+  { key: 'indicador', label: 'Indicador de consecución' },
+  { key: 'alcance', label: 'Alcance', multiline: true },
+  { key: 'exclusiones', label: 'Aspectos excluidos', multiline: true },
+  { key: 'resultadoEsperado', label: 'Resultado esperado', multiline: true },
+  { key: 'resultadoObtenido', label: 'Resultado obtenido', multiline: true },
+  { key: 'motivoCierre', label: 'Motivo de cierre o descarte', multiline: true },
+  { key: 'valoracion', label: 'Valoración final', multiline: true },
+] as const
 
 const STRATEGY_FIELDS = [
-  { key: "tesis", label: "Tesis o enfoque jurídico" },
-  { key: "posicionCliente", label: "Posición del cliente" },
-  { key: "posicionContraria", label: "Posición de la contraparte" },
-  { key: "fortalezas", label: "Fortalezas" },
-  { key: "debilidades", label: "Debilidades" },
-  { key: "riesgos", label: "Riesgos" },
-  { key: "alternativas", label: "Alternativas" },
-  { key: "decision", label: "Decisión adoptada" },
-] as const;
+  { key: 'tesis', label: 'Tesis o enfoque jurídico' },
+  { key: 'posicionCliente', label: 'Posición del cliente' },
+  { key: 'posicionContraria', label: 'Posición de la contraparte' },
+  { key: 'fortalezas', label: 'Fortalezas' },
+  { key: 'debilidades', label: 'Debilidades' },
+  { key: 'riesgos', label: 'Riesgos' },
+  { key: 'alternativas', label: 'Alternativas' },
+  { key: 'decision', label: 'Decisión adoptada' },
+] as const
 
 type DetailTextKey =
-  | (typeof TEXT_FIELDS)[number]["key"]
-  | (typeof STRATEGY_FIELDS)[number]["key"]
-  | "ultimoAvance"
-  | "bloqueo"
-  | "dependeDe";
+  | (typeof TEXT_FIELDS)[number]['key']
+  | (typeof STRATEGY_FIELDS)[number]['key']
+  | 'ultimoAvance'
+  | 'bloqueo'
+  | 'dependeDe'
 
 type Draft = {
-  titulo: string;
-  tipo: string;
-  descripcion: string;
-  estado: string;
-  prioridad: PrioridadExpediente;
-  asignadoId: string;
-  parentId: string;
-  fechaInicio: string;
-  fechaObjetivo: string;
-  fechaResolucion: string;
-  fechaCierre: string;
-  situacion: string;
-  colaboradores: string[];
-  texto: Record<DetailTextKey, string>;
-  fechaUltimoAvance: string;
-  fechaSeguimiento: string;
-};
+  titulo: string
+  tipo: string
+  descripcion: string
+  estado: string
+  prioridad: PrioridadExpediente
+  asignadoId: string
+  parentId: string
+  fechaInicio: string
+  fechaObjetivo: string
+  fechaResolucion: string
+  fechaCierre: string
+  situacion: string
+  colaboradores: string[]
+  texto: Record<DetailTextKey, string>
+  fechaUltimoAvance: string
+  fechaSeguimiento: string
+}
 
 export function workstreamStatusLabel(status: string) {
   const legacy: Record<string, string> = {
-    Abierta: "Pendiente",
-    Activa: "En curso",
-    Suspendida: "En espera",
-  };
-  return STATUS_OPTIONS.find(([value]) => value === status)?.[1] ?? legacy[status] ?? status;
+    Abierta: 'Pendiente',
+    Activa: 'En curso',
+    Suspendida: 'En espera',
+  }
+  return STATUS_OPTIONS.find(([value]) => value === status)?.[1] ?? legacy[status] ?? status
 }
 
 function statusValue(status: string) {
   const legacy: Record<string, string> = {
-    Pendiente: "pending",
-    "En análisis": "in_analysis",
-    "En curso": "in_progress",
-    "En espera": "on_hold",
-    Resuelta: "resolved",
-    Cerrada: "closed",
-    Descartada: "discarded",
-    Abierta: "pending",
-    Activa: "in_progress",
-    Suspendida: "on_hold",
-  };
-  return legacy[status] ?? status;
+    Pendiente: 'pending',
+    'En análisis': 'in_analysis',
+    'En curso': 'in_progress',
+    'En espera': 'on_hold',
+    Resuelta: 'resolved',
+    Cerrada: 'closed',
+    Descartada: 'discarded',
+    Abierta: 'pending',
+    Activa: 'in_progress',
+    Suspendida: 'on_hold',
+  }
+  return legacy[status] ?? status
 }
 
 function record(details: Json): Record<string, Json> {
-  return details && typeof details === "object" && !Array.isArray(details)
+  return details && typeof details === 'object' && !Array.isArray(details)
     ? (details as Record<string, Json>)
-    : {};
+    : {}
 }
 
 function detailText(details: Record<string, Json>, key: string) {
-  const value = details[key];
-  return typeof value === "string" ? value : "";
+  const value = details[key]
+  return typeof value === 'string' ? value : ''
 }
 
 function draftFromLine(line: LineaPersistida): Draft {
-  const details = record(line.details);
-  const colaboradores = details["colaboradores"];
+  const details = record(line.details)
+  const colaboradores = details['colaboradores']
   return {
     titulo: line.titulo,
     tipo: line.tipo,
     descripcion: line.descripcion,
     estado: statusValue(line.estado),
     prioridad: line.prioridad,
-    asignadoId: line.asignadoId ?? "",
-    parentId: line.parentId ?? "",
-    fechaInicio: line.fechaInicio?.slice(0, 10) ?? "",
-    fechaObjetivo: line.fechaObjetivo?.slice(0, 10) ?? "",
-    fechaResolucion: line.fechaResolucion?.slice(0, 10) ?? "",
-    fechaCierre: line.fechaCierre?.slice(0, 10) ?? "",
-    situacion: detailText(details, "situacion") || "Debemos trabajo",
+    asignadoId: line.asignadoId ?? '',
+    parentId: line.parentId ?? '',
+    fechaInicio: line.fechaInicio?.slice(0, 10) ?? '',
+    fechaObjetivo: line.fechaObjetivo?.slice(0, 10) ?? '',
+    fechaResolucion: line.fechaResolucion?.slice(0, 10) ?? '',
+    fechaCierre: line.fechaCierre?.slice(0, 10) ?? '',
+    situacion: detailText(details, 'situacion') || 'Debemos trabajo',
     colaboradores: Array.isArray(colaboradores)
-      ? colaboradores.filter((value): value is string => typeof value === "string")
+      ? colaboradores.filter((value): value is string => typeof value === 'string')
       : [],
     texto: {
-      objetivo: detailText(details, "objetivo"),
-      criterioFinalizacion: detailText(details, "criterioFinalizacion"),
-      indicador: detailText(details, "indicador"),
-      alcance: detailText(details, "alcance"),
-      exclusiones: detailText(details, "exclusiones"),
-      resultadoEsperado: detailText(details, "resultadoEsperado"),
-      resultadoObtenido: detailText(details, "resultadoObtenido"),
-      motivoCierre: detailText(details, "motivoCierre"),
-      valoracion: detailText(details, "valoracion"),
-      tesis: detailText(details, "tesis"),
-      posicionCliente: detailText(details, "posicionCliente"),
-      posicionContraria: detailText(details, "posicionContraria"),
-      fortalezas: detailText(details, "fortalezas"),
-      debilidades: detailText(details, "debilidades"),
-      riesgos: detailText(details, "riesgos"),
-      alternativas: detailText(details, "alternativas"),
-      decision: detailText(details, "decision"),
-      ultimoAvance: detailText(details, "ultimoAvance"),
-      bloqueo: detailText(details, "bloqueo"),
-      dependeDe: detailText(details, "dependeDe"),
+      objetivo: detailText(details, 'objetivo'),
+      criterioFinalizacion: detailText(details, 'criterioFinalizacion'),
+      indicador: detailText(details, 'indicador'),
+      alcance: detailText(details, 'alcance'),
+      exclusiones: detailText(details, 'exclusiones'),
+      resultadoEsperado: detailText(details, 'resultadoEsperado'),
+      resultadoObtenido: detailText(details, 'resultadoObtenido'),
+      motivoCierre: detailText(details, 'motivoCierre'),
+      valoracion: detailText(details, 'valoracion'),
+      tesis: detailText(details, 'tesis'),
+      posicionCliente: detailText(details, 'posicionCliente'),
+      posicionContraria: detailText(details, 'posicionContraria'),
+      fortalezas: detailText(details, 'fortalezas'),
+      debilidades: detailText(details, 'debilidades'),
+      riesgos: detailText(details, 'riesgos'),
+      alternativas: detailText(details, 'alternativas'),
+      decision: detailText(details, 'decision'),
+      ultimoAvance: detailText(details, 'ultimoAvance'),
+      bloqueo: detailText(details, 'bloqueo'),
+      dependeDe: detailText(details, 'dependeDe'),
     },
-    fechaUltimoAvance: detailText(details, "fechaUltimoAvance"),
-    fechaSeguimiento: detailText(details, "fechaSeguimiento"),
-  };
+    fechaUltimoAvance: detailText(details, 'fechaUltimoAvance'),
+    fechaSeguimiento: detailText(details, 'fechaSeguimiento'),
+  }
 }
 
 export function WorkstreamDetailDialog({
@@ -191,57 +191,57 @@ export function WorkstreamDetailDialog({
   open: openProp,
   onOpenChange,
 }: {
-  open?: boolean | undefined;
-  onOpenChange?: ((open: boolean) => void) | undefined;
-  line: LineaPersistida;
-  lineas: LineaPersistida[];
-  miembros: MiembroDespacho[];
-  tareas: TareaPersistida[];
-  actuaciones: ActuacionPersistida[];
-  documentos: CaseDocumentRow[];
-  eventos: EventoExpediente[];
-  memberNames: Map<string, string>;
-  pending: boolean;
-  onSave: (input: ActualizarLineaInput) => Promise<unknown>;
+  open?: boolean | undefined
+  onOpenChange?: ((open: boolean) => void) | undefined
+  line: LineaPersistida
+  lineas: LineaPersistida[]
+  miembros: MiembroDespacho[]
+  tareas: TareaPersistida[]
+  actuaciones: ActuacionPersistida[]
+  documentos: CaseDocumentRow[]
+  eventos: EventoExpediente[]
+  memberNames: Map<string, string>
+  pending: boolean
+  onSave: (input: ActualizarLineaInput) => Promise<unknown>
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const controlled = openProp !== undefined;
-  const open = controlled ? openProp : internalOpen;
+  const [internalOpen, setInternalOpen] = useState(false)
+  const controlled = openProp !== undefined
+  const open = controlled ? openProp : internalOpen
   const setOpen = (next: boolean) => {
-    if (!controlled) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
-  const [section, setSection] = useState<Section>("ficha");
-  const [draft, setDraft] = useState(() => draftFromLine(line));
+    if (!controlled) setInternalOpen(next)
+    onOpenChange?.(next)
+  }
+  const [section, setSection] = useState<Section>('ficha')
+  const [draft, setDraft] = useState(() => draftFromLine(line))
   const nextAction =
-    tareas.find((task) => task.lineaId === line.id && task.esSiguienteAccion) ?? null;
-  const childLines = lineas.filter((candidate) => candidate.parentId === line.id);
+    tareas.find((task) => task.lineaId === line.id && task.esSiguienteAccion) ?? null
+  const childLines = lineas.filter((candidate) => candidate.parentId === line.id)
   const possibleParents = lineas.filter(
     (candidate) => !candidate.parentId && candidate.id !== line.id && childLines.length === 0,
-  );
-  const lineTasks = tareas.filter((task) => task.lineaId === line.id);
-  const lineActivities = actuaciones.filter((activity) => activity.lineaId === line.id);
-  const lineDocuments = documentos.filter((document) => document.workstream_id === line.id);
+  )
+  const lineTasks = tareas.filter((task) => task.lineaId === line.id)
+  const lineActivities = actuaciones.filter((activity) => activity.lineaId === line.id)
+  const lineDocuments = documentos.filter((document) => document.workstream_id === line.id)
   const lineEvents = eventos.filter(
-    (event) => event.entidad === "workstream" && event.entidadId === line.id,
-  );
+    (event) => event.entidad === 'workstream' && event.entidadId === line.id,
+  )
 
   useEffect(() => {
     if (open) {
-      setDraft(draftFromLine(line));
-      setSection("ficha");
+      setDraft(draftFromLine(line))
+      setSection('ficha')
     }
     // Solo al abrir: no pisar lo que se está editando si la línea se recarga.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open])
 
-  const handleOpenChange = (nextOpen: boolean) => setOpen(nextOpen);
+  const handleOpenChange = (nextOpen: boolean) => setOpen(nextOpen)
 
   const setText = (key: DetailTextKey, value: string) =>
-    setDraft((current) => ({ ...current, texto: { ...current.texto, [key]: value } }));
+    setDraft((current) => ({ ...current, texto: { ...current.texto, [key]: value } }))
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+    event.preventDefault()
     const details = {
       ...record(line.details),
       situacion: draft.situacion,
@@ -249,7 +249,7 @@ export function WorkstreamDetailDialog({
       ...draft.texto,
       fechaUltimoAvance: draft.fechaUltimoAvance,
       fechaSeguimiento: draft.fechaSeguimiento,
-    } as Json;
+    } as Json
     try {
       await onSave({
         id: line.id,
@@ -267,13 +267,13 @@ export function WorkstreamDetailDialog({
         fechaResolucion: draft.fechaResolucion || null,
         fechaCierre: draft.fechaCierre || null,
         details,
-      });
-      toast.success("Línea de trabajo actualizada.");
-      setOpen(false);
+      })
+      toast.success('Línea de trabajo actualizada.')
+      setOpen(false)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo actualizar la línea.");
+      toast.error(error instanceof Error ? error.message : 'No se pudo actualizar la línea.')
     }
-  };
+  }
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -306,7 +306,7 @@ export function WorkstreamDetailDialog({
           className="px-4"
           onSubmit={(event) => void save(event)}
         >
-          {section === "ficha" ? (
+          {section === 'ficha' ? (
             <div role="tabpanel" className="grid gap-4 py-4 sm:grid-cols-2">
               <TextField
                 label="Nombre"
@@ -439,12 +439,12 @@ export function WorkstreamDetailDialog({
                   label={field.label}
                   value={draft.texto[field.key]}
                   onChange={(value) => setText(field.key, value)}
-                  multiline={"multiline" in field && field.multiline}
+                  multiline={'multiline' in field && field.multiline}
                 />
               ))}
             </div>
           ) : null}
-          {section === "estrategia" ? (
+          {section === 'estrategia' ? (
             <div role="tabpanel" className="grid gap-4 py-4 sm:grid-cols-2">
               <p className="text-muted-foreground text-sm sm:col-span-2">
                 Campos opcionales para estructurar el enfoque jurídico y las decisiones de esta
@@ -461,12 +461,12 @@ export function WorkstreamDetailDialog({
               ))}
             </div>
           ) : null}
-          {section === "seguimiento" ? (
+          {section === 'seguimiento' ? (
             <div role="tabpanel" className="grid gap-4 py-4 sm:grid-cols-2">
               <TextField
                 label="Último avance"
                 value={draft.texto.ultimoAvance}
-                onChange={(value) => setText("ultimoAvance", value)}
+                onChange={(value) => setText('ultimoAvance', value)}
                 multiline
               />
               <TextField
@@ -478,13 +478,13 @@ export function WorkstreamDetailDialog({
               <TextField
                 label="Bloqueo o dependencia"
                 value={draft.texto.bloqueo}
-                onChange={(value) => setText("bloqueo", value)}
+                onChange={(value) => setText('bloqueo', value)}
                 multiline
               />
               <TextField
                 label="Persona o entidad de la que depende"
                 value={draft.texto.dependeDe}
-                onChange={(value) => setText("dependeDe", value)}
+                onChange={(value) => setText('dependeDe', value)}
               />
               <TextField
                 label="Próxima revisión"
@@ -510,7 +510,7 @@ export function WorkstreamDetailDialog({
               </div>
             </div>
           ) : null}
-          {section === "vinculados" ? (
+          {section === 'vinculados' ? (
             <div role="tabpanel" className="space-y-5 py-4">
               <LinkedGroup title={`Tareas · ${lineTasks.length}`} empty="No hay tareas vinculadas.">
                 {lineTasks.map((task) => (
@@ -539,7 +539,7 @@ export function WorkstreamDetailDialog({
                   <p key={activity.id} className="text-sm">
                     {activity.titulo}
                     <span className="text-muted-foreground">
-                      {" "}
+                      {' '}
                       · {formatDate(activity.ocurridaEn)}
                     </span>
                   </p>
@@ -557,30 +557,30 @@ export function WorkstreamDetailDialog({
                   >
                     {document.original_name}
                     <span className="text-muted-foreground">
-                      {" "}
-                      · {document.category || "Documento"}
+                      {' '}
+                      · {document.category || 'Documento'}
                     </span>
                   </Link>
                 ))}
               </LinkedGroup>
             </div>
           ) : null}
-          {section === "historico" ? (
+          {section === 'historico' ? (
             <div role="tabpanel" className="space-y-3 py-4">
               {lineEvents.length ? (
                 lineEvents.map((event) => (
                   <div key={event.id} className="border-border border-b pb-3 text-sm last:border-0">
                     <p className="font-medium">
-                      {event.accion === "created"
-                        ? "Línea creada"
-                        : event.accion === "deleted"
-                          ? "Línea eliminada"
-                          : "Línea actualizada"}
+                      {event.accion === 'created'
+                        ? 'Línea creada'
+                        : event.accion === 'deleted'
+                          ? 'Línea eliminada'
+                          : 'Línea actualizada'}
                     </p>
                     <p className="text-muted-foreground mt-1 text-xs">
-                      {formatDate(event.creadoEn)} ·{" "}
-                      {memberNames.get(event.actorId ?? "") ?? "Usuario"}
-                      {event.campos.length ? ` · ${event.campos.join(", ")}` : ""}
+                      {formatDate(event.creadoEn)} ·{' '}
+                      {memberNames.get(event.actorId ?? '') ?? 'Usuario'}
+                      {event.campos.length ? ` · ${event.campos.join(', ')}` : ''}
                     </p>
                   </div>
                 ))
@@ -596,7 +596,7 @@ export function WorkstreamDetailDialog({
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>
             Cerrar
           </Button>
-          {section !== "vinculados" && section !== "historico" ? (
+          {section !== 'vinculados' && section !== 'historico' ? (
             <Button type="submit" form={`workstream-form-${line.id}`} disabled={pending}>
               Guardar cambios
             </Button>
@@ -604,30 +604,30 @@ export function WorkstreamDetailDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
 function TextField({
   label,
   value,
   onChange,
-  type = "text",
+  type = 'text',
   multiline = false,
   required = false,
 }: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type?: string;
-  multiline?: boolean;
-  required?: boolean;
+  label: string
+  value: string
+  onChange: (value: string) => void
+  type?: string
+  multiline?: boolean
+  required?: boolean
 }) {
-  const id = `line-field-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const id = `line-field-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
   return (
     <label className="block space-y-1.5 text-sm">
       <span className="font-medium">
         {label}
-        {required ? " *" : ""}
+        {required ? ' *' : ''}
       </span>
       {multiline ? (
         <Textarea
@@ -647,7 +647,7 @@ function TextField({
         />
       )}
     </label>
-  );
+  )
 }
 
 function SelectField({
@@ -656,12 +656,12 @@ function SelectField({
   onChange,
   children,
 }: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: ReactNode;
+  label: string
+  value: string
+  onChange: (value: string) => void
+  children: ReactNode
 }) {
-  const id = `line-select-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const id = `line-select-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
   return (
     <label className="block space-y-1.5 text-sm">
       <span className="font-medium">{label}</span>
@@ -674,7 +674,7 @@ function SelectField({
         {children}
       </select>
     </label>
-  );
+  )
 }
 
 function LinkedGroup({
@@ -682,9 +682,9 @@ function LinkedGroup({
   empty,
   children,
 }: {
-  title: string;
-  empty: string;
-  children: ReactNode;
+  title: string
+  empty: string
+  children: ReactNode
 }) {
   return (
     <section className="space-y-2">
@@ -697,11 +697,11 @@ function LinkedGroup({
         )}
       </div>
     </section>
-  );
+  )
 }
 
 function formatDate(value: string) {
-  if (!value) return "Sin fecha";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("es-ES");
+  if (!value) return 'Sin fecha'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('es-ES')
 }

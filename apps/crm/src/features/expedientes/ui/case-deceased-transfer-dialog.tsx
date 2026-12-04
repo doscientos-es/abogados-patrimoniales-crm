@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react'
 
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -8,9 +8,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 
 /** Revisa nombre y fecha antes de pasar un vínculo «Causante» heredado a Datos del expediente. */
 export function CaseDeceasedTransferDialog({
@@ -21,18 +21,18 @@ export function CaseDeceasedTransferDialog({
   onCancel,
   onConfirm,
 }: {
-  name: string;
-  open: boolean;
-  pending: boolean;
+  name: string
+  open: boolean
+  pending: boolean
   /** Si ya hay otro causante, no se sobrescribe: se pide revisión. */
-  blockedReason: string | null;
-  onCancel: () => void;
-  onConfirm: (date: string | null) => void;
+  blockedReason: string | null
+  onCancel: () => void
+  onConfirm: (date: string | null) => void
 }) {
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState('')
   useEffect(() => {
-    if (open) setDate("");
-  }, [open]);
+    if (open) setDate('')
+  }, [open])
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent className="max-w-md">
@@ -71,5 +71,5 @@ export function CaseDeceasedTransferDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

@@ -1,41 +1,41 @@
-import { Link } from "@tanstack/react-router";
-import { CalendarPlus } from "lucide-react";
-import { useState } from "react";
+import { Link } from '@tanstack/react-router'
+import { CalendarPlus } from 'lucide-react'
+import { useState } from 'react'
 
-import { TaskCreateDialog } from "@/components/tareas/task-create-dialog";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import type { OportunidadPersistida } from "@/features/crm";
+import { TaskCreateDialog } from '@/components/tareas/task-create-dialog'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import type { OportunidadPersistida } from '@/features/crm'
 import {
   ESTADO_ASISTENTE_LABEL,
   canHoldAppointment,
   estadoAsistente,
   isAppointment,
-} from "@/features/crm/application/first-meeting-cycle";
-import { ContactAppointmentHistory } from "@/features/crm/ui/contact-appointment-history";
-import { FirstMeetingAssistant } from "@/features/crm/ui/first-meeting-assistant";
-import { FirstMeetingData } from "@/features/crm/ui/first-meeting-data";
-import { FirstMeetingWorkspace } from "@/features/crm/ui/first-meeting-workspace";
-import { useCrearTarea, useTareasPersistentes, type CrearTareaInput } from "@/features/tareas";
+} from '@/features/crm/application/first-meeting-cycle'
+import { ContactAppointmentHistory } from '@/features/crm/ui/contact-appointment-history'
+import { FirstMeetingAssistant } from '@/features/crm/ui/first-meeting-assistant'
+import { FirstMeetingData } from '@/features/crm/ui/first-meeting-data'
+import { FirstMeetingWorkspace } from '@/features/crm/ui/first-meeting-workspace'
+import { useCrearTarea, useTareasPersistentes, type CrearTareaInput } from '@/features/tareas'
 
 export function LeadFirstMeetingTab({
   opportunity,
   ...props
 }: AppointmentTabProps & { opportunity: OportunidadPersistida }) {
-  return <AppointmentsTab {...props} scope="lead" parent={opportunity} />;
+  return <AppointmentsTab {...props} scope="lead" parent={opportunity} />
 }
 
 type AppointmentTabProps = {
-  firmId: string;
-  members: Array<{ id: string; nombre: string }>;
-  contactId: string;
-  contactName?: string | undefined;
-  currentUserId: string;
-  memberRole: string;
-  canEdit: boolean;
-  appointmentId?: string | undefined;
-  allowScheduling?: boolean;
-};
+  firmId: string
+  members: Array<{ id: string; nombre: string }>
+  contactId: string
+  contactName?: string | undefined
+  currentUserId: string
+  memberRole: string
+  canEdit: boolean
+  appointmentId?: string | undefined
+  allowScheduling?: boolean
+}
 
 /** Lead and case appointments share the workspace, but never inherit each other's meetings. */
 export function AppointmentsTab({
@@ -44,81 +44,81 @@ export function AppointmentsTab({
   firmId,
   members,
   contactId,
-  contactName = "Cliente",
+  contactName = 'Cliente',
   currentUserId,
   memberRole,
   canEdit,
   appointmentId,
   allowScheduling = true,
 }: AppointmentTabProps & {
-  scope: "lead" | "case";
-  parent: { id: string; titulo: string; referencia: string };
+  scope: 'lead' | 'case'
+  parent: { id: string; titulo: string; referencia: string }
 }) {
-  const tasks = useTareasPersistentes(firmId);
-  const createTask = useCrearTarea(firmId);
-  const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [selected, setSelected] = useState<string>();
+  const tasks = useTareasPersistentes(firmId)
+  const createTask = useCrearTarea(firmId)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [selected, setSelected] = useState<string>()
   const meetings = (tasks.data ?? []).filter(
     (task) =>
       isAppointment(task) &&
-      (scope === "case"
+      (scope === 'case'
         ? task.expedienteId === parent.id
         : !task.expedienteId && task.oportunidadId === parent.id),
-  );
+  )
   const task =
     meetings.find((item) => item.id === (selected ?? appointmentId)) ??
-    meetings.find((item) => estadoAsistente(item.reunion) === "en_curso") ??
-    meetings.find((item) => estadoAsistente(item.reunion) === "programada") ??
-    meetings[0];
-  const state = task ? estadoAsistente(task.reunion) : undefined;
+    meetings.find((item) => estadoAsistente(item.reunion) === 'en_curso') ??
+    meetings.find((item) => estadoAsistente(item.reunion) === 'programada') ??
+    meetings[0]
+  const state = task ? estadoAsistente(task.reunion) : undefined
   const canManage =
     canEdit &&
-    (task?.creadaPorId === currentUserId || ["owner", "admin", "lawyer"].includes(memberRole));
-  const canHold = Boolean(task && canEdit && canHoldAppointment(task, currentUserId, memberRole));
+    (task?.creadaPorId === currentUserId || ['owner', 'admin', 'lawyer'].includes(memberRole))
+  const canHold = Boolean(task && canEdit && canHoldAppointment(task, currentUserId, memberRole))
   const first =
-    scope === "lead" &&
+    scope === 'lead' &&
     !meetings.some(
       (meeting) =>
-        meeting.estado !== "Cancelada" &&
-        !["cancelada", "no_asistencia"].includes(estadoAsistente(meeting.reunion)),
-    );
-  const showContactHistory = scope === "lead" && Boolean(contactId);
+        meeting.estado !== 'Cancelada' &&
+        !['cancelada', 'no_asistencia'].includes(estadoAsistente(meeting.reunion)),
+    )
+  const showContactHistory = scope === 'lead' && Boolean(contactId)
 
   const schedule = async (input: CrearTareaInput) => {
-    const details = input.detallesReunion;
-    if (!details) throw new Error("Faltan los datos de la cita.");
+    const details = input.detallesReunion
+    if (!details) throw new Error('Faltan los datos de la cita.')
     const created = await createTask.mutateAsync(
       first
         ? {
             ...input,
-            tipo: "Evento",
+            tipo: 'Evento',
             venceEn: details.startsAt,
             detallesReunion: {
               ...details,
-              status: "scheduled",
+              status: 'scheduled',
               primeraCita: {
-                estado: "Programada",
+                estado: 'Programada',
                 duracion: `${details.durationMinutes ?? 30} minutos`,
-                asistentesAdicionales: "",
-                resumen: "",
-                documentacionAportada: "",
-                resultado: "",
-                observaciones: "",
+                asistentesAdicionales: '',
+                resumen: '',
+                documentacionAportada: '',
+                resultado: '',
+                observaciones: '',
                 autorizadaPresupuesto: false,
-                tipoServicioPreliminar: "",
+                tipoServicioPreliminar: '',
               },
             },
           }
         : input,
-    );
-    if (created?.id) setSelected(created.id);
-  };
+    )
+    if (created?.id) setSelected(created.id)
+  }
 
   if (tasks.isPending) {
-    return <p className="text-muted-foreground py-8 text-sm">Cargando citas…</p>;
+    return <p className="text-muted-foreground py-8 text-sm">Cargando citas…</p>
   }
   if (tasks.isError) {
-    return <p className="text-destructive py-8 text-sm">No se pudieron cargar las citas.</p>;
+    return <p className="text-destructive py-8 text-sm">No se pudieron cargar las citas.</p>
   }
   return (
     <div className="space-y-4">
@@ -134,8 +134,8 @@ export function AppointmentsTab({
               >
                 {meetings.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.titulo} ·{" "}
-                    {item.venceEn ? `${new Date(item.venceEn).toLocaleString("es-ES")} · ` : ""}
+                    {item.titulo} ·{' '}
+                    {item.venceEn ? `${new Date(item.venceEn).toLocaleString('es-ES')} · ` : ''}
                     {ESTADO_ASISTENTE_LABEL[estadoAsistente(item.reunion)]}
                   </option>
                 ))}
@@ -151,7 +151,7 @@ export function AppointmentsTab({
               onClick={() => setScheduleOpen(true)}
             >
               <CalendarPlus className="size-4" aria-hidden="true" />
-              {first ? "Programar primera cita" : "Solicitar cita"}
+              {first ? 'Programar primera cita' : 'Solicitar cita'}
             </Button>
           ) : null}
         </CardContent>
@@ -159,36 +159,36 @@ export function AppointmentsTab({
       {scheduleOpen && allowScheduling ? (
         <TaskCreateDialog
           firmId={firmId}
-          oportunidadId={scope === "lead" ? parent.id : null}
-          expedienteId={scope === "case" ? parent.id : null}
+          oportunidadId={scope === 'lead' ? parent.id : null}
+          expedienteId={scope === 'case' ? parent.id : null}
           members={members}
           open={scheduleOpen}
           onOpenChange={setScheduleOpen}
           pending={createTask.isPending}
           onCreate={schedule}
           meetingPreset={{
-            meetingType: first ? "Primera cita" : "Seguimiento",
+            meetingType: first ? 'Primera cita' : 'Seguimiento',
             subject: parent.titulo,
             contactIds: contactId ? [contactId] : [],
           }}
-          successMessage={first ? "Solicitud de primera cita creada." : "Solicitud de cita creada."}
+          successMessage={first ? 'Solicitud de primera cita creada.' : 'Solicitud de cita creada.'}
         />
       ) : null}
       <div
         className={
           showContactHistory && task
-            ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]"
+            ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]'
             : undefined
         }
       >
         {task ? (
           <div key={task.id} className="min-w-0 space-y-4">
-            {state !== "en_curso" ? (
+            {state !== 'en_curso' ? (
               <FirstMeetingData firmId={firmId} task={task} members={members} canEdit={canManage} />
             ) : null}
-            {state === "pendiente" ? (
+            {state === 'pendiente' ? (
               <Link
-                className={buttonVariants({ variant: "outline" })}
+                className={buttonVariants({ variant: 'outline' })}
                 to="/tareas/$taskId"
                 params={{ taskId: task.id }}
               >
@@ -196,8 +196,8 @@ export function AppointmentsTab({
               </Link>
             ) : null}
             {canHold &&
-            (state === "en_curso" || state === "programada" || state === "no_asistencia") &&
-            !["Completada", "Cancelada"].includes(task.estado) ? (
+            (state === 'en_curso' || state === 'programada' || state === 'no_asistencia') &&
+            !['Completada', 'Cancelada'].includes(task.estado) ? (
               <FirstMeetingAssistant
                 firmId={firmId}
                 task={task}
@@ -215,7 +215,7 @@ export function AppointmentsTab({
               contactId={contactId}
               canEdit={canManage}
               canTakeNotes={canHold}
-              canFollowUp={canEdit && task.reunion["followUpAssigneeId"] === currentUserId}
+              canFollowUp={canEdit && task.reunion['followUpAssigneeId'] === currentUserId}
             />
           </div>
         ) : null}
@@ -231,5 +231,5 @@ export function AppointmentsTab({
         ) : null}
       </div>
     </div>
-  );
+  )
 }
