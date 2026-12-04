@@ -1,20 +1,20 @@
-import { Scale } from 'lucide-react'
-import { useState } from 'react'
-import { toast } from 'sonner'
+import { Scale } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { useActualizarDetallesOportunidad, useMiembrosDespacho } from '@/features/crm'
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useActualizarDetallesOportunidad, useMiembrosDespacho } from "@/features/crm";
 import {
   NATURALEZA_LABEL,
   fijarNaturaleza,
   leerNaturaleza,
   type NaturalezaAsunto,
-} from '@/features/crm/application/matter-nature'
-import type { OportunidadPersistida } from '@/features/crm/application/opportunity-types'
+} from "@/features/crm/application/matter-nature";
+import type { OportunidadPersistida } from "@/features/crm/application/opportunity-types";
 
-const OPCIONES: NaturalezaAsunto[] = ['extrajudicial', 'judicial', 'pendiente']
+const OPCIONES: NaturalezaAsunto[] = ["extrajudicial", "judicial", "pendiente"];
 
 /** Clasificación única del asunto, heredable por presupuesto, onboarding y expediente. */
 export function MatterNatureCard({
@@ -23,24 +23,24 @@ export function MatterNatureCard({
   canEdit,
   currentUserId,
 }: {
-  firmId: string
-  opportunity: OportunidadPersistida
-  canEdit: boolean
-  currentUserId?: string | null | undefined
+  firmId: string;
+  opportunity: OportunidadPersistida;
+  canEdit: boolean;
+  currentUserId?: string | null | undefined;
 }) {
-  const save = useActualizarDetallesOportunidad(firmId)
-  const members = useMiembrosDespacho(firmId)
-  const actual = leerNaturaleza(opportunity.detalles)
-  const [cambio, setCambio] = useState<NaturalezaAsunto | null>(null)
-  const [motivo, setMotivo] = useState('')
-  const [verHistorial, setVerHistorial] = useState(false)
+  const save = useActualizarDetallesOportunidad(firmId);
+  const members = useMiembrosDespacho(firmId);
+  const actual = leerNaturaleza(opportunity.detalles);
+  const [cambio, setCambio] = useState<NaturalezaAsunto | null>(null);
+  const [motivo, setMotivo] = useState("");
+  const [verHistorial, setVerHistorial] = useState(false);
   const memberName = (id: string) =>
-    members.data?.find((member) => member.id === id)?.nombre ?? 'Usuario'
+    members.data?.find((member) => member.id === id)?.nombre ?? "Usuario";
 
-  const aplicar = async (valor: NaturalezaAsunto, razon = '') => {
+  const aplicar = async (valor: NaturalezaAsunto, razon = "") => {
     if (!currentUserId) {
-      toast.error('No se ha identificado al usuario.')
-      return
+      toast.error("No se ha identificado al usuario.");
+      return;
     }
     try {
       const detalles = fijarNaturaleza(
@@ -49,19 +49,19 @@ export function MatterNatureCard({
         currentUserId,
         new Date().toISOString(),
         razon,
-      )
+      );
       await save.mutateAsync({
         id: opportunity.id,
         versionEsperada: opportunity.version,
-        detalles: detalles as OportunidadPersistida['detalles'],
-      })
-      toast.success('Naturaleza del asunto guardada.')
-      setCambio(null)
-      setMotivo('')
+        detalles: detalles as OportunidadPersistida["detalles"],
+      });
+      toast.success("Naturaleza del asunto guardada.");
+      setCambio(null);
+      setMotivo("");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo guardar la naturaleza.')
+      toast.error(error instanceof Error ? error.message : "No se pudo guardar la naturaleza.");
     }
-  }
+  };
 
   return (
     <section aria-label="Naturaleza del asunto" className="bg-card space-y-2 rounded-lg border p-4">
@@ -69,7 +69,7 @@ export function MatterNatureCard({
         <Scale className="text-primary size-4" aria-hidden="true" />
         <h3 className="text-sm font-bold tracking-wide uppercase">Naturaleza del asunto</h3>
         {actual ? (
-          <Badge variant={actual.valor === 'pendiente' ? 'secondary' : 'default'}>
+          <Badge variant={actual.valor === "pendiente" ? "secondary" : "default"}>
             {NATURALEZA_LABEL[actual.valor].toUpperCase()}
           </Badge>
         ) : (
@@ -83,7 +83,7 @@ export function MatterNatureCard({
               key={value}
               type="button"
               size="sm"
-              variant={actual?.valor === value ? 'default' : 'outline'}
+              variant={actual?.valor === value ? "default" : "outline"}
               disabled={save.isPending || actual?.valor === value}
               onClick={() => (actual ? setCambio(value) : void aplicar(value))}
             >
@@ -122,20 +122,20 @@ export function MatterNatureCard({
             className="text-primary text-xs hover:underline"
             onClick={() => setVerHistorial((visible) => !visible)}
           >
-            {verHistorial ? 'Ocultar historial' : `Historial (${actual.historial.length})`}
+            {verHistorial ? "Ocultar historial" : `Historial (${actual.historial.length})`}
           </button>
           {verHistorial ? (
             <ul className="text-muted-foreground mt-1 space-y-0.5 text-xs">
               {actual.historial.map((item, index) => (
                 <li key={`${item.en}-${index}`}>
-                  {new Date(item.en).toLocaleString('es-ES', {
-                    dateStyle: 'short',
-                    timeStyle: 'short',
+                  {new Date(item.en).toLocaleString("es-ES", {
+                    dateStyle: "short",
+                    timeStyle: "short",
                   })}
-                  {' · '}
+                  {" · "}
                   {memberName(item.por)}
-                  {' · '}
-                  {item.anterior ? `${NATURALEZA_LABEL[item.anterior]} → ` : ''}
+                  {" · "}
+                  {item.anterior ? `${NATURALEZA_LABEL[item.anterior]} → ` : ""}
                   {NATURALEZA_LABEL[item.valor]} · {item.motivo}
                 </li>
               ))}
@@ -144,5 +144,5 @@ export function MatterNatureCard({
         </div>
       ) : null}
     </section>
-  )
+  );
 }

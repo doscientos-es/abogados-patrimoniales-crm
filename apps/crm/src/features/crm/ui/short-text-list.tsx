@@ -1,8 +1,8 @@
-import { Check, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Plus } from "lucide-react";
+import { useState } from "react";
 
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 /** Lista de textos breves: no descarta el borrador si falla el guardado. */
 export function ShortTextList({
@@ -13,37 +13,37 @@ export function ShortTextList({
   onAdd,
   onRemove,
   disabled = false,
-  placeholder = 'Escribe una nota breve…',
+  placeholder = "Escribe una nota breve…",
 }: {
-  label: string
-  items: string[]
-  draft: string
-  onDraftChange: (value: string) => void
-  onAdd: (value: string) => boolean | Promise<boolean>
-  onRemove: (index: number) => void | Promise<void>
-  disabled?: boolean
-  placeholder?: string
+  label: string;
+  items: string[];
+  draft: string;
+  onDraftChange: (value: string) => void;
+  onAdd: (value: string) => boolean | Promise<boolean>;
+  onRemove: (index: number) => void | Promise<void>;
+  disabled?: boolean;
+  placeholder?: string;
 }) {
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(false);
   const add = async () => {
-    const value = draft.trim()
-    if (!value || busy || disabled) return
-    setBusy(true)
+    const value = draft.trim();
+    if (!value || busy || disabled) return;
+    setBusy(true);
     try {
-      if (await onAdd(value)) onDraftChange('')
+      if (await onAdd(value)) onDraftChange("");
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
-  }
+  };
   const remove = async (index: number) => {
-    if (busy || disabled) return
-    setBusy(true)
+    if (busy || disabled) return;
+    setBusy(true);
     try {
-      await onRemove(index)
+      await onRemove(index);
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
-  }
+  };
   return (
     <div className="space-y-3">
       {items.length ? (
@@ -73,16 +73,16 @@ export function ShortTextList({
       {!disabled ? (
         <div className="flex gap-2">
           <Input
-            aria-label={`Añadir ${label.toLocaleLowerCase('es')}`}
+            aria-label={`Añadir ${label.toLocaleLowerCase("es")}`}
             value={draft}
             maxLength={500}
             placeholder={placeholder}
             disabled={busy}
             onChange={(event) => onDraftChange(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                void add()
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void add();
               }
             }}
           />
@@ -92,5 +92,5 @@ export function ShortTextList({
         </div>
       ) : null}
     </div>
-  )
+  );
 }

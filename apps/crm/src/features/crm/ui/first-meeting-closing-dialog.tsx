@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 
-import { TaskCreateDialog } from '@/components/tareas/task-create-dialog'
-import { Button } from '@/components/ui/button'
+import { TaskCreateDialog } from "@/components/tareas/task-create-dialog";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -10,23 +10,23 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
-import { useMiembrosDespacho } from '@/features/crm'
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { useMiembrosDespacho } from "@/features/crm";
 import {
   closingNoteItems,
   closingNoteTaskId,
-} from '@/features/crm/application/contact-appointment-history'
-import { meetingHosts, terminar } from '@/features/crm/application/first-meeting-cycle'
-import { ShortTextList } from '@/features/crm/ui/short-text-list'
-import { useActualizarEstadoNota, useGuardarNota, useNotasRemotas } from '@/features/notas'
+} from "@/features/crm/application/contact-appointment-history";
+import { meetingHosts, terminar } from "@/features/crm/application/first-meeting-cycle";
+import { ShortTextList } from "@/features/crm/ui/short-text-list";
+import { useActualizarEstadoNota, useGuardarNota, useNotasRemotas } from "@/features/notas";
 import {
   useActualizarReunionEspecial,
   useCrearTarea,
   useEtiquetasTarea,
   useTareasPersistentes,
   type TareaPersistida,
-} from '@/features/tareas'
+} from "@/features/tareas";
 /** Cierre profesional: notas finales, acciones derivadas y encargo administrativo. */
 export function FirstMeetingClosingDialog({
   firmId,
@@ -35,41 +35,41 @@ export function FirstMeetingClosingDialog({
   currentUserId,
   onClose,
 }: {
-  firmId: string
-  task: TareaPersistida
-  reference: string
-  currentUserId?: string | undefined
-  onClose: () => void
+  firmId: string;
+  task: TareaPersistida;
+  reference: string;
+  currentUserId?: string | undefined;
+  onClose: () => void;
 }) {
-  const caseId = task.expedienteId ?? null
-  const opportunityId = caseId ? null : task.oportunidadId
-  const tasks = useTareasPersistentes(firmId)
-  const notes = useNotasRemotas(firmId)
-  const members = useMiembrosDespacho(firmId)
-  const updateMeeting = useActualizarReunionEspecial(firmId)
-  const createTask = useCrearTarea(firmId)
-  const taskLabels = useEtiquetasTarea(firmId)
-  const saveNote = useGuardarNota(firmId)
-  const updateNoteStatus = useActualizarEstadoNota(firmId)
-  const [noteItems, setNoteItems] = useState<string[] | null>(null)
-  const [noteDraft, setNoteDraft] = useState('')
-  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string | null>(null)
-  const finishingRef = useRef(false)
-  const [finishing, setFinishing] = useState(false)
-  const administrativeMembers = (members.data ?? []).filter((member) => member.rol === 'paralegal')
-  const scheduler = task.asignadoId ?? ''
+  const caseId = task.expedienteId ?? null;
+  const opportunityId = caseId ? null : task.oportunidadId;
+  const tasks = useTareasPersistentes(firmId);
+  const notes = useNotasRemotas(firmId);
+  const members = useMiembrosDespacho(firmId);
+  const updateMeeting = useActualizarReunionEspecial(firmId);
+  const createTask = useCrearTarea(firmId);
+  const taskLabels = useEtiquetasTarea(firmId);
+  const saveNote = useGuardarNota(firmId);
+  const updateNoteStatus = useActualizarEstadoNota(firmId);
+  const [noteItems, setNoteItems] = useState<string[] | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string | null>(null);
+  const finishingRef = useRef(false);
+  const [finishing, setFinishing] = useState(false);
+  const administrativeMembers = (members.data ?? []).filter((member) => member.rol === "paralegal");
+  const scheduler = task.asignadoId ?? "";
   const defaultAssigneeId =
     scheduler !== currentUserId &&
     !meetingHosts(task.reunion).includes(scheduler) &&
     administrativeMembers.some((member) => member.id === scheduler)
       ? scheduler
-      : ''
-  const followUpAssigneeId = selectedAssigneeId ?? defaultAssigneeId
-  const closeNote = (notes.data ?? []).find((note) => closingNoteTaskId(note) === task.id)
-  const details = closeNote?.details
+      : "";
+  const followUpAssigneeId = selectedAssigneeId ?? defaultAssigneeId;
+  const closeNote = (notes.data ?? []).find((note) => closingNoteTaskId(note) === task.id);
+  const details = closeNote?.details;
   const noteDetails =
-    details && typeof details === 'object' && !Array.isArray(details) ? details : {}
-  const finalItems = noteItems ?? closingNoteItems(closeNote)
+    details && typeof details === "object" && !Array.isArray(details) ? details : {};
+  const finalItems = noteItems ?? closingNoteItems(closeNote);
 
   const finish = async () => {
     if (
@@ -80,62 +80,62 @@ export function FirstMeetingClosingDialog({
       finishingRef.current ||
       (!caseId && !opportunityId)
     )
-      return
+      return;
     if (
       followUpAssigneeId &&
       !administrativeMembers.some((member) => member.id === followUpAssigneeId)
     ) {
-      toast.error('Selecciona un responsable administrativo disponible.')
-      return
+      toast.error("Selecciona un responsable administrativo disponible.");
+      return;
     }
-    const liveMeeting = (tasks.data ?? []).find((item) => item.id === task.id) ?? task
-    const items = noteDraft.trim() ? [...finalItems, noteDraft.trim()] : finalItems
-    finishingRef.current = true
-    setFinishing(true)
+    const liveMeeting = (tasks.data ?? []).find((item) => item.id === task.id) ?? task;
+    const items = noteDraft.trim() ? [...finalItems, noteDraft.trim()] : finalItems;
+    finishingRef.current = true;
+    setFinishing(true);
     try {
-      const closedMeeting = terminar(liveMeeting.reunion, new Date().toISOString())
+      const closedMeeting = terminar(liveMeeting.reunion, new Date().toISOString());
       if (items.length && (!closeNote || noteItems !== null || noteDraft.trim())) {
         await saveNote.mutateAsync({
           ...(closeNote ? { noteId: closeNote.id } : {}),
           ...(closeNote ? { status: closeNote.status } : {}),
-          scope: caseId ? 'case' : 'opportunity',
-          originId: closeNote?.origin_id ?? caseId ?? opportunityId ?? '',
+          scope: caseId ? "case" : "opportunity",
+          originId: closeNote?.origin_id ?? caseId ?? opportunityId ?? "",
           originLabel: closeNote?.origin_label ?? reference,
           title: closeNote?.title ?? `Notas finales · ${task.titulo}`,
-          content: items.join('\n'),
+          content: items.join("\n"),
           contactIds:
             closeNote?.contactIds ?? (getMeetingContactId(task) ? [getMeetingContactId(task)] : []),
           highlighted: closeNote?.highlighted ?? false,
           critical: closeNote?.critical ?? false,
           requiresAcknowledgement: closeNote?.requires_acknowledgement ?? false,
-          validity: closeNote?.validity ?? 'permanent',
+          validity: closeNote?.validity ?? "permanent",
           startsOn: closeNote?.starts_on ?? null,
           reviewOn: closeNote?.review_on ?? null,
           reviewPending: closeNote?.review_pending ?? false,
           expiresOn: closeNote?.expires_on ?? null,
           snoozedUntil: closeNote?.snoozed_until ?? null,
-          expiryAction: closeNote?.expiry_action ?? 'confirm',
-          triggers: Array.isArray(noteDetails['triggers'])
-            ? noteDetails['triggers'].filter((value): value is string => typeof value === 'string')
+          expiryAction: closeNote?.expiry_action ?? "confirm",
+          triggers: Array.isArray(noteDetails["triggers"])
+            ? noteDetails["triggers"].filter((value): value is string => typeof value === "string")
             : [],
-          visibility: closeNote?.visibility ?? 'team',
+          visibility: closeNote?.visibility ?? "team",
           permittedUserIds: closeNote?.permittedUserIds ?? [],
           caseId: closeNote?.case_id ?? caseId,
           opportunityId,
           extraDetails: {
             ...noteDetails,
             taskId: task.id,
-            ...(closeNote ? {} : { cierreCita: 'true' }),
+            ...(closeNote ? {} : { cierreCita: "true" }),
             notasFinales: items,
           },
-        })
+        });
       } else if (!items.length && closeNote && noteItems !== null) {
         await updateNoteStatus.mutateAsync({
           noteId: closeNote.id,
-          status: 'archived',
-          eventType: 'archived',
-          eventDetail: 'Notas finales retiradas al cerrar la cita.',
-        })
+          status: "archived",
+          eventType: "archived",
+          eventDetail: "Notas finales retiradas al cerrar la cita.",
+        });
       }
       const finished = await updateMeeting.mutateAsync({
         task: liveMeeting,
@@ -144,20 +144,20 @@ export function FirstMeetingClosingDialog({
           followUpAssigneeId,
           derivedTaskTitles: [],
         },
-      })
+      });
       toast.success(
-        finished.reunion['followUpTaskId']
-          ? 'Cita finalizada. Encargo enviado.'
-          : 'Cita finalizada.',
-      )
-      onClose()
+        finished.reunion["followUpTaskId"]
+          ? "Cita finalizada. Encargo enviado."
+          : "Cita finalizada.",
+      );
+      onClose();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo finalizar la cita.')
+      toast.error(error instanceof Error ? error.message : "No se pudo finalizar la cita.");
     } finally {
-      finishingRef.current = false
-      setFinishing(false)
+      finishingRef.current = false;
+      setFinishing(false);
     }
-  }
+  };
 
   return (
     <Dialog open onOpenChange={(open) => !open && !finishing && onClose()}>
@@ -184,8 +184,8 @@ export function FirstMeetingClosingDialog({
               onDraftChange={setNoteDraft}
               disabled={finishing}
               onAdd={(value) => {
-                setNoteItems([...finalItems, value])
-                return true
+                setNoteItems([...finalItems, value]);
+                return true;
               }}
               onRemove={(index) => setNoteItems(finalItems.filter((_, i) => i !== index))}
             />
@@ -264,17 +264,17 @@ export function FirstMeetingClosingDialog({
             }
             onClick={() => void finish()}
           >
-            {finishing ? 'Finalizando…' : 'Finalizar cita'}
+            {finishing ? "Finalizando…" : "Finalizar cita"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }
 
 function getMeetingContactId(task: TareaPersistida) {
-  const ids = task.reunion['attendeeContactIds']
-  return Array.isArray(ids) && typeof ids[0] === 'string' ? ids[0] : ''
+  const ids = task.reunion["attendeeContactIds"];
+  return Array.isArray(ids) && typeof ids[0] === "string" ? ids[0] : "";
 }
 
 function Step({
@@ -282,9 +282,9 @@ function Step({
   title,
   children,
 }: {
-  number: number
-  title: string
-  children: React.ReactNode
+  number: number;
+  title: string;
+  children: React.ReactNode;
 }) {
   return (
     <section className="space-y-2 border-t pt-3">
@@ -296,5 +296,5 @@ function Step({
       </h3>
       {children}
     </section>
-  )
+  );
 }

@@ -1,25 +1,25 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from "@tanstack/react-router";
 
-import { OnboardingPage } from '@/features/onboarding'
+import { OnboardingPage } from "@/features/onboarding";
 
-export const Route = createFileRoute('/onboarding')({
+export const Route = createFileRoute("/onboarding")({
   validateSearch: (search: Record<string, unknown>): { abrir?: string } =>
-    typeof search['abrir'] === 'string' ? { abrir: search['abrir'] } : {},
+    typeof search["abrir"] === "string" ? { abrir: search["abrir"] } : {},
   head: () => ({
     meta: [
-      { title: 'Onboarding — LEX' },
+      { title: "Onboarding — LEX" },
       {
-        name: 'description',
+        name: "description",
         content:
-          'Kanban operativo desde la proforma enviada hasta el inicio formal y la apertura del expediente.',
+          "Kanban operativo desde la proforma enviada hasta el inicio formal y la apertura del expediente.",
       },
-      { name: 'robots', content: 'noindex, nofollow, noarchive' },
+      { name: "robots", content: "noindex, nofollow, noarchive" },
     ],
   }),
   component: OnboardingRoute,
-})
+});
 
 function OnboardingRoute() {
-  const { abrir } = Route.useSearch()
-  return <OnboardingPage abrir={abrir} />
+  const { abrir } = Route.useSearch();
+  return <OnboardingPage abrir={abrir} />;
 }

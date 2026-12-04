@@ -1,5 +1,5 @@
-export * from './onboarding-types'
-export * from './onboarding-workflow'
+export * from "./onboarding-types";
+export * from "./onboarding-workflow";
 export {
   useAbrirExpedienteDesdeOnboarding,
   useActualizarSiguienteAccion,
@@ -8,4 +8,4 @@ export {
   useOnboardings,
   useRegistrarComunicacionOnboarding,
   useTransicionarOnboarding,
-} from '../infrastructure/supabase-onboardings'
+} from "../infrastructure/supabase-onboardings";

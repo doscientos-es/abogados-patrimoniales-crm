@@ -1,24 +1,24 @@
-import { useId, useState } from 'react'
+import { useId, useState } from "react";
 
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent } from '@/components/ui/card'
-import { useContactAppointmentOrigins } from '@/features/crm'
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { useContactAppointmentOrigins } from "@/features/crm";
 import {
   closingNoteItems,
   closingNoteTaskId,
   groupContactAppointments,
   type ContactAppointmentEntry,
-} from '@/features/crm/application/contact-appointment-history'
-import { ESTADO_ASISTENTE_LABEL } from '@/features/crm/application/first-meeting-cycle'
-import { useNotasRemotas } from '@/features/notas'
-import type { TareaPersistida } from '@/features/tareas'
+} from "@/features/crm/application/contact-appointment-history";
+import { ESTADO_ASISTENTE_LABEL } from "@/features/crm/application/first-meeting-cycle";
+import { useNotasRemotas } from "@/features/notas";
+import type { TareaPersistida } from "@/features/tareas";
 
-import { AppointmentLink } from './appointment-link'
+import { AppointmentLink } from "./appointment-link";
 
-const appointmentDateFormat = new Intl.DateTimeFormat('es-ES', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
+const appointmentDateFormat = new Intl.DateTimeFormat("es-ES", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 
 export function ContactAppointmentHistory({
   firmId,
@@ -28,16 +28,16 @@ export function ContactAppointmentHistory({
   tasks,
   selectedId,
 }: {
-  firmId: string
-  contactId: string
-  contactName: string
-  lead: { id: string; reference: string }
-  tasks: TareaPersistida[]
-  selectedId: string | undefined
+  firmId: string;
+  contactId: string;
+  contactName: string;
+  lead: { id: string; reference: string };
+  tasks: TareaPersistida[];
+  selectedId: string | undefined;
 }) {
-  const titleId = useId()
-  const [now] = useState(Date.now)
-  const origins = useContactAppointmentOrigins(firmId, contactId)
+  const titleId = useId();
+  const [now] = useState(Date.now);
+  const origins = useContactAppointmentOrigins(firmId, contactId);
   const history = groupContactAppointments({
     tasks,
     contactId,
@@ -45,13 +45,13 @@ export function ContactAppointmentHistory({
     selectedId,
     origins: origins.data,
     now,
-  })
-  const hasPastAppointments = history.past.some(({ state }) => state === 'finalizada')
-  const notes = useNotasRemotas(hasPastAppointments ? firmId : undefined)
-  const summaries = new Map<string, string[]>()
+  });
+  const hasPastAppointments = history.past.some(({ state }) => state === "finalizada");
+  const notes = useNotasRemotas(hasPastAppointments ? firmId : undefined);
+  const summaries = new Map<string, string[]>();
   for (const note of notes.data ?? []) {
-    const taskId = closingNoteTaskId(note)
-    if (taskId && !summaries.has(taskId)) summaries.set(taskId, closingNoteItems(note))
+    const taskId = closingNoteTaskId(note);
+    if (taskId && !summaries.has(taskId)) summaries.set(taskId, closingNoteItems(note));
   }
 
   return (
@@ -90,7 +90,7 @@ export function ContactAppointmentHistory({
         </CardContent>
       </Card>
     </aside>
-  )
+  );
 }
 
 function AppointmentGroup({
@@ -98,12 +98,12 @@ function AppointmentGroup({
   entries,
   summaries,
 }: {
-  title: string
-  entries: ContactAppointmentEntry[]
-  summaries?: Map<string, string[]>
+  title: string;
+  entries: ContactAppointmentEntry[];
+  summaries?: Map<string, string[]>;
 }) {
-  const headingId = useId()
-  if (!entries.length) return null
+  const headingId = useId();
+  if (!entries.length) return null;
   return (
     <section aria-labelledby={headingId} className="space-y-2">
       <h3 id={headingId} className="text-muted-foreground text-xs font-medium">
@@ -111,7 +111,7 @@ function AppointmentGroup({
       </h3>
       <ul className="space-y-2">
         {entries.map(({ task, state, date, origin, reference }) => {
-          const notes = state === 'finalizada' ? summaries?.get(task.id) : undefined
+          const notes = state === "finalizada" ? summaries?.get(task.id) : undefined;
           return (
             <li key={task.id} className="rounded-md border">
               <details className="p-3">
@@ -119,8 +119,8 @@ function AppointmentGroup({
                   <span className="wrap-break-word">{task.titulo}</span>
                   <span className="text-muted-foreground mt-1 block text-xs font-normal">
                     {origin}
-                    {reference ? ` · ${reference}` : ''}
-                    {date === null ? '' : ' · '}
+                    {reference ? ` · ${reference}` : ""}
+                    {date === null ? "" : " · "}
                     {date === null ? null : (
                       <time dateTime={new Date(date).toISOString()}>
                         {appointmentDateFormat.format(date)}
@@ -146,9 +146,9 @@ function AppointmentGroup({
                 </div>
               </details>
             </li>
-          )
+          );
         })}
       </ul>
     </section>
-  )
+  );
 }

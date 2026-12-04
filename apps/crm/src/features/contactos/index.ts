@@ -8,21 +8,21 @@ export {
   useContactosPaginados,
   useCrearContacto,
   useOrígenesContacto,
-} from './infrastructure/supabase-contactos'
+} from "./infrastructure/supabase-contactos";
 export {
   CONTACT_DOCUMENT_CATEGORIES,
   CONTACT_DOCUMENT_MAX_BYTES,
   CONTACT_DOCUMENT_MIME,
   uploadContactDocument,
-} from './infrastructure/upload-contact-document'
-export { useContactPhoneCandidates } from './infrastructure/contact-phone-candidates'
-export { useContactDuplicateCandidates } from './infrastructure/contact-duplicate-candidates'
+} from "./infrastructure/upload-contact-document";
+export { useContactPhoneCandidates } from "./infrastructure/contact-phone-candidates";
+export { useContactDuplicateCandidates } from "./infrastructure/contact-duplicate-candidates";
 export {
   useContactBankAccounts,
   useReplaceContactBankAccount,
   type ContactBankAccountInput,
-} from './infrastructure/supabase-contact-bank-accounts'
-export * from './application/contact-profile'
+} from "./infrastructure/supabase-contact-bank-accounts";
+export * from "./application/contact-profile";
 export type {
   ContactListFilters,
   ContactListPage,
@@ -31,4 +31,4 @@ export type {
   Naturaleza,
   NuevoContactoInput,
   RelacionDespacho,
-} from './infrastructure/supabase-contactos'
+} from "./infrastructure/supabase-contactos";

@@ -1,1 +1,1 @@
-export { Label, type LabelProps } from '@doscientos/ui'
+export { Label, type LabelProps } from "@doscientos/ui";

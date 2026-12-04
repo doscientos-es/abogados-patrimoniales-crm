@@ -1,13 +1,13 @@
-import { Link } from '@tanstack/react-router'
-import { CalendarDays, CheckSquare, ChevronLeft, ChevronRight, List, Plus } from 'lucide-react'
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { toast } from 'sonner'
+import { Link } from "@tanstack/react-router";
+import { CalendarDays, CheckSquare, ChevronLeft, ChevronRight, List, Plus } from "lucide-react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
 
-import { PendingPanel, SectionHeader } from '@/components/common'
-import { TaskCreateDialog } from '@/components/tareas/task-create-dialog'
-import { Badge } from '@/components/ui/badge'
-import { buttonVariants, Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { PendingPanel, SectionHeader } from "@/components/common";
+import { TaskCreateDialog } from "@/components/tareas/task-create-dialog";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants, Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -15,10 +15,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { useActiveMembership, useAuthSession } from '@/features/auth'
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useActiveMembership, useAuthSession } from "@/features/auth";
 import {
   buildMonthGrid,
   calendarEntries,
@@ -32,95 +32,95 @@ import {
   startOfMonth,
   type CalendarEntry,
   type CalendarEntryFilters,
-} from '@/features/calendar/application/calendar-model'
-import { useMiembrosDespacho } from '@/features/crm'
-import { estadoAsistente, isAppointment } from '@/features/crm/application/first-meeting-cycle'
-import { AppointmentLink } from '@/features/crm/ui/appointment-link'
-import { useExpedientesPersistentes } from '@/features/expedientes'
+} from "@/features/calendar/application/calendar-model";
+import { useMiembrosDespacho } from "@/features/crm";
+import { estadoAsistente, isAppointment } from "@/features/crm/application/first-meeting-cycle";
+import { AppointmentLink } from "@/features/crm/ui/appointment-link";
+import { useExpedientesPersistentes } from "@/features/expedientes";
 import {
   useCrearTarea,
   useEditarTarea,
   useEtiquetasTarea,
   useTareasPersistentes,
   type TareaPersistida,
-} from '@/features/tareas'
-import { cn } from '@/lib/utils'
+} from "@/features/tareas";
+import { cn } from "@/lib/utils";
 
-const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
-const EVENT_LIMIT_PER_DAY = 3
+const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+const EVENT_LIMIT_PER_DAY = 3;
 
-export type CalendarView = 'month' | 'agenda'
+export type CalendarView = "month" | "agenda";
 
 export function isCalendarView(value: unknown): value is CalendarView {
-  return value === 'month' || value === 'agenda'
+  return value === "month" || value === "agenda";
 }
 
-const eventStyle: Record<TareaPersistida['tipo'], string> = {
-  Tarea: 'border-border bg-secondary text-secondary-foreground hover:bg-secondary/80',
-  Recordatorio: 'border-warning/30 bg-warning/10 text-warning-foreground hover:bg-warning/15',
-  Evento: 'border-primary/30 bg-primary/10 text-primary hover:bg-primary/15',
-  Plazo: 'border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15',
-}
+const eventStyle: Record<TareaPersistida["tipo"], string> = {
+  Tarea: "border-border bg-secondary text-secondary-foreground hover:bg-secondary/80",
+  Recordatorio: "border-warning/30 bg-warning/10 text-warning-foreground hover:bg-warning/15",
+  Evento: "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15",
+  Plazo: "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15",
+};
 
-const eventLabel: Record<TareaPersistida['tipo'], string> = {
-  Tarea: 'Tarea',
-  Recordatorio: 'Recordatorio',
-  Evento: 'Evento',
-  Plazo: 'Plazo',
-}
+const eventLabel: Record<TareaPersistida["tipo"], string> = {
+  Tarea: "Tarea",
+  Recordatorio: "Recordatorio",
+  Evento: "Evento",
+  Plazo: "Plazo",
+};
 
 function dateTimeLocalValue(value: Date) {
-  const offsetDate = new Date(value.getTime() - value.getTimezoneOffset() * 60_000)
-  return offsetDate.toISOString().slice(0, 16)
+  const offsetDate = new Date(value.getTime() - value.getTimezoneOffset() * 60_000);
+  return offsetDate.toISOString().slice(0, 16);
 }
 
 function dateInputValue(value: Date) {
-  return dateTimeLocalValue(value).slice(0, 10)
+  return dateTimeLocalValue(value).slice(0, 10);
 }
 
 function formatEventDate(value: Date) {
-  return new Intl.DateTimeFormat('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
+  return new Intl.DateTimeFormat("es-ES", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   })
     .format(value)
-    .replace(',', ' ·')
+    .replace(",", " ·");
 }
 
 export function CalendarPage({
   view: viewProp,
   onViewChange,
 }: {
-  view?: CalendarView | undefined
-  onViewChange?: ((view: CalendarView) => void) | undefined
+  view?: CalendarView | undefined;
+  onViewChange?: ((view: CalendarView) => void) | undefined;
 } = {}) {
-  const session = useAuthSession()
-  const membership = useActiveMembership(session.user?.id)
-  const firmId = membership.data?.firmId
-  const tasks = useTareasPersistentes(firmId)
-  const cases = useExpedientesPersistentes(firmId)
-  const members = useMiembrosDespacho(firmId)
-  const taskLabels = useEtiquetasTarea(firmId)
-  const createTask = useCrearTarea(firmId)
-  const editTask = useEditarTarea(firmId)
-  const [localView, setLocalView] = useState<CalendarView>('month')
-  const view = viewProp ?? localView
-  const setView = onViewChange ?? setLocalView
-  const [filters, setFilters] = useState<CalendarEntryFilters>(EMPTY_CALENDAR_FILTERS)
-  const [onlyMyAppointments, setOnlyMyAppointments] = useState(false)
-  const userId = session.user?.id ?? ''
-  const [month, setMonth] = useState(() => startOfMonth(new Date()))
-  const [createDay, setCreateDay] = useState<Date | null>(null)
-  const [selectedEntry, setSelectedEntry] = useState<CalendarEntry | null>(null)
+  const session = useAuthSession();
+  const membership = useActiveMembership(session.user?.id);
+  const firmId = membership.data?.firmId;
+  const tasks = useTareasPersistentes(firmId);
+  const cases = useExpedientesPersistentes(firmId);
+  const members = useMiembrosDespacho(firmId);
+  const taskLabels = useEtiquetasTarea(firmId);
+  const createTask = useCrearTarea(firmId);
+  const editTask = useEditarTarea(firmId);
+  const [localView, setLocalView] = useState<CalendarView>("month");
+  const view = viewProp ?? localView;
+  const setView = onViewChange ?? setLocalView;
+  const [filters, setFilters] = useState<CalendarEntryFilters>(EMPTY_CALENDAR_FILTERS);
+  const [onlyMyAppointments, setOnlyMyAppointments] = useState(false);
+  const userId = session.user?.id ?? "";
+  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const [createDay, setCreateDay] = useState<Date | null>(null);
+  const [selectedEntry, setSelectedEntry] = useState<CalendarEntry | null>(null);
   const caseNames = useMemo(
     () =>
       new Map((cases.data ?? []).map((item) => [item.id, `${item.referencia} · ${item.titulo}`])),
     [cases.data],
-  )
+  );
 
   const entries = useMemo(
     () =>
@@ -134,58 +134,58 @@ export function CalendarPage({
         caseNames,
       ),
     [caseNames, filters, onlyMyAppointments, tasks.data, userId],
-  )
+  );
   const activeFilterCount =
-    Number(filters.tipo !== 'all') +
+    Number(filters.tipo !== "all") +
     Number(Boolean(filters.expedienteId)) +
     Number(Boolean(filters.desde)) +
     Number(Boolean(filters.hasta)) +
     Number(Boolean(filters.busqueda.trim())) +
-    Number(filters.soloPrioritarias)
-  const days = useMemo(() => buildMonthGrid(month), [month])
+    Number(filters.soloPrioritarias);
+  const days = useMemo(() => buildMonthGrid(month), [month]);
   const entriesByDay = useMemo(() => {
-    const grouped = new Map<string, CalendarEntry[]>()
+    const grouped = new Map<string, CalendarEntry[]>();
     for (const entry of entries)
-      grouped.set(entry.dayKey, [...(grouped.get(entry.dayKey) ?? []), entry])
-    return grouped
-  }, [entries])
-  const monthEntries = entries.filter((entry) => isSameMonth(entry.date, month))
+      grouped.set(entry.dayKey, [...(grouped.get(entry.dayKey) ?? []), entry]);
+    return grouped;
+  }, [entries]);
+  const monthEntries = entries.filter((entry) => isSameMonth(entry.date, month));
   const criticalCount = monthEntries.filter(
-    (entry) => entry.task.critico || entry.task.tipo === 'Plazo',
-  ).length
-  const monthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(
+    (entry) => entry.task.critico || entry.task.tipo === "Plazo",
+  ).length;
+  const monthLabel = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" }).format(
     month,
-  )
+  );
 
-  if (session.status === 'loading' || membership.isPending)
+  if (session.status === "loading" || membership.isPending)
     return (
       <PendingPanel title="Cargando calendario" description="Consultando el despacho activo…" />
-    )
-  if (session.status !== 'signed-in' || !firmId)
+    );
+  if (session.status !== "signed-in" || !firmId)
     return (
       <PendingPanel
         title="Calendario no disponible"
         description="Necesitas una membresía activa."
       />
-    )
+    );
   if (tasks.isPending || cases.isPending || members.isPending)
     return (
       <PendingPanel title="Cargando calendario" description="Preparando las fechas del despacho…" />
-    )
+    );
   if (tasks.isError || cases.isError || members.isError)
     return (
       <PendingPanel
         title="No se pudo cargar el calendario"
         description="Reintenta en unos instantes."
       />
-    )
+    );
 
   return (
     <main className="mx-auto max-w-375 space-y-4 p-3 sm:p-6">
       <SectionHeader
         title="Calendario"
         actions={
-          <Link to="/tareas" className={buttonVariants({ className: 'gap-1.5' })}>
+          <Link to="/tareas" className={buttonVariants({ className: "gap-1.5" })}>
             <Plus className="h-4 w-4" aria-hidden="true" /> Nueva tarea
           </Link>
         }
@@ -199,15 +199,15 @@ export function CalendarPage({
             aria-label="Vista"
           >
             <CalendarViewButton
-              active={view === 'month'}
-              onClick={() => setView('month')}
+              active={view === "month"}
+              onClick={() => setView("month")}
               label="Mes"
             >
               <CalendarDays className="h-4 w-4" aria-hidden="true" />
             </CalendarViewButton>
             <CalendarViewButton
-              active={view === 'agenda'}
-              onClick={() => setView('agenda')}
+              active={view === "agenda"}
+              onClick={() => setView("agenda")}
               label="Agenda"
             >
               <List className="h-4 w-4" aria-hidden="true" />
@@ -215,34 +215,34 @@ export function CalendarPage({
           </div>
           <fieldset className="border-border bg-card flex overflow-x-auto rounded-lg border p-1">
             <legend className="sr-only">Filtrar por tipo</legend>
-            {(['all', 'Tarea', 'Evento', 'Plazo', 'Recordatorio'] as const).map((value) => (
+            {(["all", "Tarea", "Evento", "Plazo", "Recordatorio"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={filters.tipo === value}
                 onClick={() => setFilters((current) => ({ ...current, tipo: value }))}
                 className={cn(
-                  'rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors',
+                  "rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors",
                   filters.tipo === value
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground',
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {value === 'all' ? 'Todo' : eventLabel[value]}
+                {value === "all" ? "Todo" : eventLabel[value]}
               </button>
             ))}
           </fieldset>
           <Button
             type="button"
             size="sm"
-            variant={onlyMyAppointments ? 'default' : 'outline'}
+            variant={onlyMyAppointments ? "default" : "outline"}
             aria-pressed={onlyMyAppointments}
             onClick={() => setOnlyMyAppointments((current) => !current)}
           >
             Mis citas
           </Button>
           <Badge variant="secondary" className="h-8 px-2.5 tabular-nums">
-            {monthEntries.length} {monthEntries.length === 1 ? 'fecha' : 'fechas'} en el mes
+            {monthEntries.length} {monthEntries.length === 1 ? "fecha" : "fechas"} en el mes
           </Badge>
           {criticalCount ? (
             <Badge variant="destructive" className="h-8 px-2.5 tabular-nums">
@@ -353,7 +353,7 @@ export function CalendarPage({
             onNext={() => setMonth((current) => shiftMonth(current, 1))}
             onToday={() => setMonth(startOfMonth(new Date()))}
           />
-          {view === 'month' ? (
+          {view === "month" ? (
             <MonthGrid
               days={days}
               month={month}
@@ -370,7 +370,7 @@ export function CalendarPage({
         key={createDay?.toISOString()}
         open={Boolean(createDay)}
         onOpenChange={(open) => {
-          if (!open) setCreateDay(null)
+          if (!open) setCreateDay(null);
         }}
         firmId={firmId}
         title="Crear evento"
@@ -404,11 +404,11 @@ export function CalendarPage({
           })
         }
         onOpenChange={(open) => {
-          if (!open) setSelectedEntry(null)
+          if (!open) setSelectedEntry(null);
         }}
       />
     </main>
-  )
+  );
 }
 
 function CalendarViewButton({
@@ -417,10 +417,10 @@ function CalendarViewButton({
   onClick,
   children,
 }: {
-  active: boolean
-  label: string
-  onClick: () => void
-  children: ReactNode
+  active: boolean;
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
 }) {
   return (
     <button
@@ -429,15 +429,15 @@ function CalendarViewButton({
       aria-selected={active}
       onClick={onClick}
       className={cn(
-        'flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+        "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
         active
-          ? 'bg-background text-foreground shadow-sm'
-          : 'text-muted-foreground hover:text-foreground',
+          ? "bg-background text-foreground shadow-sm"
+          : "text-muted-foreground hover:text-foreground",
       )}
     >
       {children} {label}
     </button>
-  )
+  );
 }
 
 function CalendarToolbar({
@@ -446,10 +446,10 @@ function CalendarToolbar({
   onNext,
   onToday,
 }: {
-  label: string
-  onPrevious: () => void
-  onNext: () => void
-  onToday: () => void
+  label: string;
+  onPrevious: () => void;
+  onNext: () => void;
+  onToday: () => void;
 }) {
   return (
     <header className="from-primary/10 via-background flex flex-wrap items-center justify-between gap-3 border-b bg-linear-to-r to-transparent px-4 py-3 sm:px-5">
@@ -478,7 +478,7 @@ function CalendarToolbar({
         </Button>
       </div>
     </header>
-  )
+  );
 }
 
 function MonthGrid({
@@ -488,13 +488,13 @@ function MonthGrid({
   onCreateEvent,
   onSelectEntry,
 }: {
-  days: Date[]
-  month: Date
-  entriesByDay: ReadonlyMap<string, CalendarEntry[]>
-  onCreateEvent: (day: Date) => void
-  onSelectEntry: (entry: CalendarEntry) => void
+  days: Date[];
+  month: Date;
+  entriesByDay: ReadonlyMap<string, CalendarEntry[]>;
+  onCreateEvent: (day: Date) => void;
+  onSelectEntry: (entry: CalendarEntry) => void;
 }) {
-  const today = new Date()
+  const today = new Date();
   return (
     <div className="overflow-x-auto">
       <div className="grid min-w-175 grid-cols-7">
@@ -507,20 +507,20 @@ function MonthGrid({
           </div>
         ))}
         {days.map((day) => {
-          const dayEntries = entriesByDay.get(dayKey(day)) ?? []
-          const currentMonth = isSameMonth(day, month)
-          const isToday = isSameDay(day, today)
-          const dateLabel = new Intl.DateTimeFormat('es-ES', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          }).format(day)
+          const dayEntries = entriesByDay.get(dayKey(day)) ?? [];
+          const currentMonth = isSameMonth(day, month);
+          const isToday = isSameDay(day, today);
+          const dateLabel = new Intl.DateTimeFormat("es-ES", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          }).format(day);
           return (
             <div
               key={day.toISOString()}
               className={cn(
-                'relative min-h-32 border-r border-b p-1.5 last:border-r-0',
-                !currentMonth && 'bg-muted/20',
+                "relative min-h-32 border-r border-b p-1.5 last:border-r-0",
+                !currentMonth && "bg-muted/20",
               )}
             >
               <button
@@ -532,9 +532,9 @@ function MonthGrid({
               <div className="relative z-10 mb-1 flex justify-end">
                 <span
                   className={cn(
-                    'flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold',
-                    isToday && 'bg-primary text-primary-foreground',
-                    !currentMonth && 'text-muted-foreground',
+                    "flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold",
+                    isToday && "bg-primary text-primary-foreground",
+                    !currentMonth && "text-muted-foreground",
                   )}
                 >
                   {day.getDate()}
@@ -555,11 +555,11 @@ function MonthGrid({
                 ) : null}
               </div>
             </div>
-          )
+          );
         })}
       </div>
     </div>
-  )
+  );
 }
 
 function Agenda({
@@ -567,18 +567,18 @@ function Agenda({
   month,
   onSelectEntry,
 }: {
-  entries: CalendarEntry[]
-  month: Date
-  onSelectEntry: (entry: CalendarEntry) => void
+  entries: CalendarEntry[];
+  month: Date;
+  onSelectEntry: (entry: CalendarEntry) => void;
 }) {
-  const grouped = new Map<string, CalendarEntry[]>()
+  const grouped = new Map<string, CalendarEntry[]>();
   for (const entry of entries)
-    grouped.set(entry.dayKey, [...(grouped.get(entry.dayKey) ?? []), entry])
-  const dateLabel = new Intl.DateTimeFormat('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  })
+    grouped.set(entry.dayKey, [...(grouped.get(entry.dayKey) ?? []), entry]);
+  const dateLabel = new Intl.DateTimeFormat("es-ES", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
 
   if (!entries.length)
     return (
@@ -589,16 +589,16 @@ function Agenda({
           Crea o programa una tarea desde la sección de Tareas.
         </p>
       </div>
-    )
+    );
 
   return (
     <section
-      aria-label={`Agenda de ${month.toLocaleDateString('es-ES', { month: 'long' })}`}
+      aria-label={`Agenda de ${month.toLocaleDateString("es-ES", { month: "long" })}`}
       className="divide-y"
     >
       {[...grouped.values()].map((dayEntries) => {
-        const firstEntry = dayEntries[0]
-        if (!firstEntry) return null
+        const firstEntry = dayEntries[0];
+        if (!firstEntry) return null;
         return (
           <div
             key={firstEntry.dayKey}
@@ -618,10 +618,10 @@ function Agenda({
               ))}
             </div>
           </div>
-        )
+        );
       })}
     </section>
-  )
+  );
 }
 
 function CalendarEvent({
@@ -629,30 +629,30 @@ function CalendarEvent({
   agenda = false,
   onSelect,
 }: {
-  entry: CalendarEntry
-  agenda?: boolean
-  onSelect: () => void
+  entry: CalendarEntry;
+  agenda?: boolean;
+  onSelect: () => void;
 }) {
-  const task = entry.task
-  const time = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' }).format(
+  const task = entry.task;
+  const time = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(
     entry.date,
-  )
-  const pendingConfirmation = isAppointment(task) && estadoAsistente(task.reunion) === 'pendiente'
+  );
+  const pendingConfirmation = isAppointment(task) && estadoAsistente(task.reunion) === "pendiente";
 
   return (
     <button
       type="button"
       onClick={(event) => {
-        event.stopPropagation()
-        onSelect()
+        event.stopPropagation();
+        onSelect();
       }}
-      title={`${eventLabel[task.tipo]} · ${time} · ${task.titulo}${pendingConfirmation ? ' · Pendiente de confirmar' : ''}`}
+      title={`${eventLabel[task.tipo]} · ${time} · ${task.titulo}${pendingConfirmation ? " · Pendiente de confirmar" : ""}`}
       aria-label={`Ver detalles de ${task.titulo}`}
       className={cn(
-        'focus-visible:ring-ring block w-full rounded-md border text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
+        "focus-visible:ring-ring block w-full rounded-md border text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
         eventStyle[task.tipo],
-        task.critico && 'ring-destructive/30 ring-1',
-        agenda ? 'px-3 py-2 text-sm' : 'truncate px-1.5 py-1 text-[10px] font-medium',
+        task.critico && "ring-destructive/30 ring-1",
+        agenda ? "px-3 py-2 text-sm" : "truncate px-1.5 py-1 text-[10px] font-medium",
       )}
     >
       {agenda ? (
@@ -666,11 +666,11 @@ function CalendarEvent({
         <span className="block truncate">
           <span className="mr-1 opacity-70">{time}</span>
           {task.titulo}
-          {pendingConfirmation && ' · Pendiente de confirmar'}
+          {pendingConfirmation && " · Pendiente de confirmar"}
         </span>
       )}
     </button>
-  )
+  );
 }
 
 function EventDetailDialog({
@@ -679,25 +679,25 @@ function EventDetailDialog({
   onUpdate,
   onOpenChange,
 }: {
-  entry: CalendarEntry | null
-  pending: boolean
-  onUpdate: (task: TareaPersistida, dueAt: string | null) => Promise<unknown>
-  onOpenChange: (open: boolean) => void
+  entry: CalendarEntry | null;
+  pending: boolean;
+  onUpdate: (task: TareaPersistida, dueAt: string | null) => Promise<unknown>;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const task = entry?.task
-  const appointment = Boolean(task && isAppointment(task))
+  const task = entry?.task;
+  const appointment = Boolean(task && isAppointment(task));
   const updateDate = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!task || appointment) return
-    const dueAtValue = new FormData(event.currentTarget).get('dueAt')
-    const dueAt = typeof dueAtValue === 'string' ? dueAtValue : ''
+    event.preventDefault();
+    if (!task || appointment) return;
+    const dueAtValue = new FormData(event.currentTarget).get("dueAt");
+    const dueAt = typeof dueAtValue === "string" ? dueAtValue : "";
     try {
-      await onUpdate(task, dueAt ? new Date(dueAt).toISOString() : null)
-      toast.success('Fecha de tarea actualizada.')
+      await onUpdate(task, dueAt ? new Date(dueAt).toISOString() : null);
+      toast.success("Fecha de tarea actualizada.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo actualizar la fecha.')
+      toast.error(error instanceof Error ? error.message : "No se pudo actualizar la fecha.");
     }
-  }
+  };
 
   return (
     <Dialog open={Boolean(entry)} onOpenChange={onOpenChange}>
@@ -709,8 +709,8 @@ function EventDetailDialog({
               <DialogDescription>
                 {eventLabel[task.tipo]} · {formatEventDate(entry.date)}
                 {appointment &&
-                  estadoAsistente(task.reunion) === 'pendiente' &&
-                  ' · Pendiente de confirmar'}
+                  estadoAsistente(task.reunion) === "pendiente" &&
+                  " · Pendiente de confirmar"}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3 text-sm">
@@ -726,7 +726,7 @@ function EventDetailDialog({
                 </div>
                 <div>
                   <dt className="text-muted-foreground text-xs">Prioridad</dt>
-                  <dd className="font-medium">{task.critico ? 'Crítica' : task.prioridad}</dd>
+                  <dd className="font-medium">{task.critico ? "Crítica" : task.prioridad}</dd>
                 </div>
               </dl>
               {!appointment ? (
@@ -737,7 +737,7 @@ function EventDetailDialog({
                       id={`calendar-task-date-${task.id}`}
                       name="dueAt"
                       type="datetime-local"
-                      defaultValue={task.venceEn ? dateTimeLocalValue(new Date(task.venceEn)) : ''}
+                      defaultValue={task.venceEn ? dateTimeLocalValue(new Date(task.venceEn)) : ""}
                     />
                     <Button type="submit" variant="outline" disabled={pending}>
                       Actualizar fecha
@@ -763,5 +763,5 @@ function EventDetailDialog({
         ) : null}
       </DialogContent>
     </Dialog>
-  )
+  );
 }

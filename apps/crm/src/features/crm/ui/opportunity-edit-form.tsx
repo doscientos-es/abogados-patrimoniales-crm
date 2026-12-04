@@ -5,22 +5,22 @@ import {
   SelectList,
   SelectTrigger,
   SelectValue,
-} from '@doscientos/ui'
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { toast } from 'sonner'
+} from "@doscientos/ui";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
 
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type {
   ActualizarOportunidadInput,
   MiembroDespacho,
   OportunidadPersistida,
-} from '@/features/crm/application'
+} from "@/features/crm/application";
 
-const UNASSIGNED = 'unassigned'
+const UNASSIGNED = "unassigned";
 
 export function OpportunityEditForm({
   id,
@@ -33,33 +33,33 @@ export function OpportunityEditForm({
   headerAction,
   onSave,
 }: {
-  id?: string
-  oportunidad: OportunidadPersistida
-  miembros: MiembroDespacho[]
-  practiceAreas?: string[]
-  miembrosCargando: boolean
-  miembrosError: boolean
-  guardando: boolean
-  headerAction?: ReactNode
-  onSave: (input: ActualizarOportunidadInput) => Promise<void>
+  id?: string;
+  oportunidad: OportunidadPersistida;
+  miembros: MiembroDespacho[];
+  practiceAreas?: string[];
+  miembrosCargando: boolean;
+  miembrosError: boolean;
+  guardando: boolean;
+  headerAction?: ReactNode;
+  onSave: (input: ActualizarOportunidadInput) => Promise<void>;
 }) {
-  const [titulo, setTitulo] = useState(oportunidad.titulo)
-  const [area, setArea] = useState(oportunidad.area)
-  const [prioridad, setPrioridad] = useState(oportunidad.prioridad)
-  const [estadoOperativo, setEstadoOperativo] = useState(oportunidad.estadoOperativo)
-  const [origen, setOrigen] = useState(oportunidad.origen)
-  const [descripcion, setDescripcion] = useState(oportunidad.descripcion)
-  const [asignadoId, setAsignadoId] = useState(oportunidad.asignadoId ?? UNASSIGNED)
+  const [titulo, setTitulo] = useState(oportunidad.titulo);
+  const [area, setArea] = useState(oportunidad.area);
+  const [prioridad, setPrioridad] = useState(oportunidad.prioridad);
+  const [estadoOperativo, setEstadoOperativo] = useState(oportunidad.estadoOperativo);
+  const [origen, setOrigen] = useState(oportunidad.origen);
+  const [descripcion, setDescripcion] = useState(oportunidad.descripcion);
+  const [asignadoId, setAsignadoId] = useState(oportunidad.asignadoId ?? UNASSIGNED);
   const [valorEstimado, setValorEstimado] = useState(
-    oportunidad.valorEstimado === null ? '' : String(oportunidad.valorEstimado),
-  )
+    oportunidad.valorEstimado === null ? "" : String(oportunidad.valorEstimado),
+  );
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const amount = valorEstimado.trim() ? Number(valorEstimado) : null
+    event.preventDefault();
+    const amount = valorEstimado.trim() ? Number(valorEstimado) : null;
     if (amount !== null && (!Number.isFinite(amount) || amount < 0)) {
-      toast.error('El valor estimado debe ser un importe positivo.')
-      return
+      toast.error("El valor estimado debe ser un importe positivo.");
+      return;
     }
     try {
       await onSave({
@@ -73,12 +73,12 @@ export function OpportunityEditForm({
         descripcion,
         asignadoId: asignadoId === UNASSIGNED ? null : asignadoId,
         valorEstimado: amount,
-      })
-      toast.success('Datos del Lead actualizados.')
+      });
+      toast.success("Datos del Lead actualizados.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo actualizar el Lead.')
+      toast.error(error instanceof Error ? error.message : "No se pudo actualizar el Lead.");
     }
-  }
+  };
 
   return (
     <Card id={id}>
@@ -120,7 +120,7 @@ export function OpportunityEditForm({
               aria-label="Prioridad"
               value={prioridad}
               onChange={(value) => {
-                if (typeof value === 'string') setPrioridad(value as typeof prioridad)
+                if (typeof value === "string") setPrioridad(value as typeof prioridad);
               }}
             >
               <SelectTrigger id="opportunity-priority">
@@ -168,7 +168,7 @@ export function OpportunityEditForm({
               placeholder="Selecciona un responsable"
               value={asignadoId}
               onChange={(value) => {
-                if (typeof value === 'string') setAsignadoId(value)
+                if (typeof value === "string") setAsignadoId(value);
               }}
               isDisabled={miembrosCargando || miembrosError}
             >
@@ -202,13 +202,13 @@ export function OpportunityEditForm({
           </div>
           <div className="md:col-span-2">
             <Button type="submit" disabled={guardando || miembrosCargando || miembrosError}>
-              {guardando ? 'Guardando…' : 'Guardar cambios'}
+              {guardando ? "Guardando…" : "Guardar cambios"}
             </Button>
           </div>
         </form>
       </CardContent>
     </Card>
-  )
+  );
 }
 
 function FormField({ id, label, children }: { id: string; label: string; children: ReactNode }) {
@@ -217,5 +217,5 @@ function FormField({ id, label, children }: { id: string; label: string; childre
       <Label htmlFor={id}>{label}</Label>
       {children}
     </div>
-  )
+  );
 }

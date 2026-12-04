@@ -1,5 +1,5 @@
-import { IconButton } from '@doscientos/ui'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { IconButton } from "@doscientos/ui";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Bell,
   CalendarClock,
@@ -14,7 +14,7 @@ import {
   Phone,
   Plus,
   UserRound,
-} from 'lucide-react'
+} from "lucide-react";
 import {
   useMemo,
   useState,
@@ -22,14 +22,14 @@ import {
   type ComponentProps,
   type FormEvent,
   type ReactNode,
-} from 'react'
-import { toast } from 'sonner'
+} from "react";
+import { toast } from "sonner";
 
-import { PendingPanel, SectionHeader, ViewSwitch } from '@/components/common'
-import { PresetPicker } from '@/components/tareas/task-create-dialog'
-import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { PendingPanel, SectionHeader, ViewSwitch } from "@/components/common";
+import { PresetPicker } from "@/components/tareas/task-create-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -38,13 +38,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { useActiveMembership, useAuthSession } from '@/features/auth'
-import { useContactos, type ContactoPersistido } from '@/features/contactos'
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useActiveMembership, useAuthSession } from "@/features/auth";
+import { useContactos, type ContactoPersistido } from "@/features/contactos";
 import {
   useActualizarDetallesOportunidad,
   useMiembrosDespacho,
@@ -53,16 +53,19 @@ import {
   useRefrescoTablerosEnVivo,
   type MiembroDespacho,
   type OportunidadResumen,
-} from '@/features/crm'
+} from "@/features/crm";
 import {
   fijarNaturaleza,
   leerNaturaleza,
   NATURALEZA_LABEL,
   naturalezaDefinitiva,
   type NaturalezaAsunto,
-} from '@/features/crm/application/matter-nature'
-import { useExpedientesPersistentes } from '@/features/expedientes'
-import { METODOS_COBRO, METODO_COBRO_LABEL } from '@/features/facturacion/application/factura-ciclo'
+} from "@/features/crm/application/matter-nature";
+import { useExpedientesPersistentes } from "@/features/expedientes";
+import {
+  METODOS_COBRO,
+  METODO_COBRO_LABEL,
+} from "@/features/facturacion/application/factura-ciclo";
 import {
   COLUMNAS_ONBOARDING,
   COLUMNA_ONBOARDING_LABEL,
@@ -86,55 +89,55 @@ import {
   type EventoOnboardingPersistido,
   type DatosCobroProvisiones,
   type OnboardingPersistido,
-} from '@/features/onboarding/application'
-import { siguienteReferenciaExpediente } from '@/features/onboarding/application/next-case-reference'
+} from "@/features/onboarding/application";
+import { siguienteReferenciaExpediente } from "@/features/onboarding/application/next-case-reference";
 import {
   PaymentEvidenceList,
   PaymentEvidencePicker,
   uploadPaymentEvidence,
-} from '@/features/onboarding/ui/payment-evidence'
-import { useCrearTarea } from '@/features/tareas'
-import { cn } from '@/lib/utils'
-import type { Json } from '@/shared/infrastructure/supabase'
+} from "@/features/onboarding/ui/payment-evidence";
+import { useCrearTarea } from "@/features/tareas";
+import { cn } from "@/lib/utils";
+import type { Json } from "@/shared/infrastructure/supabase";
 
-const LEGACY_NEXT_ACTION = 'Programar inicio formal'
-const today = () => new Date().toISOString().slice(0, 10)
+const LEGACY_NEXT_ACTION = "Programar inicio formal";
+const today = () => new Date().toISOString().slice(0, 10);
 const contactName = (contacto: ContactoPersistido | undefined) =>
-  contacto?.razonSocial || `${contacto?.nombre ?? 'Contacto'} ${contacto?.apellidos ?? ''}`.trim()
+  contacto?.razonSocial || `${contacto?.nombre ?? "Contacto"} ${contacto?.apellidos ?? ""}`.trim();
 const currency = (amount: number | null) =>
   amount === null
-    ? 'Importe pendiente'
-    : new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(amount)
+    ? "Importe pendiente"
+    : new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(amount);
 const date = (value: string | null) =>
-  value ? new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' }).format(new Date(value)) : '—'
+  value ? new Intl.DateTimeFormat("es-ES", { dateStyle: "medium" }).format(new Date(value)) : "—";
 const dateTime = (value: string) =>
-  new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' }).format(
+  new Intl.DateTimeFormat("es-ES", { dateStyle: "short", timeStyle: "short" }).format(
     new Date(value),
-  )
+  );
 export function onboardingErrorMessage(error: unknown) {
   const message =
     error instanceof Error
       ? error.message
       : error &&
-          typeof error === 'object' &&
-          'message' in error &&
-          typeof error.message === 'string'
+          typeof error === "object" &&
+          "message" in error &&
+          typeof error.message === "string"
         ? error.message
-        : ''
+        : "";
   const messages: Record<string, string> = {
-    Forbidden: 'No tienes permiso para registrar una proforma en este despacho.',
-    'Lead not found': 'El Lead seleccionado ya no está disponible.',
-    'Archived leads cannot start onboarding':
-      'No puedes registrar una proforma para un Lead archivado.',
-    'This lead already has onboarding': 'Este Lead ya tiene una proforma registrada.',
-    'Matter title is required': 'Indica un asunto para la proforma.',
-    'Quote reference is required': 'Indica la referencia del presupuesto.',
-    'Quote amount cannot be negative': 'El importe no puede ser negativo.',
-    'Proforma sent date is required': 'Indica la fecha de envío de la proforma.',
-    'Only accepted leads can start onboarding':
-      'Este Lead debe estar aceptado antes de registrar la proforma.',
-  }
-  return messages[message] ?? (message || 'No se pudo iniciar el onboarding.')
+    Forbidden: "No tienes permiso para registrar una proforma en este despacho.",
+    "Lead not found": "El Lead seleccionado ya no está disponible.",
+    "Archived leads cannot start onboarding":
+      "No puedes registrar una proforma para un Lead archivado.",
+    "This lead already has onboarding": "Este Lead ya tiene una proforma registrada.",
+    "Matter title is required": "Indica un asunto para la proforma.",
+    "Quote reference is required": "Indica la referencia del presupuesto.",
+    "Quote amount cannot be negative": "El importe no puede ser negativo.",
+    "Proforma sent date is required": "Indica la fecha de envío de la proforma.",
+    "Only accepted leads can start onboarding":
+      "Este Lead debe estar aceptado antes de registrar la proforma.",
+  };
+  return messages[message] ?? (message || "No se pudo iniciar el onboarding.");
 }
 export function leadsDisponiblesParaProforma(
   oportunidades: OportunidadResumen[],
@@ -142,118 +145,118 @@ export function leadsDisponiblesParaProforma(
 ) {
   const oportunidadesConOnboarding = new Set(
     onboardings.map((item) => item.oportunidadId).filter((id): id is string => Boolean(id)),
-  )
+  );
   return oportunidades.filter(
-    (item) => item.fase === 'won' && !oportunidadesConOnboarding.has(item.id),
-  )
+    (item) => item.fase === "won" && !oportunidadesConOnboarding.has(item.id),
+  );
 }
 const onboardingEventLabel = (type: string, payload: Json) => {
-  const data = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {}
+  const data = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
   const labels: Record<string, string> = {
-    created: 'Onboarding creado',
-    updated: 'Datos actualizados',
-    payment_confirmed: 'Pago confirmado',
-    receipt_applied: 'Provisión vinculada a factura',
-    formal_start_scheduled: 'Inicio formal programado',
-    formal_start_completed: 'Inicio formal completado',
-    case_opened: 'Expediente abierto',
-    email_draft: 'Borrador de email registrado',
-    phone_call: 'Llamada registrada',
-  }
-  const summary = data['summary']
-  return `${labels[type] ?? type}${typeof summary === 'string' && summary ? `: ${summary}` : ''}`
-}
+    created: "Onboarding creado",
+    updated: "Datos actualizados",
+    payment_confirmed: "Pago confirmado",
+    receipt_applied: "Provisión vinculada a factura",
+    formal_start_scheduled: "Inicio formal programado",
+    formal_start_completed: "Inicio formal completado",
+    case_opened: "Expediente abierto",
+    email_draft: "Borrador de email registrado",
+    phone_call: "Llamada registrada",
+  };
+  const summary = data["summary"];
+  return `${labels[type] ?? type}${typeof summary === "string" && summary ? `: ${summary}` : ""}`;
+};
 
 export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
-  const session = useAuthSession()
-  const membership = useActiveMembership(session.user?.id)
-  const firmId = membership.data?.firmId
-  const onboardings = useOnboardings(firmId)
-  const eventos = useEventosOnboarding(firmId)
-  useRefrescoTablerosEnVivo(firmId)
-  const contactos = useContactos(firmId)
-  const oportunidades = useOportunidades(firmId)
-  const leadsCompletos = useOportunidadesCompletas(firmId)
-  const miembros = useMiembrosDespacho(firmId)
-  const crear = useCrearOnboarding(firmId)
-  const actualizarAccion = useActualizarSiguienteAccion(firmId)
-  const transicionar = useTransicionarOnboarding(firmId)
-  const comunicar = useRegistrarComunicacionOnboarding(firmId)
-  const crearTarea = useCrearTarea(firmId)
-  const abrirExpediente = useAbrirExpedienteDesdeOnboarding(firmId)
-  const expedientes = useExpedientesPersistentes(firmId)
+  const session = useAuthSession();
+  const membership = useActiveMembership(session.user?.id);
+  const firmId = membership.data?.firmId;
+  const onboardings = useOnboardings(firmId);
+  const eventos = useEventosOnboarding(firmId);
+  useRefrescoTablerosEnVivo(firmId);
+  const contactos = useContactos(firmId);
+  const oportunidades = useOportunidades(firmId);
+  const leadsCompletos = useOportunidadesCompletas(firmId);
+  const miembros = useMiembrosDespacho(firmId);
+  const crear = useCrearOnboarding(firmId);
+  const actualizarAccion = useActualizarSiguienteAccion(firmId);
+  const transicionar = useTransicionarOnboarding(firmId);
+  const comunicar = useRegistrarComunicacionOnboarding(firmId);
+  const crearTarea = useCrearTarea(firmId);
+  const abrirExpediente = useAbrirExpedienteDesdeOnboarding(firmId);
+  const expedientes = useExpedientesPersistentes(firmId);
   const proximaReferencia = useMemo(
     () => siguienteReferenciaExpediente((expedientes.data ?? []).map((item) => item.referencia)),
     [expedientes.data],
-  )
-  const guardarDetallesLead = useActualizarDetallesOportunidad(firmId)
-  const navigate = useNavigate()
-  const [vista, setVista] = useState('kanban')
-  const [responsable, setResponsable] = useState('todos')
-  const [mostrarCompletados, setMostrarCompletados] = useState(true)
+  );
+  const guardarDetallesLead = useActualizarDetallesOportunidad(firmId);
+  const navigate = useNavigate();
+  const [vista, setVista] = useState("kanban");
+  const [responsable, setResponsable] = useState("todos");
+  const [mostrarCompletados, setMostrarCompletados] = useState(true);
 
   const contactosPorId = useMemo(
     () => new Map((contactos.data ?? []).map((item) => [item.id, item])),
     [contactos.data],
-  )
+  );
   const miembrosPorId = useMemo(
     () => new Map((miembros.data ?? []).map((item) => [item.id, item.nombre])),
     [miembros.data],
-  )
+  );
   const abogadosPorId = useMemo(
     () =>
       new Map(
         (miembros.data ?? [])
-          .filter((item) => item.rol !== 'paralegal')
+          .filter((item) => item.rol !== "paralegal")
           .map((item) => [item.id, item.nombre]),
       ),
     [miembros.data],
-  )
+  );
   const oportunidadesDisponiblesParaProforma = useMemo(
     () => leadsDisponiblesParaProforma(oportunidades.data ?? [], onboardings.data ?? []),
     [onboardings.data, oportunidades.data],
-  )
-  if (session.status === 'loading' || membership.isPending)
+  );
+  if (session.status === "loading" || membership.isPending)
     return (
       <PendingPanel title="Cargando Onboarding" description="Consultando el despacho activo…" />
-    )
-  if (session.status !== 'signed-in' || !firmId || !membership.data)
+    );
+  if (session.status !== "signed-in" || !firmId || !membership.data)
     return (
       <PendingPanel
         title="Onboarding no disponible"
         description="Necesitas una membresía activa en un despacho."
       />
-    )
+    );
   const items = (onboardings.data ?? []).filter((item) => {
-    if (abrir) return item.id === abrir
-    if (!mostrarCompletados && !esOnboardingActivo(item)) return false
-    return responsable === 'todos' || item.responsableId === responsable
-  })
-  const activos = items.filter(esOnboardingActivo).length
+    if (abrir) return item.id === abrir;
+    if (!mostrarCompletados && !esOnboardingActivo(item)) return false;
+    return responsable === "todos" || item.responsableId === responsable;
+  });
+  const activos = items.filter(esOnboardingActivo).length;
   const isLoading =
     onboardings.isLoading ||
     eventos.isLoading ||
     contactos.isLoading ||
     oportunidades.isLoading ||
     leadsCompletos.isLoading ||
-    miembros.isLoading
+    miembros.isLoading;
   const isPending =
     crear.isPending ||
     actualizarAccion.isPending ||
     transicionar.isPending ||
-    abrirExpediente.isPending
+    abrirExpediente.isPending;
 
   return (
     <main className="mx-auto max-w-[1500px]">
       <SectionHeader
         title="Onboarding"
-        meta={`${items.length} onboarding${items.length === 1 ? '' : 's'} · ${activos} activo${activos === 1 ? '' : 's'}`}
+        meta={`${items.length} onboarding${items.length === 1 ? "" : "s"} · ${activos} activo${activos === 1 ? "" : "s"}`}
         actions={
           <>
             <Link
               to="/oportunidades"
-              search={{ vista: 'todas', abrir: '' }}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              search={{ vista: "todas", abrir: "" }}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               Ver Leads aceptados
             </Link>
@@ -274,7 +277,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
           <Link
             to="/onboarding"
             search={{}}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             Ver todos los onboardings
           </Link>
@@ -308,8 +311,8 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
             value={vista}
             onChange={setVista}
             options={[
-              { id: 'kanban', label: 'Kanban' },
-              { id: 'lista', label: 'Lista' },
+              { id: "kanban", label: "Kanban" },
+              { id: "lista", label: "Lista" },
             ]}
           />
         </div>
@@ -321,14 +324,14 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
         </p>
       ) : null}
       {isLoading || items.length ? (
-        abrir || vista === 'kanban' ? (
+        abrir || vista === "kanban" ? (
           <section aria-label="Kanban de Onboarding" className="overflow-x-auto pb-4">
             <div className="flex min-w-max items-stretch gap-4 [&>section]:w-[21rem]">
               {COLUMNAS_ONBOARDING.filter(
                 (columna) =>
                   !abrir || isLoading || items.some((item) => columnaOnboarding(item) === columna),
               ).map((columna) => {
-                const columnItems = items.filter((item) => columnaOnboarding(item) === columna)
+                const columnItems = items.filter((item) => columnaOnboarding(item) === columna);
                 return (
                   <OnboardingColumn
                     key={columna}
@@ -336,7 +339,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
                     items={columnItems}
                     loading={isLoading}
                   />
-                )
+                );
               })}
             </div>
           </section>
@@ -361,26 +364,26 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
         El pago se registra como provisión; aplica el cobro a una factura desde Facturación.
       </p>
     </main>
-  )
+  );
 
   function OnboardingColumn({
     columna,
     items: columnItems,
     loading,
   }: {
-    columna: ColumnaOnboarding
-    items: OnboardingPersistido[]
-    loading: boolean
+    columna: ColumnaOnboarding;
+    items: OnboardingPersistido[];
+    loading: boolean;
   }) {
     const [abierta, setAbierta] = useState(
-      columna !== 'completados' || Boolean(abrir && columnItems.length),
-    )
+      columna !== "completados" || Boolean(abrir && columnItems.length),
+    );
     const stageClass =
-      columna === 'esperando_provision'
-        ? 'fase-ambar'
-        : columna === 'completados'
-          ? 'fase-gris'
-          : 'fase-verde'
+      columna === "esperando_provision"
+        ? "fase-ambar"
+        : columna === "completados"
+          ? "fase-gris"
+          : "fase-verde";
     if (!abierta) {
       return (
         <button
@@ -396,7 +399,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
             {COLUMNA_ONBOARDING_LABEL[columna]} · Desplegar
           </span>
         </button>
-      )
+      );
     }
     return (
       <section
@@ -413,7 +416,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
               className="fase-chip ml-auto h-5 min-w-5 shrink-0 border px-1.5 text-[10px] tabular-nums"
               aria-label={
                 columnItems.length === 1
-                  ? '1 onboarding en esta fase'
+                  ? "1 onboarding en esta fase"
                   : `${columnItems.length} onboardings en esta fase`
               }
             >
@@ -423,7 +426,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
           <p className="text-muted-foreground mt-2 text-xs">
             Ahora toca: {COLUMNA_PROXIMO_PASO[columna]}
           </p>
-          {columna === 'completados' ? (
+          {columna === "completados" ? (
             <button
               type="button"
               onClick={() => setAbierta(false)}
@@ -479,7 +482,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
                   tipo,
                   titulo,
                   descripcion: `Onboarding ${item.referencia}`,
-                  prioridad: 'Media',
+                  prioridad: "Media",
                   venceEn: vencimiento,
                   recordarEn: null,
                   clasePlazo: null,
@@ -488,14 +491,14 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
                 })
               }
               onOpenCase={async (input) => {
-                const { motivoNaturaleza, ...caseInput } = input
+                const { motivoNaturaleza, ...caseInput } = input;
                 const lead = leadsCompletos.data?.find(
                   (candidate) => candidate.id === item.oportunidadId,
-                )
-                const naturalezaActual = leerNaturaleza(lead?.detalles)?.valor ?? null
+                );
+                const naturalezaActual = leerNaturaleza(lead?.detalles)?.valor ?? null;
                 if (lead && !naturalezaDefinitiva(naturalezaActual)) {
-                  const actorId = session.user?.id
-                  if (!actorId) throw new Error('No se ha identificado al usuario.')
+                  const actorId = session.user?.id;
+                  if (!actorId) throw new Error("No se ha identificado al usuario.");
                   await guardarDetallesLead.mutateAsync({
                     id: lead.id,
                     versionEsperada: lead.version,
@@ -504,26 +507,26 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
                       caseInput.naturaleza,
                       actorId,
                       new Date().toISOString(),
-                      motivoNaturaleza ?? '',
+                      motivoNaturaleza ?? "",
                     ) as Json,
-                  })
+                  });
                 }
                 const expediente = await abrirExpediente.mutateAsync({
                   ...caseInput,
-                  area: caseInput.area || lead?.area || '',
-                })
-                if (!expediente) throw new Error('No se pudo abrir el expediente.')
-                toast.success('Expediente en CASEWORK.')
+                  area: caseInput.area || lead?.area || "",
+                });
+                if (!expediente) throw new Error("No se pudo abrir el expediente.");
+                toast.success("Expediente en CASEWORK.");
                 await navigate({
-                  to: '/expedientes/$id',
+                  to: "/expedientes/$id",
                   params: { id: expediente.id },
-                })
+                });
               }}
             />
           ))}
         </div>
       </section>
-    )
+    );
   }
 }
 
@@ -544,63 +547,63 @@ export function OnboardingCard({
   naturaleza = null,
   proximaReferencia = null,
 }: {
-  firmId?: string | undefined
-  naturaleza?: NaturalezaAsunto | null
-  proximaReferencia?: string | null
-  item: OnboardingPersistido
-  eventos: EventoOnboardingPersistido[]
-  actorNames: Map<string, string>
-  lawyerNames: Map<string, string>
-  contacto?: ContactoPersistido | undefined
-  responsableNombre?: string | undefined
-  pending: boolean
+  firmId?: string | undefined;
+  naturaleza?: NaturalezaAsunto | null;
+  proximaReferencia?: string | null;
+  item: OnboardingPersistido;
+  eventos: EventoOnboardingPersistido[];
+  actorNames: Map<string, string>;
+  lawyerNames: Map<string, string>;
+  contacto?: ContactoPersistido | undefined;
+  responsableNombre?: string | undefined;
+  pending: boolean;
   onAction: (
-    accion: 'payment_confirmed' | 'formal_start_scheduled' | 'formal_start_completed',
+    accion: "payment_confirmed" | "formal_start_scheduled" | "formal_start_completed",
     payload?: {
-      fecha?: string
-      programado?: string
-      modalidad?: string
-      cobro?: DatosCobroProvisiones
+      fecha?: string;
+      programado?: string;
+      modalidad?: string;
+      cobro?: DatosCobroProvisiones;
     },
-  ) => Promise<unknown>
-  onNextAction: (value: string) => Promise<unknown>
-  onCommunication: (tipo: 'email_draft' | 'phone_call', resumen: string) => Promise<unknown>
+  ) => Promise<unknown>;
+  onNextAction: (value: string) => Promise<unknown>;
+  onCommunication: (tipo: "email_draft" | "phone_call", resumen: string) => Promise<unknown>;
   onTask: (
-    tipo: 'Tarea' | 'Recordatorio',
+    tipo: "Tarea" | "Recordatorio",
     titulo: string,
     vencimiento: string | null,
-  ) => Promise<unknown>
+  ) => Promise<unknown>;
   onOpenCase: (input: {
-    onboardingId: string
-    versionEsperada: number
-    titulo: string
-    area: string
-    tipoAsunto: string
-    naturaleza: 'judicial' | 'extrajudicial'
-    prioridad: 'low' | 'medium' | 'high'
-    responsableId: string | null
-    siguienteAccion: string
-    dondeEstamos: string
-    motivoNaturaleza?: string
-  }) => Promise<void>
+    onboardingId: string;
+    versionEsperada: number;
+    titulo: string;
+    area: string;
+    tipoAsunto: string;
+    naturaleza: "judicial" | "extrajudicial";
+    prioridad: "low" | "medium" | "high";
+    responsableId: string | null;
+    siguienteAccion: string;
+    dondeEstamos: string;
+    motivoNaturaleza?: string;
+  }) => Promise<void>;
 }) {
-  const days = diasEnFase(item.cambioFase)
+  const days = diasEnFase(item.cambioFase);
   const details =
-    item.fase === 'proforma'
+    item.fase === "proforma"
       ? item.proformaEnviada
         ? `Proforma enviada: ${date(item.proformaEnviada)}`
-        : 'Proforma pendiente de envío'
-      : item.fase === 'payment'
+        : "Proforma pendiente de envío"
+      : item.fase === "payment"
         ? `Pago confirmado: ${date(item.pagoConfirmado)}`
-        : item.fase === 'formal_start'
+        : item.fase === "formal_start"
           ? `Inicio previsto: ${date(item.inicioProgramado)}`
-          : `Finalizado: ${date(item.inicioRealizado)}`
+          : `Finalizado: ${date(item.inicioRealizado)}`;
   // The database still writes «Programar inicio formal» when the payment is confirmed, but the
   // formal start step was retired: the next step is opening the case.
   const nextStep =
-    !item.expedienteId && item.fase === 'payment' && item.siguienteAccion === LEGACY_NEXT_ACTION
-      ? 'Abrir expediente'
-      : item.siguienteAccion || PROXIMO_PASO[item.fase]
+    !item.expedienteId && item.fase === "payment" && item.siguienteAccion === LEGACY_NEXT_ACTION
+      ? "Abrir expediente"
+      : item.siguienteAccion || PROXIMO_PASO[item.fase];
   return (
     <Card className="fase-tarjeta bg-card overflow-hidden shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
       <CardContent className="space-y-3 p-3.5">
@@ -609,7 +612,7 @@ export function OnboardingCard({
             {item.referencia}
           </span>
           <Badge className="fase-chip shrink-0 border text-[11px]">
-            {days === null ? '—' : `${days} d`}
+            {days === null ? "—" : `${days} d`}
           </Badge>
         </div>
         <div>
@@ -623,9 +626,9 @@ export function OnboardingCard({
           <p className="text-muted-foreground mt-0.5 line-clamp-2 text-sm">{item.asunto}</p>
           <Badge
             variant="outline"
-            className={`mt-1.5 text-[10px] ${hitoOnboarding(item) === 'expediente_sin_pago' ? 'border-warning/60 bg-warning/15 text-foreground font-semibold' : ''}`}
+            className={`mt-1.5 text-[10px] ${hitoOnboarding(item) === "expediente_sin_pago" ? "border-warning/60 bg-warning/15 text-foreground font-semibold" : ""}`}
           >
-            {hitoOnboarding(item) === 'expediente_sin_pago' ? '⚠ ' : ''}
+            {hitoOnboarding(item) === "expediente_sin_pago" ? "⚠ " : ""}
             {HITO_ONBOARDING_LABEL[hitoOnboarding(item)]}
           </Badge>
         </div>
@@ -637,7 +640,7 @@ export function OnboardingCard({
             </span>
           </p>
           <p className="flex items-center justify-between gap-2">
-            <span>Presupuesto: {item.presupuestoReferencia ?? '—'}</span>
+            <span>Presupuesto: {item.presupuestoReferencia ?? "—"}</span>
             <span className="text-foreground shrink-0 font-medium">
               {currency(item.importePresupuesto)}
             </span>
@@ -646,7 +649,7 @@ export function OnboardingCard({
             <CalendarClock className="mt-1 size-3 shrink-0" aria-hidden="true" />
             <span>{details}</span>
           </p>
-          {item.fase === 'payment' || item.fase === 'formal_start' ? (
+          {item.fase === "payment" || item.fase === "formal_start" ? (
             <p>Modalidad: {MODALIDAD_LABEL[item.modalidad]}</p>
           ) : null}
         </div>
@@ -668,20 +671,20 @@ export function OnboardingCard({
             </p>
             {eventos.slice(0, 3).map((event) => (
               <p key={event.id} className="text-muted-foreground text-xs leading-5">
-                {onboardingEventLabel(event.tipo, event.datos)} · {dateTime(event.creadoEn)} · Por{' '}
+                {onboardingEventLabel(event.tipo, event.datos)} · {dateTime(event.creadoEn)} · Por{" "}
                 {event.actorId
-                  ? (actorNames.get(event.actorId) ?? 'Usuario del despacho')
-                  : 'Sistema'}
+                  ? (actorNames.get(event.actorId) ?? "Usuario del despacho")
+                  : "Sistema"}
               </p>
             ))}
           </div>
         ) : null}
-        {item.fase === 'proforma' ? (
+        {item.fase === "proforma" ? (
           <PaymentDialog
             pending={pending}
             onConfirm={async (fecha, cobro, files) => {
               if (files.length) {
-                if (!firmId) throw new Error('No hay un despacho activo para subir justificantes.')
+                if (!firmId) throw new Error("No hay un despacho activo para subir justificantes.");
                 await uploadPaymentEvidence({
                   firmId,
                   contactId: item.contactoId,
@@ -689,11 +692,11 @@ export function OnboardingCard({
                   opportunityId: item.oportunidadId,
                   paymentDate: fecha,
                   files,
-                })
+                });
               }
-              const updated = (await onAction('payment_confirmed', { fecha, cobro })) as
+              const updated = (await onAction("payment_confirmed", { fecha, cobro })) as
                 | OnboardingPersistido
-                | undefined
+                | undefined;
               if (updated?.pagoConfirmado && !updated.expedienteId) {
                 if (naturalezaDefinitiva(naturaleza)) {
                   try {
@@ -701,26 +704,26 @@ export function OnboardingCard({
                       onboardingId: updated.id,
                       versionEsperada: updated.version,
                       titulo: updated.asunto,
-                      area: '',
-                      tipoAsunto: '',
+                      area: "",
+                      tipoAsunto: "",
                       naturaleza,
-                      prioridad: 'medium',
+                      prioridad: "medium",
                       responsableId: updated.responsableId,
-                      siguienteAccion: 'Asumir responsabilidad del expediente',
-                      dondeEstamos: 'Pago de la provisión confirmado',
-                    })
+                      siguienteAccion: "Asumir responsabilidad del expediente",
+                      dondeEstamos: "Pago de la provisión confirmado",
+                    });
                   } catch (error) {
                     toast.warning(
-                      `Pago confirmado, pero el expediente no se abrió automáticamente: ${error instanceof Error ? error.message : ''}`,
-                    )
+                      `Pago confirmado, pero el expediente no se abrió automáticamente: ${error instanceof Error ? error.message : ""}`,
+                    );
                   }
                 } else {
                   toast.warning(
-                    'Pago confirmado. Define la naturaleza del asunto en el Lead para abrir CASEWORK.',
-                  )
+                    "Pago confirmado. Define la naturaleza del asunto en el Lead para abrir CASEWORK.",
+                  );
                 }
               }
-              return updated
+              return updated;
             }}
           />
         ) : firmId && item.pagoConfirmado ? (
@@ -738,12 +741,12 @@ export function OnboardingCard({
           <Link
             to="/expedientes/$id"
             params={{ id: item.expedienteId }}
-            className={buttonVariants({ variant: 'outline', className: 'w-full gap-2' })}
+            className={buttonVariants({ variant: "outline", className: "w-full gap-2" })}
           >
             <FolderOpen className="h-4 w-4" />
             Ver expediente
           </Link>
-        ) : item.fase === 'proforma' ? null : (
+        ) : item.fase === "proforma" ? null : (
           <OpenCaseDialog
             item={item}
             pending={pending}
@@ -766,9 +769,9 @@ export function OnboardingCard({
                       to="/oportunidades/$id"
                       params={{ id: item.oportunidadId }}
                       className={buttonVariants({
-                        variant: 'ghost',
-                        size: 'icon-sm',
-                        className: 'size-8',
+                        variant: "ghost",
+                        size: "icon-sm",
+                        className: "size-8",
                       })}
                       aria-label="Ver Lead"
                     >
@@ -779,7 +782,7 @@ export function OnboardingCard({
                 </Tooltip>
               </TooltipProvider>
             ) : null}
-            {!item.expedienteId && item.fase === 'proforma' ? (
+            {!item.expedienteId && item.fase === "proforma" ? (
               <OpenCaseDialog
                 item={item}
                 pending={pending}
@@ -810,7 +813,7 @@ export function OnboardingCard({
         </div>
       </CardContent>
     </Card>
-  )
+  );
 }
 
 export function CreateOnboardingDialog({
@@ -820,62 +823,62 @@ export function CreateOnboardingDialog({
   pending,
   onCreate,
 }: {
-  oportunidades: OportunidadResumen[]
-  contactosPorId: Map<string, ContactoPersistido>
-  miembros: MiembroDespacho[]
-  pending: boolean
+  oportunidades: OportunidadResumen[];
+  contactosPorId: Map<string, ContactoPersistido>;
+  miembros: MiembroDespacho[];
+  pending: boolean;
   onCreate: (input: {
-    contactoId: string
-    oportunidadId: string
-    asunto: string
-    presupuestoReferencia: string
-    importePresupuesto: number | null
-    responsableId: string | null
-    proformaEnviada: string | null
-    siguienteAccion: string
-  }) => Promise<unknown>
+    contactoId: string;
+    oportunidadId: string;
+    asunto: string;
+    presupuestoReferencia: string;
+    importePresupuesto: number | null;
+    responsableId: string | null;
+    proformaEnviada: string | null;
+    siguienteAccion: string;
+  }) => Promise<unknown>;
 }) {
-  const [open, setOpen] = useState(false)
-  const [opportunityId, setOpportunityId] = useState('')
-  const [asunto, setAsunto] = useState('')
-  const [responsableId, setResponsableId] = useState<string | null>(null)
-  const selected = oportunidades.find((item) => item.id === opportunityId)
+  const [open, setOpen] = useState(false);
+  const [opportunityId, setOpportunityId] = useState("");
+  const [asunto, setAsunto] = useState("");
+  const [responsableId, setResponsableId] = useState<string | null>(null);
+  const selected = oportunidades.find((item) => item.id === opportunityId);
   const proposedResponsable = miembros.some((member) => member.id === selected?.asignadoId)
-    ? (selected?.asignadoId ?? '')
-    : ''
+    ? (selected?.asignadoId ?? "")
+    : "";
   const selectOpportunity = (id: string) => {
-    setOpportunityId(id)
-    const opportunity = oportunidades.find((item) => item.id === id)
-    setAsunto(opportunity?.titulo ?? '')
-    setResponsableId(null)
-  }
+    setOpportunityId(id);
+    const opportunity = oportunidades.find((item) => item.id === id);
+    setAsunto(opportunity?.titulo ?? "");
+    setResponsableId(null);
+  };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     if (!selected) {
-      toast.error('Selecciona el Lead asociado.')
-      return
+      toast.error("Selecciona el Lead asociado.");
+      return;
     }
     try {
       await onCreate({
         contactoId: selected.contactoId,
         oportunidadId: selected.id,
         asunto,
-        presupuestoReferencia: text(form, 'presupuesto'),
-        importePresupuesto: nullableNumber(text(form, 'importe')),
-        responsableId: text(form, 'responsable') || null,
-        proformaEnviada: text(form, 'proforma'),
-        siguienteAccion: text(form, 'accion'),
-      })
-      toast.success('Onboarding iniciado con la proforma enviada.')
-      setOpen(false)
-      setOpportunityId('')
-      setAsunto('')
-      setResponsableId(null)
+        presupuestoReferencia: text(form, "presupuesto"),
+        importePresupuesto: nullableNumber(text(form, "importe")),
+        responsableId: text(form, "responsable") || null,
+        proformaEnviada: text(form, "proforma"),
+        siguienteAccion: text(form, "accion"),
+      });
+      toast.success("Onboarding iniciado con la proforma enviada.");
+      setOpen(false);
+      setOpportunityId("");
+      setAsunto("");
+      setResponsableId(null);
     } catch (error) {
-      toast.error(onboardingErrorMessage(error))
+      toast.error(onboardingErrorMessage(error));
     }
-  }
+  };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -922,7 +925,7 @@ export function CreateOnboardingDialog({
                   value={opportunityId}
                   onChange={(event) => selectOpportunity(event.target.value)}
                   options={[
-                    ['', 'Selecciona un Lead'],
+                    ["", "Selecciona un Lead"],
                     ...oportunidades.map((item) => [
                       item.id,
                       `${item.referencia} · ${item.titulo}`,
@@ -934,7 +937,7 @@ export function CreateOnboardingDialog({
                 />
                 <div className="bg-muted/40 space-y-1.5 rounded-lg border px-3 py-2.5 text-sm">
                   <span className="font-medium">Contacto asociado</span>
-                  <p>{selected ? contactName(contactosPorId.get(selected.contactoId)) : '—'}</p>
+                  <p>{selected ? contactName(contactosPorId.get(selected.contactoId)) : "—"}</p>
                   <p className="text-muted-foreground text-xs">
                     Se completa automáticamente al seleccionar el Lead.
                   </p>
@@ -987,7 +990,7 @@ export function CreateOnboardingDialog({
                   select
                   value={responsableId ?? proposedResponsable}
                   onChange={(event) => setResponsableId(event.target.value)}
-                  options={[['', 'Sin asignar'], ...miembros.map((item) => [item.id, item.nombre])]}
+                  options={[["", "Sin asignar"], ...miembros.map((item) => [item.id, item.nombre])]}
                   helper="Se propone el responsable del Lead si está disponible; puedes cambiarlo."
                   optional
                 />
@@ -1007,14 +1010,14 @@ export function CreateOnboardingDialog({
                 El registro quedará en la fase «Proforma enviada».
               </p>
               <Button type="submit" disabled={pending}>
-                {pending ? 'Registrando…' : 'Registrar proforma'}
+                {pending ? "Registrando…" : "Registrar proforma"}
               </Button>
             </DialogFooter>
           </form>
         )}
       </DialogContent>
     </Dialog>
-  )
+  );
 }
 
 function NextActionDialog({
@@ -1022,9 +1025,9 @@ function NextActionDialog({
   pending,
   onSave,
 }: {
-  item: OnboardingPersistido
-  pending: boolean
-  onSave: (value: string) => Promise<unknown>
+  item: OnboardingPersistido;
+  pending: boolean;
+  onSave: (value: string) => Promise<unknown>;
 }) {
   return (
     <SmallDialog
@@ -1035,7 +1038,7 @@ function NextActionDialog({
       }
       title="Definir siguiente acción"
       pending={pending}
-      onSubmit={async (form) => onSave(text(form, 'accion'))}
+      onSubmit={async (form) => onSave(text(form, "accion"))}
     >
       <Field
         label="Siguiente acción"
@@ -1044,17 +1047,17 @@ function NextActionDialog({
         placeholder={PROXIMO_PASO[item.fase]}
       />
     </SmallDialog>
-  )
+  );
 }
 
 function PaymentDialog({
   pending,
   onConfirm,
 }: {
-  pending: boolean
-  onConfirm: (date: string, cobro: DatosCobroProvisiones, files: File[]) => Promise<unknown>
+  pending: boolean;
+  onConfirm: (date: string, cobro: DatosCobroProvisiones, files: File[]) => Promise<unknown>;
 }) {
-  const [files, setFiles] = useState<File[]>([])
+  const [files, setFiles] = useState<File[]>([]);
   return (
     <SmallDialog
       trigger={
@@ -1071,24 +1074,24 @@ function PaymentDialog({
       pending={pending}
       primary="Confirmar pago"
       onSubmit={async (form) => {
-        const importe = Number(text(form, 'importe'))
-        const metodo = text(form, 'metodo')
+        const importe = Number(text(form, "importe"));
+        const metodo = text(form, "metodo");
         if (
           !Number.isFinite(importe) ||
           importe <= 0 ||
           !METODOS_COBRO.some((item) => item === metodo)
         )
-          throw new Error('Indica un importe válido y un medio de pago.')
+          throw new Error("Indica un importe válido y un medio de pago.");
         await onConfirm(
-          text(form, 'fecha'),
+          text(form, "fecha"),
           {
             importe,
-            metodo: metodo as DatosCobroProvisiones['metodo'],
-            referencia: text(form, 'referencia').trim(),
+            metodo: metodo as DatosCobroProvisiones["metodo"],
+            referencia: text(form, "referencia").trim(),
           },
           files,
-        )
-        setFiles([])
+        );
+        setFiles([]);
       }}
     >
       <p className="text-muted-foreground text-xs">
@@ -1124,7 +1127,7 @@ function PaymentDialog({
       />
       <PaymentEvidencePicker files={files} onChange={setFiles} disabled={pending} />
     </SmallDialog>
-  )
+  );
 }
 
 function CommunicationDialog({
@@ -1133,13 +1136,13 @@ function CommunicationDialog({
   pending,
   onSave,
 }: {
-  type: 'email_draft' | 'phone_call'
-  item: OnboardingPersistido
-  pending: boolean
-  onSave: (type: 'email_draft' | 'phone_call', summary: string) => Promise<unknown>
+  type: "email_draft" | "phone_call";
+  item: OnboardingPersistido;
+  pending: boolean;
+  onSave: (type: "email_draft" | "phone_call", summary: string) => Promise<unknown>;
 }) {
-  const email = type === 'email_draft'
-  const label = email ? 'Registrar borrador de email' : 'Registrar llamada'
+  const email = type === "email_draft";
+  const label = email ? "Registrar borrador de email" : "Registrar llamada";
   return (
     <SmallDialog
       trigger={
@@ -1153,23 +1156,23 @@ function CommunicationDialog({
       }
       title={label}
       pending={pending}
-      primary={email ? 'Guardar borrador' : 'Registrar llamada'}
-      onSubmit={(form) => onSave(type, text(form, 'resumen'))}
+      primary={email ? "Guardar borrador" : "Registrar llamada"}
+      onSubmit={(form) => onSave(type, text(form, "resumen"))}
     >
       <p className="text-muted-foreground text-sm">
         {email
-          ? 'Se registra un borrador interno; no se enviará ningún email desde esta pantalla.'
-          : 'Deja constancia del resultado de la conversación.'}
+          ? "Se registra un borrador interno; no se enviará ningún email desde esta pantalla."
+          : "Deja constancia del resultado de la conversación."}
       </p>
       <TextField
-        label={email ? 'Asunto o resumen' : 'Resumen de la llamada'}
+        label={email ? "Asunto o resumen" : "Resumen de la llamada"}
         name="resumen"
         defaultValue={`${item.referencia} · `}
         required
         multiline
       />
     </SmallDialog>
-  )
+  );
 }
 
 function TaskDialog({
@@ -1178,20 +1181,20 @@ function TaskDialog({
   pending,
   onSave,
 }: {
-  type: 'Tarea' | 'Recordatorio'
-  item: OnboardingPersistido
-  pending: boolean
-  onSave: (type: 'Tarea' | 'Recordatorio', title: string, due: string | null) => Promise<unknown>
+  type: "Tarea" | "Recordatorio";
+  item: OnboardingPersistido;
+  pending: boolean;
+  onSave: (type: "Tarea" | "Recordatorio", title: string, due: string | null) => Promise<unknown>;
 }) {
-  const label = type === 'Tarea' ? 'Crear tarea' : 'Crear recordatorio'
-  const session = useAuthSession()
-  const membership = useActiveMembership(session.user?.id)
-  const [titleValue, setTitleValue] = useState(`${PROXIMO_PASO[item.fase]} · ${item.asunto}`)
+  const label = type === "Tarea" ? "Crear tarea" : "Crear recordatorio";
+  const session = useAuthSession();
+  const membership = useActiveMembership(session.user?.id);
+  const [titleValue, setTitleValue] = useState(`${PROXIMO_PASO[item.fase]} · ${item.asunto}`);
   return (
     <SmallDialog
       trigger={
         <OnboardingIconButton label={label}>
-          {type === 'Tarea' ? (
+          {type === "Tarea" ? (
             <ListPlus className="size-3.5" aria-hidden="true" />
           ) : (
             <Bell className="size-3.5" aria-hidden="true" />
@@ -1204,8 +1207,8 @@ function TaskDialog({
       onSubmit={(form) =>
         onSave(
           type,
-          text(form, 'titulo'),
-          text(form, 'vence') ? `${text(form, 'vence')}T09:00:00` : null,
+          text(form, "titulo"),
+          text(form, "vence") ? `${text(form, "vence")}T09:00:00` : null,
         )
       }
     >
@@ -1223,7 +1226,7 @@ function TaskDialog({
       <Field label="Fecha prevista" name="vence" type="date" />
       <p className="text-muted-foreground text-xs">La tarea quedará vinculada al Lead asociado.</p>
     </SmallDialog>
-  )
+  );
 }
 
 function OpenCaseDialog({
@@ -1235,25 +1238,25 @@ function OpenCaseDialog({
   proximaReferencia = null,
   miembros = new Map<string, string>(),
 }: {
-  miembros?: Map<string, string>
-  sinProvision?: boolean
-  proximaReferencia?: string | null
-  naturaleza?: NaturalezaAsunto | null
-  item: OnboardingPersistido
-  pending: boolean
+  miembros?: Map<string, string>;
+  sinProvision?: boolean;
+  proximaReferencia?: string | null;
+  naturaleza?: NaturalezaAsunto | null;
+  item: OnboardingPersistido;
+  pending: boolean;
   onOpen: (input: {
-    onboardingId: string
-    versionEsperada: number
-    titulo: string
-    area: string
-    tipoAsunto: string
-    naturaleza: 'judicial' | 'extrajudicial'
-    prioridad: 'low' | 'medium' | 'high'
-    responsableId: string | null
-    siguienteAccion: string
-    dondeEstamos: string
-    motivoNaturaleza?: string
-  }) => Promise<void>
+    onboardingId: string;
+    versionEsperada: number;
+    titulo: string;
+    area: string;
+    tipoAsunto: string;
+    naturaleza: "judicial" | "extrajudicial";
+    prioridad: "low" | "medium" | "high";
+    responsableId: string | null;
+    siguienteAccion: string;
+    dondeEstamos: string;
+    motivoNaturaleza?: string;
+  }) => Promise<void>;
 }) {
   return (
     <SmallDialog
@@ -1274,34 +1277,35 @@ function OpenCaseDialog({
       }
       title={
         sinProvision
-          ? 'Iniciar sin provisión (excepción autorizada por el abogado)'
-          : 'Abrir expediente (pago de la provisión confirmado)'
+          ? "Iniciar sin provisión (excepción autorizada por el abogado)"
+          : "Abrir expediente (pago de la provisión confirmado)"
       }
       pending={pending}
       primary="Abrir expediente"
       onSubmit={async (form) => {
-        const motivo = text(form, 'motivoSinProvision')
-        const detalle = text(form, 'detalleSinProvision')
-        if (sinProvision && !motivo) throw new Error('Indica el motivo para iniciar sin provisión.')
+        const motivo = text(form, "motivoSinProvision");
+        const detalle = text(form, "detalleSinProvision");
+        if (sinProvision && !motivo)
+          throw new Error("Indica el motivo para iniciar sin provisión.");
         return onOpen({
           onboardingId: item.id,
           versionEsperada: item.version,
-          titulo: text(form, 'titulo'),
-          area: '',
-          tipoAsunto: '',
-          naturaleza: (naturalezaDefinitiva(naturaleza) ? naturaleza : text(form, 'naturaleza')) as
-            | 'judicial'
-            | 'extrajudicial',
+          titulo: text(form, "titulo"),
+          area: "",
+          tipoAsunto: "",
+          naturaleza: (naturalezaDefinitiva(naturaleza) ? naturaleza : text(form, "naturaleza")) as
+            | "judicial"
+            | "extrajudicial",
           ...(!naturalezaDefinitiva(naturaleza)
-            ? { motivoNaturaleza: text(form, 'motivoNaturaleza') }
+            ? { motivoNaturaleza: text(form, "motivoNaturaleza") }
             : {}),
-          prioridad: text(form, 'prioridad') as 'low' | 'medium' | 'high',
-          responsableId: text(form, 'responsable') || null,
-          siguienteAccion: '',
+          prioridad: text(form, "prioridad") as "low" | "medium" | "high",
+          responsableId: text(form, "responsable") || null,
+          siguienteAccion: "",
           dondeEstamos: sinProvision
-            ? `Inicio sin provisión autorizado: ${motivo}${detalle ? ` — ${detalle}` : ''}`
-            : 'Pago de la provisión confirmado',
-        })
+            ? `Inicio sin provisión autorizado: ${motivo}${detalle ? ` — ${detalle}` : ""}`
+            : "Pago de la provisión confirmado",
+        });
       }}
     >
       {proximaReferencia ? (
@@ -1317,8 +1321,8 @@ function OpenCaseDialog({
       ) : null}
       <p className="text-muted-foreground text-sm">
         {sinProvision
-          ? 'El expediente se abrirá en CASEWORK antes de recibir la provisión. El motivo quedará registrado y la proforma seguirá pendiente de cobro.'
-          : 'Se creará un expediente y quedará vinculado al onboarding de forma atómica.'}
+          ? "El expediente se abrirá en CASEWORK antes de recibir la provisión. El motivo quedará registrado y la proforma seguirá pendiente de cobro."
+          : "Se creará un expediente y quedará vinculado al onboarding de forma atómica."}
       </p>
       {sinProvision ? (
         <>
@@ -1328,11 +1332,11 @@ function OpenCaseDialog({
             label="Motivo"
             name="motivoSinProvision"
             options={[
-              ['', 'Selecciona…'],
-              ['Urgencia procesal o plazo inminente', 'Urgencia procesal o plazo inminente'],
-              ['Cliente habitual de confianza', 'Cliente habitual de confianza'],
-              ['Interés comercial', 'Interés comercial'],
-              ['Otro', 'Otro'],
+              ["", "Selecciona…"],
+              ["Urgencia procesal o plazo inminente", "Urgencia procesal o plazo inminente"],
+              ["Cliente habitual de confianza", "Cliente habitual de confianza"],
+              ["Interés comercial", "Interés comercial"],
+              ["Otro", "Otro"],
             ]}
           />
           <Field label="Detalle del motivo" name="detalleSinProvision" />
@@ -1348,23 +1352,23 @@ function OpenCaseDialog({
         select
         label="Abogado responsable"
         name="responsable"
-        defaultValue={item.responsableId ?? ''}
+        defaultValue={item.responsableId ?? ""}
         options={[
-          ['', 'Sin asignar'],
+          ["", "Sin asignar"],
           ...[...miembros.entries()].map(([id, name]) => [id, name] as [string, string]),
         ]}
         helper="Lleva el asunto desde el inicio. Si más adelante cambia, usa «Traspasar expediente»."
       />
       {naturalezaDefinitiva(naturaleza) ? (
         <p className="text-sm">
-          Naturaleza heredada del Lead:{' '}
+          Naturaleza heredada del Lead:{" "}
           <strong>{NATURALEZA_LABEL[naturaleza].toUpperCase()} · PARA INICIAR</strong>
         </p>
       ) : (
         <>
           <p className="border-warning/40 bg-warning/10 rounded-md border px-3 py-2 text-sm">
-            La naturaleza del asunto está{' '}
-            {naturaleza ? 'pendiente de determinar' : 'sin clasificar'}. Para entrar en CASEWORK
+            La naturaleza del asunto está{" "}
+            {naturaleza ? "pendiente de determinar" : "sin clasificar"}. Para entrar en CASEWORK
             debe ser definitiva; el cambio quedará registrado en el Lead.
           </p>
           <Field
@@ -1373,9 +1377,9 @@ function OpenCaseDialog({
             label="Naturaleza definitiva"
             name="naturaleza"
             options={[
-              ['', 'Selecciona…'],
-              ['extrajudicial', 'Extrajudicial'],
-              ['judicial', 'Judicial'],
+              ["", "Selecciona…"],
+              ["extrajudicial", "Extrajudicial"],
+              ["judicial", "Judicial"],
             ]}
           />
           {naturaleza ? (
@@ -1388,13 +1392,13 @@ function OpenCaseDialog({
         label="Prioridad"
         name="prioridad"
         options={[
-          ['medium', 'Media'],
-          ['high', 'Alta'],
-          ['low', 'Baja'],
+          ["medium", "Media"],
+          ["high", "Alta"],
+          ["low", "Baja"],
         ]}
       />
     </SmallDialog>
-  )
+  );
 }
 
 /** Icon-only action from @doscientos/ui: accessible name plus tooltip, sized for the card footer. */
@@ -1405,38 +1409,38 @@ function OnboardingIconButton({
   ...props
 }: ComponentProps<typeof IconButton>) {
   return (
-    <IconButton label={label} variant="ghost" className={cn('size-8', className)} {...props}>
+    <IconButton label={label} variant="ghost" className={cn("size-8", className)} {...props}>
       {children}
     </IconButton>
-  )
+  );
 }
 
 function SmallDialog({
   trigger,
   title,
-  primary = 'Guardar',
+  primary = "Guardar",
   pending,
   children,
   onSubmit,
 }: {
-  trigger: ReactNode
-  title: string
-  primary?: string
-  pending: boolean
-  children: ReactNode
-  onSubmit: (form: FormData) => Promise<unknown>
+  trigger: ReactNode;
+  title: string;
+  primary?: string;
+  pending: boolean;
+  children: ReactNode;
+  onSubmit: (form: FormData) => Promise<unknown>;
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+    event.preventDefault();
     try {
-      await onSubmit(new FormData(event.currentTarget))
-      toast.success('Cambios guardados.')
-      setOpen(false)
+      await onSubmit(new FormData(event.currentTarget));
+      toast.success("Cambios guardados.");
+      setOpen(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudieron guardar los cambios.')
+      toast.error(error instanceof Error ? error.message : "No se pudieron guardar los cambios.");
     }
-  }
+  };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
@@ -1447,12 +1451,12 @@ function SmallDialog({
         <form className="space-y-3" onSubmit={(event) => void submit(event)}>
           {children}
           <Button type="submit" disabled={pending}>
-            {pending ? 'Guardando…' : primary}
+            {pending ? "Guardando…" : primary}
           </Button>
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }
 
 function Field({
@@ -1465,29 +1469,29 @@ function Field({
   className,
   ...props
 }: {
-  label: string
-  name: string
-  select?: boolean
-  options?: string[][]
-  helper?: string
-  optional?: boolean
-  className?: string
-  value?: string
-  onChange?: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void
-  type?: string
-  defaultValue?: string
-  placeholder?: string
-  required?: boolean
-  min?: string
-  step?: string
-  maxLength?: number
+  label: string;
+  name: string;
+  select?: boolean;
+  options?: string[][];
+  helper?: string;
+  optional?: boolean;
+  className?: string;
+  value?: string;
+  onChange?: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
+  type?: string;
+  defaultValue?: string;
+  placeholder?: string;
+  required?: boolean;
+  min?: string;
+  step?: string;
+  maxLength?: number;
 }) {
-  const helpId = helper ? `onboarding-${name}-help` : undefined
+  const helpId = helper ? `onboarding-${name}-help` : undefined;
   return (
-    <div className={`space-y-1.5 ${className ?? ''}`}>
+    <div className={`space-y-1.5 ${className ?? ""}`}>
       <Label htmlFor={`onboarding-${name}`}>
         {label}
-        {props.required ? ' *' : optional ? ' (Opcional)' : ''}
+        {props.required ? " *" : optional ? " (Opcional)" : ""}
       </Label>
       {select ? (
         <select
@@ -1512,7 +1516,7 @@ function Field({
         </p>
       ) : null}
     </div>
-  )
+  );
 }
 
 function TextField({
@@ -1521,11 +1525,11 @@ function TextField({
   multiline,
   ...props
 }: {
-  label: string
-  name: string
-  multiline?: boolean
-  defaultValue?: string
-  required?: boolean
+  label: string;
+  name: string;
+  multiline?: boolean;
+  defaultValue?: string;
+  required?: boolean;
 }) {
   return (
     <div className="space-y-1">
@@ -1536,7 +1540,7 @@ function TextField({
         <Input id={`onboarding-${name}`} name={name} {...props} />
       )}
     </div>
-  )
+  );
 }
 
 function OnboardingList({
@@ -1544,9 +1548,9 @@ function OnboardingList({
   contactosPorId,
   miembrosPorId,
 }: {
-  items: OnboardingPersistido[]
-  contactosPorId: Map<string, ContactoPersistido>
-  miembrosPorId: Map<string, string>
+  items: OnboardingPersistido[];
+  contactosPorId: Map<string, ContactoPersistido>;
+  miembrosPorId: Map<string, string>;
 }) {
   return (
     <div className="bg-card divide-y rounded-lg border">
@@ -1561,18 +1565,18 @@ function OnboardingList({
           <div className="text-muted-foreground text-sm">
             {nombreResponsableOnboarding(
               item.responsableId,
-              miembrosPorId.get(item.responsableId ?? ''),
+              miembrosPorId.get(item.responsableId ?? ""),
             )}
           </div>
           <Badge variant="secondary">{FASE_ONBOARDING_LABEL[item.fase]}</Badge>
         </div>
       ))}
     </div>
-  )
+  );
 }
 
 function nombreResponsableOnboarding(id: string | null, nombre: string | undefined) {
-  return nombre ?? (id ? 'Responsable no disponible' : 'Sin responsable')
+  return nombre ?? (id ? "Responsable no disponible" : "Sin responsable");
 }
 
 function EmptyOnboarding({ hasOnboardings }: { hasOnboardings: boolean }) {
@@ -1580,22 +1584,22 @@ function EmptyOnboarding({ hasOnboardings }: { hasOnboardings: boolean }) {
     <div className="border-border bg-card mt-2 rounded-xl border border-dashed px-6 py-14 text-center">
       <ClipboardCheck className="text-muted-foreground mx-auto h-8 w-8" />
       <h2 className="mt-3 font-serif text-lg font-semibold">
-        {hasOnboardings ? 'No hay onboardings con estos filtros' : 'Todavía no hay onboardings'}
+        {hasOnboardings ? "No hay onboardings con estos filtros" : "Todavía no hay onboardings"}
       </h2>
       <p className="text-muted-foreground mx-auto mt-1 max-w-md text-sm">
         {hasOnboardings
-          ? 'Prueba a cambiar los filtros para ver otros registros.'
-          : 'Registra una proforma para no perder el seguimiento de pago y el inicio formal del encargo.'}
+          ? "Prueba a cambiar los filtros para ver otros registros."
+          : "Registra una proforma para no perder el seguimiento de pago y el inicio formal del encargo."}
       </p>
     </div>
-  )
+  );
 }
 
 function text(form: FormData, name: string) {
-  const value = form.get(name)
-  return typeof value === 'string' ? value.trim() : ''
+  const value = form.get(name);
+  return typeof value === "string" ? value.trim() : "";
 }
 function nullableNumber(value: string) {
-  const number = Number(value)
-  return value && Number.isFinite(number) ? number : null
+  const number = Number(value);
+  return value && Number.isFinite(number) ? number : null;
 }

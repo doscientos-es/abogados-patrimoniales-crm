@@ -1,17 +1,17 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from "@tanstack/react-router";
 
-import { Dashboard } from '@/features/dashboard/ui/dashboard'
+import { Dashboard } from "@/features/dashboard/ui/dashboard";
 
-export const Route = createFileRoute('/')({
+export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: 'Panel de inicio — LEX' },
+      { title: "Panel de inicio — LEX" },
       {
-        name: 'description',
-        content: 'Panel general del despacho con tareas, oportunidades, expedientes y cobros.',
+        name: "description",
+        content: "Panel general del despacho con tareas, oportunidades, expedientes y cobros.",
       },
-      { name: 'robots', content: 'noindex, nofollow, noarchive' },
+      { name: "robots", content: "noindex, nofollow, noarchive" },
     ],
   }),
   component: Dashboard,
-})
+});

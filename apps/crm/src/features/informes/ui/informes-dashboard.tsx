@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -8,44 +8,44 @@ import {
   Euro,
   LineChart,
   TrendingUp,
-} from 'lucide-react'
-import { useState } from 'react'
+} from "lucide-react";
+import { useState } from "react";
 
-import { PendingPanel, SectionHeader } from '@/components/common'
-import { useActiveMembership, useAuthSession } from '@/features/auth'
-import { useExpedientesPersistentes, type ExpedientePersistido } from '@/features/expedientes'
-import { formatCurrency, useFacturas, type FacturaPersistida } from '@/features/facturacion'
-import { useTareasPersistentes, type TareaPersistida } from '@/features/tareas'
-import { isOverdue } from '@/shared/lib/time-status'
+import { PendingPanel, SectionHeader } from "@/components/common";
+import { useActiveMembership, useAuthSession } from "@/features/auth";
+import { useExpedientesPersistentes, type ExpedientePersistido } from "@/features/expedientes";
+import { formatCurrency, useFacturas, type FacturaPersistida } from "@/features/facturacion";
+import { useTareasPersistentes, type TareaPersistida } from "@/features/tareas";
+import { isOverdue } from "@/shared/lib/time-status";
 
 type InformesData = {
-  cases: ExpedientePersistido[]
-  invoices: FacturaPersistida[]
-  tasks: TareaPersistida[]
-}
+  cases: ExpedientePersistido[];
+  invoices: FacturaPersistida[];
+  tasks: TareaPersistida[];
+};
 
-type TrendPoint = { label: string; issued: number; collected: number }
-type DistributionItem = { label: string; value: number; color: string }
+type TrendPoint = { label: string; issued: number; collected: number };
+type DistributionItem = { label: string; value: number; color: string };
 
-const COLORS = ['#526e9e', '#65a4a6', '#d49354', '#9b799a', '#7c9b65']
-const CLOSED_INVOICE_STATUSES = ['draft', 'cancelled']
-const openTask = (status: TareaPersistida['estado']) =>
-  !['Completada', 'Cancelada'].includes(status)
-const asMonthKey = (value: string) => value.slice(0, 7)
+const COLORS = ["#526e9e", "#65a4a6", "#d49354", "#9b799a", "#7c9b65"];
+const CLOSED_INVOICE_STATUSES = ["draft", "cancelled"];
+const openTask = (status: TareaPersistida["estado"]) =>
+  !["Completada", "Cancelada"].includes(status);
+const asMonthKey = (value: string) => value.slice(0, 7);
 
 export function buildInformesMetrics({ cases, invoices, tasks }: InformesData, now = new Date()) {
-  const year = now.getFullYear()
+  const year = now.getFullYear();
   const monthKeys = Array.from({ length: 6 }, (_, index) => {
-    const date = new Date(year, now.getMonth() - (5 - index), 1)
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-  })
+    const date = new Date(year, now.getMonth() - (5 - index), 1);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+  });
   const trend: TrendPoint[] = monthKeys.map((key) => {
-    const [monthYearText, monthText] = key.split('-')
-    const monthYear = Number(monthYearText)
-    const month = Number(monthText)
-    const label = new Intl.DateTimeFormat('es-ES', { month: 'short' })
+    const [monthYearText, monthText] = key.split("-");
+    const monthYear = Number(monthYearText);
+    const month = Number(monthText);
+    const label = new Intl.DateTimeFormat("es-ES", { month: "short" })
       .format(new Date(monthYear, month - 1, 1))
-      .replace('.', '')
+      .replace(".", "");
     return {
       label: label.charAt(0).toUpperCase() + label.slice(1),
       issued: invoices
@@ -59,35 +59,35 @@ export function buildInformesMetrics({ cases, invoices, tasks }: InformesData, n
         .flatMap((invoice) => invoice.cobros)
         .filter((payment) => asMonthKey(payment.fecha) === key)
         .reduce((total, payment) => total + payment.importe, 0),
-    }
-  })
-  const activeCases = cases.filter((item) => !item.fechaCierre)
-  const openTasks = tasks.filter((item) => openTask(item.estado))
-  const overdueTasks = openTasks.filter((item) => isOverdue(item.venceEn, now.getTime()))
+    };
+  });
+  const activeCases = cases.filter((item) => !item.fechaCierre);
+  const openTasks = tasks.filter((item) => openTask(item.estado));
+  const overdueTasks = openTasks.filter((item) => isOverdue(item.venceEn, now.getTime()));
   const annualInvoices = invoices.filter(
     (item) => !CLOSED_INVOICE_STATUSES.includes(item.estado) && item.ejercicio === year,
-  )
+  );
   const byArea = activeCases.reduce<Record<string, number>>((result, item) => {
-    const area = item.area.trim() || 'Sin área'
-    result[area] = (result[area] ?? 0) + 1
-    return result
-  }, {})
+    const area = item.area.trim() || "Sin área";
+    result[area] = (result[area] ?? 0) + 1;
+    return result;
+  }, {});
   const distribution: DistributionItem[] = Object.entries(byArea)
     .map(([label, value], index) => ({
       label,
       value,
-      color: COLORS[index % COLORS.length] ?? COLORS[0] ?? '#526e9e',
+      color: COLORS[index % COLORS.length] ?? COLORS[0] ?? "#526e9e",
     }))
     .sort((first, second) => second.value - first.value)
-    .slice(0, 5)
-  const issued = annualInvoices.reduce((total, item) => total + item.importeTotal, 0)
+    .slice(0, 5);
+  const issued = annualInvoices.reduce((total, item) => total + item.importeTotal, 0);
   const collected = invoices
     .flatMap((item) => item.cobros)
     .filter((payment) => new Date(payment.fecha).getFullYear() === year)
-    .reduce((total, payment) => total + payment.importe, 0)
-  const pending = invoices.reduce((total, item) => total + item.importePendiente, 0)
-  const completedTasks = tasks.filter((item) => item.estado === 'Completada').length
-  const execution = tasks.length ? Math.round((completedTasks / tasks.length) * 100) : 0
+    .reduce((total, payment) => total + payment.importe, 0);
+  const pending = invoices.reduce((total, item) => total + item.importePendiente, 0);
+  const completedTasks = tasks.filter((item) => item.estado === "Completada").length;
+  const execution = tasks.length ? Math.round((completedTasks / tasks.length) * 100) : 0;
 
   return {
     year,
@@ -101,38 +101,38 @@ export function buildInformesMetrics({ cases, invoices, tasks }: InformesData, n
     openTasks,
     completedTasks,
     execution,
-    overdueInvoices: invoices.filter((item) => item.estado === 'overdue'),
-  }
+    overdueInvoices: invoices.filter((item) => item.estado === "overdue"),
+  };
 }
 
 export function InformesDashboard() {
-  const session = useAuthSession()
-  const membership = useActiveMembership(session.user?.id)
-  const firmId = membership.data?.firmId
-  const casesQuery = useExpedientesPersistentes(firmId)
-  const invoicesQuery = useFacturas(firmId)
-  const tasksQuery = useTareasPersistentes(firmId)
-  const [reportDate] = useState(() => new Date())
+  const session = useAuthSession();
+  const membership = useActiveMembership(session.user?.id);
+  const firmId = membership.data?.firmId;
+  const casesQuery = useExpedientesPersistentes(firmId);
+  const invoicesQuery = useFacturas(firmId);
+  const tasksQuery = useTareasPersistentes(firmId);
+  const [reportDate] = useState(() => new Date());
 
-  if (session.status === 'loading' || membership.isPending)
+  if (session.status === "loading" || membership.isPending)
     return (
       <PendingPanel title="Cargando informes" description="Preparando la visión del despacho…" />
-    )
-  if (session.status !== 'signed-in' || !firmId)
+    );
+  if (session.status !== "signed-in" || !firmId)
     return (
       <PendingPanel title="Informes no disponibles" description="Necesitas una membresía activa." />
-    )
+    );
   if ([casesQuery, invoicesQuery, tasksQuery].some((query) => query.isPending))
     return (
       <PendingPanel title="Cargando informes" description="Agrupando los datos del despacho…" />
-    )
+    );
   if ([casesQuery, invoicesQuery, tasksQuery].some((query) => query.isError))
     return (
       <PendingPanel
         title="No se pudieron cargar los informes"
         description="Reintenta en unos instantes."
       />
-    )
+    );
 
   const metrics = buildInformesMetrics(
     {
@@ -141,7 +141,7 @@ export function InformesDashboard() {
       tasks: tasksQuery.data ?? [],
     },
     reportDate,
-  )
+  );
 
   return (
     <div className="mx-auto max-w-[1440px] pb-6">
@@ -154,14 +154,14 @@ export function InformesDashboard() {
         <MetricTile
           icon={Euro}
           label="Facturado este año"
-          value={formatCurrency(metrics.issued, 'EUR')}
+          value={formatCurrency(metrics.issued, "EUR")}
           note="Importe emitido"
           tone="info"
         />
         <MetricTile
           icon={TrendingUp}
           label="Cobrado este año"
-          value={formatCurrency(metrics.collected, 'EUR')}
+          value={formatCurrency(metrics.collected, "EUR")}
           note="Cobros registrados"
           tone="success"
         />
@@ -199,7 +199,7 @@ export function InformesDashboard() {
         />
       </section>
     </div>
-  )
+  );
 }
 
 function MetricTile({
@@ -209,18 +209,18 @@ function MetricTile({
   note,
   tone,
 }: {
-  icon: typeof Euro
-  label: string
-  value: string | number
-  note: string
-  tone: 'info' | 'success' | 'neutral' | 'danger'
+  icon: typeof Euro;
+  label: string;
+  value: string | number;
+  note: string;
+  tone: "info" | "success" | "neutral" | "danger";
 }) {
   const tones = {
-    info: 'text-primary',
-    success: 'text-success',
-    neutral: 'text-foreground',
-    danger: 'text-destructive',
-  }
+    info: "text-primary",
+    success: "text-success",
+    neutral: "text-foreground",
+    danger: "text-destructive",
+  };
   return (
     <article className="bg-card min-w-0 rounded-xl border p-4 shadow-sm">
       <div className={`mb-4 flex items-center gap-2 text-xs font-medium ${tones[tone]}`}>
@@ -230,19 +230,19 @@ function MetricTile({
       <p className="font-serif text-2xl font-semibold tabular-nums sm:text-3xl">{value}</p>
       <p className="text-muted-foreground mt-1 text-xs">{note}</p>
     </article>
-  )
+  );
 }
 
 function RevenueChart({ trend, pending }: { trend: TrendPoint[]; pending: number }) {
-  const hasActivity = trend.some((item) => item.issued > 0 || item.collected > 0)
-  const max = Math.max(...trend.flatMap((item) => [item.issued, item.collected]), 1)
-  const points = (key: 'issued' | 'collected') =>
+  const hasActivity = trend.some((item) => item.issued > 0 || item.collected > 0);
+  const max = Math.max(...trend.flatMap((item) => [item.issued, item.collected]), 1);
+  const points = (key: "issued" | "collected") =>
     trend
       .map(
         (item, index) =>
           `${(index / Math.max(trend.length - 1, 1)) * 100},${84 - (item[key] / max) * 68}`,
       )
-      .join(' ')
+      .join(" ");
   return (
     <section className="bg-card rounded-xl border p-5 shadow-sm" aria-labelledby="ritmo-economico">
       <header className="flex items-start justify-between gap-3">
@@ -255,7 +255,7 @@ function RevenueChart({ trend, pending }: { trend: TrendPoint[]; pending: number
           </p>
         </div>
         <p className="text-muted-foreground shrink-0 text-xs">
-          {pending ? `${formatCurrency(pending, 'EUR')} pendiente` : 'Sin saldos pendientes'}
+          {pending ? `${formatCurrency(pending, "EUR")} pendiente` : "Sin saldos pendientes"}
         </p>
       </header>
       {hasActivity ? (
@@ -277,10 +277,10 @@ function RevenueChart({ trend, pending }: { trend: TrendPoint[]; pending: number
                   <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
                 </linearGradient>
               </defs>
-              <path d={`M 0,84 L ${points('issued')} L 100,84 Z`} fill="url(#income-fill)" />
+              <path d={`M 0,84 L ${points("issued")} L 100,84 Z`} fill="url(#income-fill)" />
               <polyline
                 fill="none"
-                points={points('issued')}
+                points={points("issued")}
                 stroke="var(--primary)"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -289,7 +289,7 @@ function RevenueChart({ trend, pending }: { trend: TrendPoint[]; pending: number
               />
               <polyline
                 fill="none"
-                points={points('collected')}
+                points={points("collected")}
                 stroke="var(--success)"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -313,7 +313,7 @@ function RevenueChart({ trend, pending }: { trend: TrendPoint[]; pending: number
         />
       )}
     </section>
-  )
+  );
 }
 
 function ExecutionCard({
@@ -321,9 +321,9 @@ function ExecutionCard({
   total,
   execution,
 }: {
-  completed: number
-  total: number
-  execution: number
+  completed: number;
+  total: number;
+  execution: number;
 }) {
   return (
     <section className="bg-card rounded-xl border p-5 shadow-sm" aria-labelledby="pulso-operativo">
@@ -375,11 +375,11 @@ function ExecutionCard({
         </div>
       ) : null}
     </section>
-  )
+  );
 }
 
 function PortfolioCard({ items, total }: { items: DistributionItem[]; total: number }) {
-  const max = Math.max(...items.map((item) => item.value), 1)
+  const max = Math.max(...items.map((item) => item.value), 1);
   return (
     <section className="bg-card rounded-xl border p-5 shadow-sm" aria-labelledby="cartera-area">
       <header>
@@ -397,7 +397,7 @@ function PortfolioCard({ items, total }: { items: DistributionItem[]; total: num
               <div className="mb-1.5 flex justify-between gap-3 text-xs">
                 <span className="truncate font-medium">{item.label}</span>
                 <span className="text-muted-foreground tabular-nums">
-                  {item.value} asunto{item.value === 1 ? '' : 's'}
+                  {item.value} asunto{item.value === 1 ? "" : "s"}
                 </span>
               </div>
               <div className="bg-secondary h-2 overflow-hidden rounded-full">
@@ -420,7 +420,7 @@ function PortfolioCard({ items, total }: { items: DistributionItem[]; total: num
         </p>
       </div>
     </section>
-  )
+  );
 }
 
 function AttentionCard({
@@ -428,20 +428,20 @@ function AttentionCard({
   overdueInvoices,
   pending,
 }: {
-  overdueTasks: number
-  overdueInvoices: number
-  pending: number
+  overdueTasks: number;
+  overdueInvoices: number;
+  pending: number;
 }) {
   const items = [
-    { label: 'Tareas vencidas', value: overdueTasks, href: '/tareas' as const, icon: Clock3 },
+    { label: "Tareas vencidas", value: overdueTasks, href: "/tareas" as const, icon: Clock3 },
     {
-      label: 'Facturas vencidas',
+      label: "Facturas vencidas",
       value: overdueInvoices,
-      href: '/facturacion' as const,
+      href: "/facturacion" as const,
       icon: Euro,
     },
-  ]
-  const hasAttention = overdueTasks > 0 || overdueInvoices > 0 || pending > 0
+  ];
+  const hasAttention = overdueTasks > 0 || overdueInvoices > 0 || pending > 0;
   return (
     <section className="bg-card rounded-xl border p-5 shadow-sm" aria-labelledby="bandeja-atencion">
       <header>
@@ -464,7 +464,7 @@ function AttentionCard({
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium">{label}</span>
                 <span className="text-muted-foreground text-xs">
-                  {value ? 'Revisar y desbloquear' : 'Todo bajo control'}
+                  {value ? "Revisar y desbloquear" : "Todo bajo control"}
                 </span>
               </span>
               <span className="font-serif text-xl font-semibold tabular-nums">{value}</span>
@@ -472,7 +472,7 @@ function AttentionCard({
             </Link>
           ))}
           <div className="bg-warning/10 text-warning-foreground mt-4 rounded-lg px-3 py-2.5 text-xs">
-            <strong className="block text-sm">{formatCurrency(pending, 'EUR')} por cobrar</strong>
+            <strong className="block text-sm">{formatCurrency(pending, "EUR")} por cobrar</strong>
             <span className="mt-0.5 block opacity-80">
               Importe pendiente de todas las facturas activas.
             </span>
@@ -486,7 +486,7 @@ function AttentionCard({
         />
       )}
     </section>
-  )
+  );
 }
 
 function Legend({ color, label }: { color: string; label: string }) {
@@ -495,16 +495,16 @@ function Legend({ color, label }: { color: string; label: string }) {
       <i className={`size-2 rounded-full ${color}`} aria-hidden="true" />
       {label}
     </span>
-  )
+  );
 }
 function EmptyState({
   icon: Icon,
   title,
   description,
 }: {
-  icon: typeof Euro
-  title: string
-  description: string
+  icon: typeof Euro;
+  title: string;
+  description: string;
 }) {
   return (
     <div className="text-muted-foreground flex min-h-40 flex-col items-center justify-center py-6 text-center">
@@ -512,5 +512,5 @@ function EmptyState({
       <p className="text-foreground text-sm font-medium">{title}</p>
       <p className="mt-1 max-w-xs text-sm">{description}</p>
     </div>
-  )
+  );
 }

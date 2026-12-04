@@ -1,7 +1,7 @@
-@import 'tailwindcss' source(none);
-@import '@doscientos/ui/styles.css';
+@import "tailwindcss" source(none);
+@import "@doscientos/ui/styles.css";
 @source "../src";
-@import 'tw-animate-css';
+@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -228,7 +228,7 @@
 .auth-login-aside::after {
   position: absolute;
   inset: 0;
-  content: '';
+  content: "";
   pointer-events: none;
   background: linear-gradient(118deg, transparent 28%, oklch(1 0 0 / 10%) 49%, transparent 68%);
   background-size: 220% 100%;
@@ -362,7 +362,7 @@
   border-color: oklch(0.6 0.2 25);
 }
 .nota-sticker::before {
-  content: '';
+  content: "";
   position: absolute;
   top: -0.4rem;
   left: 50%;
@@ -569,7 +569,7 @@
 
 .contact-table-row:hover,
 .contact-table-row:focus-within,
-.contact-table-row:has([aria-expanded='true']) {
+.contact-table-row:has([aria-expanded="true"]) {
   --contact-row-background: color-mix(in oklab, var(--muted) 30%, var(--card));
   background-color: var(--contact-row-background);
 }
@@ -617,7 +617,7 @@
   padding-top: env(safe-area-inset-top);
 }
 
-.global-search-dialog [data-slot='dialog-close'] {
+.global-search-dialog [data-slot="dialog-close"] {
   top: calc(env(safe-area-inset-top) + 0.75rem);
 }
 
@@ -637,7 +637,7 @@
     padding-top: 0;
   }
 
-  .global-search-dialog [data-slot='dialog-close'] {
+  .global-search-dialog [data-slot="dialog-close"] {
     top: 0.75rem;
   }
 

@@ -1,12 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
-import { FileDown, Send } from 'lucide-react'
-import { useState } from 'react'
-import { toast } from 'sonner'
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { FileDown, Send } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -14,21 +14,21 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { useAuthSession } from '@/features/auth'
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuthSession } from "@/features/auth";
 import {
   buscarTareaRevisionAbierta,
   useActualizarDetallesOportunidad,
   useAvanzarLeadPorHito,
   useMiembrosDespacho,
   useQuoteEmailTemplates,
-} from '@/features/crm'
-import type { OportunidadPersistida } from '@/features/crm/application/opportunity-types'
-import { decisionActual } from '@/features/crm/application/qualification-decision'
-import { asegurarTareaSeguimiento, venceA18 } from '@/features/crm/application/quote-acceptance'
+} from "@/features/crm";
+import type { OportunidadPersistida } from "@/features/crm/application/opportunity-types";
+import { decisionActual } from "@/features/crm/application/qualification-decision";
+import { asegurarTareaSeguimiento, venceA18 } from "@/features/crm/application/quote-acceptance";
 import {
   conEditor,
   copiaEnviada,
@@ -42,26 +42,26 @@ import {
   type BorradorEnvio,
   type CopiaVersion,
   type Envio,
-} from '@/features/crm/application/quote-editor'
+} from "@/features/crm/application/quote-editor";
 import {
   nombrePilaParaPlantilla,
   resolverVariablesPlantilla,
-} from '@/features/crm/application/quote-email-template'
-import { guardarSeguimientoTrasEnvio } from '@/features/crm/application/quote-followup-save'
-import { documentoHtml, imprimir, type Cliente } from '@/features/crm/ui/quote-document'
-import { CrearTareaEnvioBox } from '@/features/crm/ui/quote-send-task'
-import { useCompletarTarea, useCrearTarea, useTareaPorId } from '@/features/tareas'
-import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
-import { errorMessage } from '@/shared/lib/error-message'
+} from "@/features/crm/application/quote-email-template";
+import { guardarSeguimientoTrasEnvio } from "@/features/crm/application/quote-followup-save";
+import { documentoHtml, imprimir, type Cliente } from "@/features/crm/ui/quote-document";
+import { CrearTareaEnvioBox } from "@/features/crm/ui/quote-send-task";
+import { useCompletarTarea, useCrearTarea, useTareaPorId } from "@/features/tareas";
+import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase";
+import { errorMessage } from "@/shared/lib/error-message";
 
-type Rec = Record<string, unknown>
+type Rec = Record<string, unknown>;
 const rec = (value: unknown): Rec =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : {}
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Rec) : {};
 const addDays = (days: number) => {
-  const date = new Date()
-  date.setDate(date.getDate() + days)
-  return date.toISOString().slice(0, 10)
-}
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+};
 export function QuoteSendPanel({
   firmId,
   opportunity,
@@ -69,99 +69,99 @@ export function QuoteSendPanel({
   nombrePila,
   canEdit,
 }: {
-  firmId: string
-  opportunity: OportunidadPersistida
-  cliente: Cliente
-  nombrePila: string
-  canEdit: boolean
+  firmId: string;
+  opportunity: OportunidadPersistida;
+  cliente: Cliente;
+  nombrePila: string;
+  canEdit: boolean;
 }) {
-  const save = useActualizarDetallesOportunidad(firmId)
-  const advance = useAvanzarLeadPorHito(firmId)
-  const members = useMiembrosDespacho(firmId)
-  const createTask = useCrearTarea(firmId)
-  const completeTask = useCompletarTarea(firmId)
-  const templates = useQuoteEmailTemplates(firmId)
-  const session = useAuthSession()
-  const userId = session.status === 'signed-in' ? session.user.id : null
+  const save = useActualizarDetallesOportunidad(firmId);
+  const advance = useAvanzarLeadPorHito(firmId);
+  const members = useMiembrosDespacho(firmId);
+  const createTask = useCrearTarea(firmId);
+  const completeTask = useCompletarTarea(firmId);
+  const templates = useQuoteEmailTemplates(firmId);
+  const session = useAuthSession();
+  const userId = session.status === "signed-in" ? session.user.id : null;
   const firm = useQuery({
-    queryKey: ['crm', 'firm-name', firmId],
+    queryKey: ["crm", "firm-name", firmId],
     queryFn: async () => {
-      const client = getSupabaseBrowserClient()
-      if (!client) return ''
-      const { data } = await client.from('crm_firms').select('name').eq('id', firmId).maybeSingle()
-      return data?.name ?? ''
+      const client = getSupabaseBrowserClient();
+      if (!client) return "";
+      const { data } = await client.from("crm_firms").select("name").eq("id", firmId).maybeSingle();
+      return data?.name ?? "";
     },
-  })
-  const [sending, setSending] = useState(false)
-  const [document, setDocument] = useState<CopiaVersion | null>(null)
-  const editor = leerEditor(opportunity.detalles)
-  const quote = rec(rec(opportunity.detalles)['presupuesto'])
-  const sent = versionesEnviadas(editor)
-  const prepared = preparadaParaEnviar(editor)
-  const sendTask = useTareaPorId(firmId, prepared?.envioTarea?.tareaId)
-  const decision = decisionActual(opportunity.detalles)
+  });
+  const [sending, setSending] = useState(false);
+  const [document, setDocument] = useState<CopiaVersion | null>(null);
+  const editor = leerEditor(opportunity.detalles);
+  const quote = rec(rec(opportunity.detalles)["presupuesto"]);
+  const sent = versionesEnviadas(editor);
+  const prepared = preparadaParaEnviar(editor);
+  const sendTask = useTareaPorId(firmId, prepared?.envioTarea?.tareaId);
+  const decision = decisionActual(opportunity.detalles);
   const preparer =
-    decision?.tipo === 'preparar_presupuesto' && decision.decididoPor
-      ? (members.data?.find((member) => member.id === decision.decididoPor)?.nombre ?? '—')
-      : null
-  const firmName = firm.data || 'LEX & DOSCIENTOS'
-  const sentCopy = (version: (typeof sent)[number]) => copiaEnviada(version)
-  const latestSent = sent[0]
+    decision?.tipo === "preparar_presupuesto" && decision.decididoPor
+      ? (members.data?.find((member) => member.id === decision.decididoPor)?.nombre ?? "—")
+      : null;
+  const firmName = firm.data || "LEX & DOSCIENTOS";
+  const sentCopy = (version: (typeof sent)[number]) => copiaEnviada(version);
+  const latestSent = sent[0];
   const importe = (version: (typeof sent)[number]) => {
-    const snapshot = sentCopy(version)
+    const snapshot = sentCopy(version);
     return snapshot?.instantanea
       ? euros(snapshot.instantanea.totales.total)
-      : importeEnviadoEs(quote['importeEnviado'])
-  }
+      : importeEnviadoEs(quote["importeEnviado"]);
+  };
 
   const saveDraft = async (draft: BorradorEnvio) => {
-    if (!editor) return
-    const next = { ...editor, actual: { ...editor.actual, borradorEnvio: draft } }
+    if (!editor) return;
+    const next = { ...editor, actual: { ...editor.actual, borradorEnvio: draft } };
     await save.mutateAsync({
       id: opportunity.id,
       versionEsperada: opportunity.version,
       detalles: conEditor(opportunity.detalles, next),
-    })
-    toast.success('Borrador del email guardado en el Lead.')
-  }
+    });
+    toast.success("Borrador del email guardado en el Lead.");
+  };
 
   const registerExternal = async (envio: Envio, followup: { assignedId: string; date: string }) => {
-    if (!editor || !prepared) return
+    if (!editor || !prepared) return;
     try {
       const result = registrarEnvio(
         editor,
         {
           ...envio,
-          declaradoPorNombre: members.data?.find((member) => member.id === userId)?.nombre ?? '',
+          declaradoPorNombre: members.data?.find((member) => member.id === userId)?.nombre ?? "",
         },
         true,
         quote,
-      )
-      let expectedVersion = opportunity.version
-      let stage = opportunity.fase
-      if (['entry', 'qualification', 'first_meeting', 'quote'].includes(stage)) {
+      );
+      let expectedVersion = opportunity.version;
+      let stage = opportunity.fase;
+      if (["entry", "qualification", "first_meeting", "quote"].includes(stage)) {
         const advanced = await advance.mutateAsync({
           id: opportunity.id,
-          hito: 'revision_solicitada',
-        })
-        expectedVersion = advanced.version
-        stage = advanced.fase
+          hito: "revision_solicitada",
+        });
+        expectedVersion = advanced.version;
+        stage = advanced.fase;
       }
       const sentOpp = await save.mutateAsync({
         id: opportunity.id,
         versionEsperada: expectedVersion,
         detalles: conEditor(opportunity.detalles, result.editor, result.extra),
-        ...(stage === 'validation'
+        ...(stage === "validation"
           ? {
               transicionContratacion: {
-                fase: 'engagement' as const,
-                subestado: 'Pendiente de aceptación',
+                fase: "engagement" as const,
+                subestado: "Pendiente de aceptación",
               },
             }
           : {}),
-      })
-      setSending(false)
-      toast.success('Envío externo registrado.')
+      });
+      setSending(false);
+      toast.success("Envío externo registrado.");
       const followupResult = await guardarSeguimientoTrasEnvio({
         asegurar: () =>
           asegurarTareaSeguimiento({
@@ -177,7 +177,7 @@ export function QuoteSendPanel({
             ahora: new Date().toISOString(),
             nombreAsignado: (id) =>
               members.data?.find((member) => member.id === id)?.nombre ??
-              'Responsable no disponible',
+              "Responsable no disponible",
             buscar: (marker) => buscarTareaRevisionAbierta(firmId, opportunity.id, marker),
             crear: (input) => createTask.mutateAsync(input),
           }),
@@ -187,33 +187,33 @@ export function QuoteSendPanel({
             versionEsperada: sentOpp.version,
             detalles,
           }),
-      })
-      if (followupResult.estado === 'sin-tarea') {
+      });
+      if (followupResult.estado === "sin-tarea") {
         toast.error(
-          `Envío registrado, pero no se pudo verificar o crear la tarea de seguimiento: ${errorMessage(followupResult.error, 'causa desconocida')}. Revisa las tareas del Lead antes de crear otra.`,
-        )
-      } else if (followupResult.estado === 'sin-vincular') {
+          `Envío registrado, pero no se pudo verificar o crear la tarea de seguimiento: ${errorMessage(followupResult.error, "causa desconocida")}. Revisa las tareas del Lead antes de crear otra.`,
+        );
+      } else if (followupResult.estado === "sin-vincular") {
         toast.error(
-          `La tarea de seguimiento existe, pero no se pudo vincular al presupuesto: ${errorMessage(followupResult.error, 'causa desconocida')}. Consulta la tarea en el módulo Tareas; la vinculación queda pendiente.`,
-        )
+          `La tarea de seguimiento existe, pero no se pudo vincular al presupuesto: ${errorMessage(followupResult.error, "causa desconocida")}. Consulta la tarea en el módulo Tareas; la vinculación queda pendiente.`,
+        );
       }
-      const task = sendTask.data
-      if (task && !['Completada', 'Cancelada'].includes(task.estado)) {
+      const task = sendTask.data;
+      if (task && !["Completada", "Cancelada"].includes(task.estado)) {
         try {
           await completeTask.mutateAsync({
             task,
             resultado: `Presupuesto ${prepared.referencia} v${prepared.version} enviado a ${envio.destinatario}.`,
-          })
+          });
         } catch {
           toast.error(
-            'Envío registrado, pero no se pudo completar la tarea de envío. Complétala desde el enlace de la tarea.',
-          )
+            "Envío registrado, pero no se pudo completar la tarea de envío. Complétala desde el enlace de la tarea.",
+          );
         }
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo registrar el envío.')
+      toast.error(error instanceof Error ? error.message : "No se pudo registrar el envío.");
     }
-  }
+  };
 
   return (
     <div className="space-y-4" data-testid="quote-send-panel">
@@ -227,20 +227,20 @@ export function QuoteSendPanel({
               <p>
                 <strong>
                   {latestSent.referencia} · v{latestSent.version}
-                </strong>{' '}
+                </strong>{" "}
                 · {importe(latestSent)} <Badge variant="outline">Enviada</Badge>
               </p>
               <p>
-                Enviado el {fechaEnvioEs(latestSent.envio.fecha.slice(0, 10))} ·{' '}
+                Enviado el {fechaEnvioEs(latestSent.envio.fecha.slice(0, 10))} ·{" "}
                 {latestSent.envio.destinatario} · {latestSent.envio.canal}
               </p>
               <details className="rounded-md border px-3 py-2">
                 <summary className="cursor-pointer">
                   Email registrado
-                  {latestSent.envio.plantilla ? ` · ${latestSent.envio.plantilla.nombre}` : ''}
+                  {latestSent.envio.plantilla ? ` · ${latestSent.envio.plantilla.nombre}` : ""}
                 </summary>
                 <p className="mt-2 whitespace-pre-wrap">
-                  {latestSent.envio.mensaje || 'Sin texto registrado.'}
+                  {latestSent.envio.mensaje || "Sin texto registrado."}
                 </p>
               </details>
               {sentCopy(latestSent) ? (
@@ -270,7 +270,7 @@ export function QuoteSendPanel({
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <p>
-              {prepared.referencia} · validada por {prepared.validacion?.por ?? '—'} ·{' '}
+              {prepared.referencia} · validada por {prepared.validacion?.por ?? "—"} ·{" "}
               {euros(prepared.instantanea?.totales.total ?? 0)}
             </p>
             {preparer ? (
@@ -280,7 +280,7 @@ export function QuoteSendPanel({
             ) : null}
             {prepared.envioTarea ? (
               <p>
-                Responsable de envío: {prepared.envioTarea.asignadoNombre} ·{' '}
+                Responsable de envío: {prepared.envioTarea.asignadoNombre} ·{" "}
                 <Link
                   className="underline"
                   to="/tareas/$taskId"
@@ -323,7 +323,7 @@ export function QuoteSendPanel({
                 <FileDown className="mr-1 h-4 w-4" /> PDF / imprimir
               </Button>
               <Button
-                disabled={!canEdit || opportunity.fase === 'won' || opportunity.fase === 'lost'}
+                disabled={!canEdit || opportunity.fase === "won" || opportunity.fase === "lost"}
                 onClick={() => setSending(true)}
               >
                 <Send className="mr-1 h-4 w-4" /> Enviar al cliente
@@ -345,7 +345,7 @@ export function QuoteSendPanel({
                 className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
               >
                 <span>
-                  {version.referencia} · v{version.version} ·{' '}
+                  {version.referencia} · v{version.version} ·{" "}
                   {fechaEnvioEs(version.envio?.fecha.slice(0, 10))} · {version.envio?.destinatario}
                 </span>
                 {sentCopy(version) ? (
@@ -427,7 +427,7 @@ export function QuoteSendPanel({
         />
       ) : null}
     </div>
-  )
+  );
 }
 
 export function SendDialog({
@@ -446,58 +446,58 @@ export function SendDialog({
   onRegister,
 }: {
   version: {
-    version: number
-    referencia: string
-    asunto: string
-    borradorEnvio?: BorradorEnvio
-    instantanea?: { totales: { total: number } }
-  }
-  firmName: string
-  cliente: Cliente
-  nombrePila: string
+    version: number;
+    referencia: string;
+    asunto: string;
+    borradorEnvio?: BorradorEnvio;
+    instantanea?: { totales: { total: number } };
+  };
+  firmName: string;
+  cliente: Cliente;
+  nombrePila: string;
   templates: Array<{
-    id: string
-    name: string
-    subject: string
-    body: string
-    active: boolean
-    isDefault: boolean
-  }>
-  userId: string | null
-  memberNames: ReadonlyMap<string, string>
-  borrador: BorradorEnvio | null
-  saving: boolean
-  onClose: () => void
-  onSaveDraft: (draft: BorradorEnvio) => Promise<void>
-  onPrint: () => void
-  onRegister: (envio: Envio, followup: { assignedId: string; date: string }) => Promise<void>
+    id: string;
+    name: string;
+    subject: string;
+    body: string;
+    active: boolean;
+    isDefault: boolean;
+  }>;
+  userId: string | null;
+  memberNames: ReadonlyMap<string, string>;
+  borrador: BorradorEnvio | null;
+  saving: boolean;
+  onClose: () => void;
+  onSaveDraft: (draft: BorradorEnvio) => Promise<void>;
+  onPrint: () => void;
+  onRegister: (envio: Envio, followup: { assignedId: string; date: string }) => Promise<void>;
 }) {
-  const activeTemplates = templates.filter((template) => template.active)
-  const defaultTemplate = activeTemplates.find((template) => template.isDefault)
+  const activeTemplates = templates.filter((template) => template.active);
+  const defaultTemplate = activeTemplates.find((template) => template.isDefault);
   const initial = borrador?.plantilla?.id
     ? activeTemplates.find((item) => item.id === borrador.plantilla?.id)
-    : defaultTemplate
+    : defaultTemplate;
   const vars: Record<string, string> = {
     nombre_cliente: cliente.nombre,
     nombre_pila: nombrePila,
     nombre_despacho: firmName,
     asunto: version.asunto,
     referencia_presupuesto: `${version.referencia} (v${version.version})`,
-    total_presupuesto: version.instantanea ? euros(version.instantanea.totales.total) : '',
-    fecha: new Date().toLocaleDateString('es-ES'),
-    responsable: userId ? (memberNames.get(userId) ?? '') : '',
-  }
-  const resolve = (value: string) => resolverVariablesPlantilla(value, vars)
-  const [templateId, setTemplateId] = useState(borrador?.plantilla?.id ?? initial?.id ?? '')
-  const [recipient, setRecipient] = useState(borrador?.destinatario ?? cliente.email)
+    total_presupuesto: version.instantanea ? euros(version.instantanea.totales.total) : "",
+    fecha: new Date().toLocaleDateString("es-ES"),
+    responsable: userId ? (memberNames.get(userId) ?? "") : "",
+  };
+  const resolve = (value: string) => resolverVariablesPlantilla(value, vars);
+  const [templateId, setTemplateId] = useState(borrador?.plantilla?.id ?? initial?.id ?? "");
+  const [recipient, setRecipient] = useState(borrador?.destinatario ?? cliente.email);
   const [subject, setSubject] = useState(
-    borrador?.asunto ?? (initial ? resolve(initial.subject) : ''),
-  )
-  const [body, setBody] = useState(borrador?.mensaje ?? (initial ? resolve(initial.body) : ''))
-  const [declared, setDeclared] = useState(false)
-  const [assignee, setAssignee] = useState(userId && memberNames.has(userId) ? userId : '')
-  const [followupDate, setFollowupDate] = useState(addDays(7))
-  const usedTemplate = activeTemplates.find((template) => template.id === templateId)
+    borrador?.asunto ?? (initial ? resolve(initial.subject) : ""),
+  );
+  const [body, setBody] = useState(borrador?.mensaje ?? (initial ? resolve(initial.body) : ""));
+  const [declared, setDeclared] = useState(false);
+  const [assignee, setAssignee] = useState(userId && memberNames.has(userId) ? userId : "");
+  const [followupDate, setFollowupDate] = useState(addDays(7));
+  const usedTemplate = activeTemplates.find((template) => template.id === templateId);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
@@ -527,18 +527,18 @@ export function SendDialog({
             className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
             value={templateId}
             onChange={(event) => {
-              const id = event.target.value
-              const template = activeTemplates.find((item) => item.id === id)
-              setTemplateId(id)
-              setSubject(template ? resolve(template.subject) : '')
-              setBody(template ? resolve(template.body) : '')
+              const id = event.target.value;
+              const template = activeTemplates.find((item) => item.id === id);
+              setTemplateId(id);
+              setSubject(template ? resolve(template.subject) : "");
+              setBody(template ? resolve(template.body) : "");
             }}
           >
             <option value="">Sin plantilla</option>
             {activeTemplates.map((template) => (
               <option key={template.id} value={template.id}>
                 {template.name}
-                {template.isDefault ? ' (predeterminada)' : ''}
+                {template.isDefault ? " (predeterminada)" : ""}
               </option>
             ))}
           </select>
@@ -648,7 +648,7 @@ export function SendDialog({
                 {
                   fecha: new Date().toISOString(),
                   destinatario: recipient.trim(),
-                  canal: 'Email externo',
+                  canal: "Email externo",
                   asunto: subject,
                   mensaje: body,
                   declaradoPor: userId,
@@ -665,5 +665,5 @@ export function SendDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

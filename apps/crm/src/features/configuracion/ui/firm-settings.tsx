@@ -1,88 +1,90 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, CheckCircle2, KeyRound, LoaderCircle, Save } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Building2, CheckCircle2, KeyRound, LoaderCircle, Save } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
 
-import { UserAvatar } from '@/components/common'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { UnderlineTabs } from '@/components/ui/underline-tabs'
-import { requestPasswordReset, useActiveMembership, useAuthSession } from '@/features/auth'
-import { DocumentTypesCatalog } from '@/features/configuracion/ui/document-types-catalog'
-import { QuoteCatalogAdmin } from '@/features/crm/ui/quote-catalog-admin'
+import { UserAvatar } from "@/components/common";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { UnderlineTabs } from "@/components/ui/underline-tabs";
+import { requestPasswordReset, useActiveMembership, useAuthSession } from "@/features/auth";
+import { DocumentTypesCatalog } from "@/features/configuracion/ui/document-types-catalog";
+import { QuoteCatalogAdmin } from "@/features/crm/ui/quote-catalog-admin";
 import {
   getSupabaseBrowserClient,
   type FirmSettingsRow,
   type MemberRole,
   type MemberStatus,
-} from '@/shared/infrastructure/supabase'
+} from "@/shared/infrastructure/supabase";
 
-import { CalendarSettings } from './calendar-settings'
-import { CatalogsSettings } from './catalogs-settings'
-import { ChangelogSettings } from './changelog-settings'
-import { DriveSettings } from './drive-settings'
-import { TeamAccess } from './team-access'
+import { CalendarSettings } from "./calendar-settings";
+import { CatalogsSettings } from "./catalogs-settings";
+import { ChangelogSettings } from "./changelog-settings";
+import { DriveSettings } from "./drive-settings";
+import { JudicialCourtsCatalog } from "./judicial-courts-catalog";
+import { TeamAccess } from "./team-access";
 
 type FirmForm = Pick<
   FirmSettingsRow,
-  'legal_name' | 'tax_id' | 'address' | 'professional_registration'
-> & { name: string }
+  "legal_name" | "tax_id" | "address" | "professional_registration"
+> & { name: string };
 
 type ConfigurationData = {
-  firm: { id: string; name: string }
-  settings: FirmSettingsRow | null
-  profile: { id: string; display_name: string }
+  firm: { id: string; name: string };
+  settings: FirmSettingsRow | null;
+  profile: { id: string; display_name: string };
   members: Array<{
-    userId: string
-    role: MemberRole
-    status: MemberStatus
-    displayName: string
-  }>
-}
+    userId: string;
+    role: MemberRole;
+    status: MemberStatus;
+    displayName: string;
+  }>;
+};
 
-const EMPTY_SETTINGS: Omit<FirmSettingsRow, 'firm_id' | 'created_at' | 'updated_at'> = {
-  legal_name: '',
-  tax_id: '',
-  address: '',
-  professional_registration: '',
-}
+const EMPTY_SETTINGS: Omit<FirmSettingsRow, "firm_id" | "created_at" | "updated_at"> = {
+  legal_name: "",
+  tax_id: "",
+  address: "",
+  professional_registration: "",
+};
 
 function useConfigurationData(firmId: string | undefined, userId: string | undefined) {
   return useQuery({
-    queryKey: ['crm', 'firm-configuration', firmId, userId],
+    queryKey: ["crm", "firm-configuration", firmId, userId],
     enabled: Boolean(firmId && userId),
     queryFn: async (): Promise<ConfigurationData> => {
-      const client = getSupabaseBrowserClient()
-      if (!client || !firmId || !userId) throw new Error('No se ha podido cargar la configuración.')
+      const client = getSupabaseBrowserClient();
+      if (!client || !firmId || !userId)
+        throw new Error("No se ha podido cargar la configuración.");
 
       const [firmResult, settingsResult, profileResult, membersResult] = await Promise.all([
-        client.from('crm_firms').select('id, name').eq('id', firmId).single(),
-        client.from('crm_firm_settings').select('*').eq('firm_id', firmId).maybeSingle(),
-        client.from('crm_profiles').select('id, display_name').eq('id', userId).single(),
+        client.from("crm_firms").select("id, name").eq("id", firmId).single(),
+        client.from("crm_firm_settings").select("*").eq("firm_id", firmId).maybeSingle(),
+        client.from("crm_profiles").select("id, display_name").eq("id", userId).single(),
         client
-          .from('crm_firm_members')
-          .select('user_id, role, status')
-          .eq('firm_id', firmId)
-          .order('created_at'),
-      ])
+          .from("crm_firm_members")
+          .select("user_id, role, status")
+          .eq("firm_id", firmId)
+          .order("created_at"),
+      ]);
 
       const error =
-        firmResult.error ?? settingsResult.error ?? profileResult.error ?? membersResult.error
+        firmResult.error ?? settingsResult.error ?? profileResult.error ?? membersResult.error;
       if (error || !firmResult.data || !profileResult.data)
-        throw error ?? new Error('No se ha podido cargar la configuración.')
+        throw error ?? new Error("No se ha podido cargar la configuración.");
 
-      const members = membersResult.data ?? []
-      const memberIds = members.map((member) => member.user_id)
+      const members = membersResult.data ?? [];
+      const memberIds = members.map((member) => member.user_id);
       const profilesResult = memberIds.length
-        ? await client.from('crm_profiles').select('id, display_name').in('id', memberIds)
-        : { data: [], error: null }
-      if (profilesResult.error) throw profilesResult.error
+        ? await client.from("crm_profiles").select("id, display_name").in("id", memberIds)
+        : { data: [], error: null };
+      if (profilesResult.error) throw profilesResult.error;
 
       const names = new Map(
         (profilesResult.data ?? []).map((profile) => [profile.id, profile.display_name]),
-      )
+      );
       return {
         firm: firmResult.data,
         settings: settingsResult.data,
@@ -91,103 +93,103 @@ function useConfigurationData(firmId: string | undefined, userId: string | undef
           userId: member.user_id,
           role: member.role,
           status: member.status,
-          displayName: names.get(member.user_id) || 'Usuario sin nombre visible',
+          displayName: names.get(member.user_id) || "Usuario sin nombre visible",
         })),
-      }
+      };
     },
-  })
+  });
 }
 
 export const SETTINGS_TABS = [
-  'firm',
-  'profile',
-  'team',
-  'catalogs',
-  'services',
-  'blocks',
-  'quoteTemplates',
-  'drive',
-  'changelog',
-] as const
+  "firm",
+  "profile",
+  "team",
+  "catalogs",
+  "services",
+  "blocks",
+  "quoteTemplates",
+  "drive",
+  "changelog",
+] as const;
 
-export type SettingsTab = (typeof SETTINGS_TABS)[number]
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export function isSettingsTab(tab: unknown): tab is SettingsTab {
-  return typeof tab === 'string' && (SETTINGS_TABS as readonly string[]).includes(tab)
+  return typeof tab === "string" && (SETTINGS_TABS as readonly string[]).includes(tab);
 }
 
 export function FirmSettings({
   activeTab,
   onSelectTab,
 }: {
-  activeTab?: SettingsTab | undefined
-  onSelectTab?: ((tab: SettingsTab) => void) | undefined
+  activeTab?: SettingsTab | undefined;
+  onSelectTab?: ((tab: SettingsTab) => void) | undefined;
 } = {}) {
-  const session = useAuthSession()
-  const membership = useActiveMembership(session.user?.id)
-  const firmId = membership.data?.firmId
-  const userId = session.user?.id
-  const configuration = useConfigurationData(firmId, userId)
-  const queryClient = useQueryClient()
-  const [firmDraft, setFirmDraft] = useState<FirmForm | null>(null)
-  const [profileDraft, setProfileDraft] = useState<string | null>(null)
-  const [localTab, setLocalTab] = useState<SettingsTab>('firm')
-  const tab = activeTab ?? localTab
-  const setTab = onSelectTab ?? setLocalTab
+  const session = useAuthSession();
+  const membership = useActiveMembership(session.user?.id);
+  const firmId = membership.data?.firmId;
+  const userId = session.user?.id;
+  const configuration = useConfigurationData(firmId, userId);
+  const queryClient = useQueryClient();
+  const [firmDraft, setFirmDraft] = useState<FirmForm | null>(null);
+  const [profileDraft, setProfileDraft] = useState<string | null>(null);
+  const [localTab, setLocalTab] = useState<SettingsTab>("firm");
+  const tab = activeTab ?? localTab;
+  const setTab = onSelectTab ?? setLocalTab;
 
   const invalidate = () => {
     return queryClient.invalidateQueries({
-      queryKey: ['crm', 'firm-configuration', firmId, userId],
-    })
-  }
+      queryKey: ["crm", "firm-configuration", firmId, userId],
+    });
+  };
 
   const saveFirm = useMutation({
     mutationFn: async (firmForm: FirmForm) => {
-      if (!firmId) throw new Error('No se ha identificado el despacho.')
-      const client = getSupabaseBrowserClient()
-      if (!client) throw new Error('Supabase no está configurado en este entorno.')
-      const { error } = await client.rpc('crm_save_firm_settings', {
+      if (!firmId) throw new Error("No se ha identificado el despacho.");
+      const client = getSupabaseBrowserClient();
+      if (!client) throw new Error("Supabase no está configurado en este entorno.");
+      const { error } = await client.rpc("crm_save_firm_settings", {
         target_firm_id: firmId,
         new_firm_name: firmForm.name.trim(),
         new_legal_name: firmForm.legal_name.trim(),
         new_tax_id: firmForm.tax_id.trim(),
         new_address: firmForm.address.trim(),
         new_professional_registration: firmForm.professional_registration.trim(),
-      })
-      if (error) throw error
+      });
+      if (error) throw error;
     },
     onSuccess: () => {
-      setFirmDraft(null)
-      void invalidate()
-      void queryClient.invalidateQueries({ queryKey: ['crm', 'firm-name', firmId] })
-      void queryClient.invalidateQueries({ queryKey: ['crm', 'quote-firm-details', firmId] })
-      toast.success('Datos del despacho guardados.')
+      setFirmDraft(null);
+      void invalidate();
+      void queryClient.invalidateQueries({ queryKey: ["crm", "firm-name", firmId] });
+      void queryClient.invalidateQueries({ queryKey: ["crm", "quote-firm-details", firmId] });
+      toast.success("Datos del despacho guardados.");
     },
-    onError: () => toast.error('No se han podido guardar los datos del despacho.'),
-  })
+    onError: () => toast.error("No se han podido guardar los datos del despacho."),
+  });
 
   const saveProfile = useMutation({
     mutationFn: async (profileName: string) => {
-      if (!userId) throw new Error('No se ha identificado tu sesión.')
-      const displayName = profileName.trim()
-      if (displayName.length < 2) throw new Error('Indica un nombre de al menos dos caracteres.')
-      const client = getSupabaseBrowserClient()
-      if (!client) throw new Error('Supabase no está configurado en este entorno.')
+      if (!userId) throw new Error("No se ha identificado tu sesión.");
+      const displayName = profileName.trim();
+      if (displayName.length < 2) throw new Error("Indica un nombre de al menos dos caracteres.");
+      const client = getSupabaseBrowserClient();
+      if (!client) throw new Error("Supabase no está configurado en este entorno.");
       const [profileResult, authResult] = await Promise.all([
-        client.from('crm_profiles').update({ display_name: displayName }).eq('id', userId),
+        client.from("crm_profiles").update({ display_name: displayName }).eq("id", userId),
         client.auth.updateUser({ data: { display_name: displayName } }),
-      ])
-      if (profileResult.error) throw profileResult.error
-      if (authResult.error) throw authResult.error
+      ]);
+      if (profileResult.error) throw profileResult.error;
+      if (authResult.error) throw authResult.error;
     },
     onSuccess: () => {
-      setProfileDraft(null)
-      void invalidate()
-      toast.success('Perfil actualizado.')
+      setProfileDraft(null);
+      void invalidate();
+      toast.success("Perfil actualizado.");
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'No se ha podido guardar el perfil.'),
-  })
+      toast.error(error instanceof Error ? error.message : "No se ha podido guardar el perfil."),
+  });
 
   if (configuration.isLoading || membership.isLoading) {
     return (
@@ -196,7 +198,7 @@ export function FirmSettings({
           <LoaderCircle className="h-4 w-4 animate-spin" /> Cargando configuración…
         </CardContent>
       </Card>
-    )
+    );
   }
 
   if (configuration.isError || !configuration.data) {
@@ -214,43 +216,43 @@ export function FirmSettings({
           </Button>
         </CardContent>
       </Card>
-    )
+    );
   }
 
-  const canEditFirm = membership.data?.role === 'owner' || membership.data?.role === 'admin'
+  const canEditFirm = membership.data?.role === "owner" || membership.data?.role === "admin";
   const firmForm: FirmForm = firmDraft ?? {
     name: configuration.data.firm.name,
     ...(configuration.data.settings ?? EMPTY_SETTINGS),
-  }
-  const profileName = profileDraft ?? configuration.data.profile.display_name
-  const profileEmail = session.user?.email ?? 'Sin correo disponible'
+  };
+  const profileName = profileDraft ?? configuration.data.profile.display_name;
+  const profileEmail = session.user?.email ?? "Sin correo disponible";
   const updateFirmField = (field: keyof FirmForm, value: string) =>
-    setFirmDraft({ ...firmForm, [field]: value })
+    setFirmDraft({ ...firmForm, [field]: value });
 
   return (
     <div className="space-y-4">
       <UnderlineTabs
         ariaLabel="Secciones de configuración"
         items={[
-          { id: 'firm', label: 'Despacho' },
-          { id: 'profile', label: 'Mi perfil' },
-          { id: 'team', label: 'Equipo' },
-          { id: 'catalogs', label: 'Catálogos' },
-          { id: 'services', label: 'Servicios' },
-          { id: 'blocks', label: 'Bloques del encargo' },
-          { id: 'quoteTemplates', label: 'Plantillas · Presupuestos' },
-          { id: 'drive', label: 'Conexiones' },
-          { id: 'changelog', label: 'Novedades' },
+          { id: "firm", label: "Despacho" },
+          { id: "profile", label: "Mi perfil" },
+          { id: "team", label: "Equipo" },
+          { id: "catalogs", label: "Catálogos" },
+          { id: "services", label: "Servicios" },
+          { id: "blocks", label: "Bloques del encargo" },
+          { id: "quoteTemplates", label: "Plantillas · Presupuestos" },
+          { id: "drive", label: "Conexiones" },
+          { id: "changelog", label: "Novedades" },
         ]}
         value={tab}
         onChange={setTab}
       />
 
-      {tab === 'services' ? <QuoteCatalogAdmin kind="services" /> : null}
-      {tab === 'blocks' ? <QuoteCatalogAdmin kind="blocks" /> : null}
-      {tab === 'quoteTemplates' ? <QuoteCatalogAdmin kind="templates" /> : null}
+      {tab === "services" ? <QuoteCatalogAdmin kind="services" /> : null}
+      {tab === "blocks" ? <QuoteCatalogAdmin kind="blocks" /> : null}
+      {tab === "quoteTemplates" ? <QuoteCatalogAdmin kind="templates" /> : null}
 
-      {tab === 'firm' ? (
+      {tab === "firm" ? (
         <Card className="border-border/80 shadow-sm">
           <CardHeader className="border-border/70 bg-muted/20 border-b">
             <div className="flex items-start gap-3">
@@ -269,8 +271,8 @@ export function FirmSettings({
             <form
               className="space-y-5"
               onSubmit={(event: FormEvent<HTMLFormElement>) => {
-                event.preventDefault()
-                if (canEditFirm) saveFirm.mutate(firmForm)
+                event.preventDefault();
+                if (canEditFirm) saveFirm.mutate(firmForm);
               }}
             >
               <div className="grid gap-4 sm:grid-cols-2">
@@ -281,7 +283,7 @@ export function FirmSettings({
                     minLength={2}
                     required
                     value={firmForm.name}
-                    onChange={(event) => updateFirmField('name', event.target.value)}
+                    onChange={(event) => updateFirmField("name", event.target.value)}
                   />
                 </Field>
                 <Field label="Razón social">
@@ -289,7 +291,7 @@ export function FirmSettings({
                     disabled={!canEditFirm}
                     maxLength={240}
                     value={firmForm.legal_name}
-                    onChange={(event) => updateFirmField('legal_name', event.target.value)}
+                    onChange={(event) => updateFirmField("legal_name", event.target.value)}
                   />
                 </Field>
                 <Field label="NIF">
@@ -297,7 +299,7 @@ export function FirmSettings({
                     disabled={!canEditFirm}
                     maxLength={40}
                     value={firmForm.tax_id}
-                    onChange={(event) => updateFirmField('tax_id', event.target.value)}
+                    onChange={(event) => updateFirmField("tax_id", event.target.value)}
                   />
                 </Field>
                 <Field label="Colegiación o referencia profesional">
@@ -306,7 +308,7 @@ export function FirmSettings({
                     maxLength={240}
                     value={firmForm.professional_registration}
                     onChange={(event) =>
-                      updateFirmField('professional_registration', event.target.value)
+                      updateFirmField("professional_registration", event.target.value)
                     }
                   />
                 </Field>
@@ -317,19 +319,19 @@ export function FirmSettings({
                   maxLength={500}
                   rows={3}
                   value={firmForm.address}
-                  onChange={(event) => updateFirmField('address', event.target.value)}
+                  onChange={(event) => updateFirmField("address", event.target.value)}
                 />
               </Field>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
                 <p className="text-muted-foreground text-xs">
                   {canEditFirm
-                    ? 'Los cambios se guardan para todos los miembros del despacho.'
-                    : 'Solo propietarios y administradores pueden editar estos datos.'}
+                    ? "Los cambios se guardan para todos los miembros del despacho."
+                    : "Solo propietarios y administradores pueden editar estos datos."}
                 </p>
                 {canEditFirm ? (
                   <Button disabled={saveFirm.isPending} type="submit">
                     <Save className="h-4 w-4" />
-                    {saveFirm.isPending ? 'Guardando…' : 'Guardar datos del despacho'}
+                    {saveFirm.isPending ? "Guardando…" : "Guardar datos del despacho"}
                   </Button>
                 ) : null}
               </div>
@@ -338,7 +340,7 @@ export function FirmSettings({
         </Card>
       ) : null}
 
-      {tab === 'profile' ? (
+      {tab === "profile" ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="border-border/80 shadow-sm">
             <CardHeader>
@@ -356,8 +358,8 @@ export function FirmSettings({
               <form
                 className="space-y-4"
                 onSubmit={(event: FormEvent<HTMLFormElement>) => {
-                  event.preventDefault()
-                  saveProfile.mutate(profileName)
+                  event.preventDefault();
+                  saveProfile.mutate(profileName);
                 }}
               >
                 <Field label="Nombre visible" required>
@@ -378,19 +380,19 @@ export function FirmSettings({
                 <div className="flex flex-wrap gap-2">
                   <Button disabled={saveProfile.isPending} type="submit">
                     <Save className="h-4 w-4" />
-                    {saveProfile.isPending ? 'Guardando…' : 'Guardar cambios'}
+                    {saveProfile.isPending ? "Guardando…" : "Guardar cambios"}
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
                     disabled={saveProfile.isPending}
                     onClick={() => {
-                      if (!profileEmail || profileEmail === 'Sin correo disponible') return
+                      if (!profileEmail || profileEmail === "Sin correo disponible") return;
                       void requestPasswordReset(profileEmail)
                         .then(() =>
-                          toast.success('Te hemos enviado un enlace para cambiar la contraseña.'),
+                          toast.success("Te hemos enviado un enlace para cambiar la contraseña."),
                         )
-                        .catch(() => toast.error('No se ha podido enviar el enlace de cambio.'))
+                        .catch(() => toast.error("No se ha podido enviar el enlace de cambio."));
                     }}
                   >
                     <KeyRound className="h-4 w-4" /> Cambiar contraseña
@@ -402,42 +404,40 @@ export function FirmSettings({
         </div>
       ) : null}
 
-      {tab === 'team' ? (
+      {tab === "team" ? (
         <TeamAccess
-          actorRole={membership.data?.role ?? 'paralegal'}
-          actorUserId={session.user?.id ?? ''}
-          firmId={firmId ?? ''}
+          actorRole={membership.data?.role ?? "paralegal"}
+          actorUserId={session.user?.id ?? ""}
+          firmId={firmId ?? ""}
           members={configuration.data.members}
           onChanged={() => void invalidate()}
         />
       ) : null}
 
-      {tab === 'catalogs' ? (
+      {tab === "catalogs" ? (
         <div className="grid gap-4">
           <CatalogsSettings
-            firmId={firmId ?? ''}
-            actorRole={membership.data?.role ?? 'paralegal'}
+            firmId={firmId ?? ""}
+            actorRole={membership.data?.role ?? "paralegal"}
           />
-          <DocumentTypesCatalog
-            firmId={firmId ?? ''}
-            canManage={membership.data?.role === 'owner' || membership.data?.role === 'admin'}
-          />
+          <DocumentTypesCatalog firmId={firmId ?? ""} canManage={canEditFirm} />
+          <JudicialCourtsCatalog firmId={firmId ?? ""} canManage={canEditFirm} />
         </div>
       ) : null}
 
-      {tab === 'drive' ? (
+      {tab === "drive" ? (
         <div className="grid gap-4">
-          <DriveSettings actorRole={membership.data?.role ?? 'paralegal'} firmId={firmId ?? ''} />
+          <DriveSettings actorRole={membership.data?.role ?? "paralegal"} firmId={firmId ?? ""} />
           <CalendarSettings
-            actorRole={membership.data?.role ?? 'paralegal'}
-            firmId={firmId ?? ''}
+            actorRole={membership.data?.role ?? "paralegal"}
+            firmId={firmId ?? ""}
           />
         </div>
       ) : null}
 
-      {tab === 'changelog' ? <ChangelogSettings /> : null}
+      {tab === "changelog" ? <ChangelogSettings /> : null}
 
-      {tab === 'firm' ? (
+      {tab === "firm" ? (
         <div className="border-primary/20 bg-primary/5 flex gap-2 rounded-lg border p-3.5 text-sm">
           <CheckCircle2 className="text-primary mt-0.5 h-4 w-4 shrink-0" />
           <p>
@@ -447,7 +447,7 @@ export function FirmSettings({
         </div>
       ) : null}
     </div>
-  )
+  );
 }
 
 function Field({
@@ -455,9 +455,9 @@ function Field({
   required,
   children,
 }: {
-  label: string
-  required?: boolean
-  children: React.ReactNode
+  label: string;
+  required?: boolean;
+  children: React.ReactNode;
 }) {
   return (
     <label className="block space-y-1.5 text-sm font-medium">
@@ -467,5 +467,5 @@ function Field({
       </span>
       {children}
     </label>
-  )
+  );
 }

@@ -1,28 +1,33 @@
-import { useState } from 'react'
+import { useState } from "react";
 
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 /** Nota adhesiva para redactar una anotación interna antes de guardarla. */
 export function DraftNote({
   onAdd,
 }: {
-  onAdd: (note: { title: string; content: string; highlighted: boolean; critical: boolean }) => void
+  onAdd: (note: {
+    title: string;
+    content: string;
+    highlighted: boolean;
+    critical: boolean;
+  }) => void;
 }) {
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
-  const [highlighted, setHighlighted] = useState(false)
-  const [critical, setCritical] = useState(false)
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [highlighted, setHighlighted] = useState(false);
+  const [critical, setCritical] = useState(false);
 
   const addNote = () => {
-    if (!content.trim()) return
-    onAdd({ title: title.trim(), content: content.trim(), highlighted, critical })
-    setTitle('')
-    setContent('')
-    setHighlighted(false)
-    setCritical(false)
-  }
+    if (!content.trim()) return;
+    onAdd({ title: title.trim(), content: content.trim(), highlighted, critical });
+    setTitle("");
+    setContent("");
+    setHighlighted(false);
+    setCritical(false);
+  };
 
   return (
     <div className="w-full max-w-xs rotate-1 rounded-sm border border-amber-300 bg-amber-100 p-4 text-amber-950 shadow-md">
@@ -69,5 +74,5 @@ export function DraftNote({
         Añadir nota
       </Button>
     </div>
-  )
+  );
 }

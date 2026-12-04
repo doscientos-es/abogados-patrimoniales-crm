@@ -1,47 +1,47 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { Button } from '@/components/ui/button'
+import { Button } from "@/components/ui/button";
 import {
   ORIGINAL_STATUS_LABEL,
   parseAuReference,
   printAuLabel,
   useOriginalByReference,
   type OriginalStatus,
-} from '@/features/documentos'
-import { openCaseDocument } from '@/features/expedientes'
+} from "@/features/documentos";
+import { openCaseDocument } from "@/features/expedientes";
 
-export const Route = createFileRoute('/archivo-unico/$ref')({
+export const Route = createFileRoute("/archivo-unico/$ref")({
   head: () => ({
     meta: [
-      { title: 'Archivo único — LEX' },
-      { name: 'description', content: 'Ficha de un original físico del Archivo único.' },
-      { name: 'robots', content: 'noindex, nofollow, noarchive' },
+      { title: "Archivo único — LEX" },
+      { name: "description", content: "Ficha de un original físico del Archivo único." },
+      { name: "robots", content: "noindex, nofollow, noarchive" },
     ],
   }),
   component: AuRecordPage,
-})
+});
 
-const dateTime = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' })
+const dateTime = new Intl.DateTimeFormat("es-ES", { dateStyle: "short", timeStyle: "short" });
 const label = (status: string | null) =>
-  status ? (ORIGINAL_STATUS_LABEL[status as OriginalStatus] ?? status) : '—'
+  status ? (ORIGINAL_STATUS_LABEL[status as OriginalStatus] ?? status) : "—";
 const EVENT_LABEL: Record<string, string> = {
-  reserved: 'Número reservado',
-  document_linked: 'Escaneo vinculado',
-  status_changed: 'Cambio de estado',
-}
+  reserved: "Número reservado",
+  document_linked: "Escaneo vinculado",
+  status_changed: "Cambio de estado",
+};
 
 function AuRecordPage() {
-  const { ref } = Route.useParams()
-  const reference = parseAuReference(ref)
-  const query = useOriginalByReference(reference)
+  const { ref } = Route.useParams();
+  const reference = parseAuReference(ref);
+  const query = useOriginalByReference(reference);
 
-  if (!reference) return <p className="p-6">Referencia no válida.</p>
-  if (query.isPending) return <p className="text-muted-foreground p-6">Cargando…</p>
+  if (!reference) return <p className="p-6">Referencia no válida.</p>;
+  if (query.isPending) return <p className="text-muted-foreground p-6">Cargando…</p>;
   if (!query.data?.available)
-    return <p className="p-6">No se pudo leer el Archivo único. Inténtalo de nuevo más tarde.</p>
+    return <p className="p-6">No se pudo leer el Archivo único. Inténtalo de nuevo más tarde.</p>;
   if (!query.data.original)
-    return <p className="p-6">No existe {reference} o no tienes acceso a su expediente.</p>
-  const { original, events, caseRow, document } = query.data
+    return <p className="p-6">No existe {reference} o no tienes acceso a su expediente.</p>;
+  const { original, events, caseRow, document } = query.data;
 
   return (
     <main className="mx-auto max-w-2xl space-y-5 p-6">
@@ -62,11 +62,11 @@ function AuRecordPage() {
               {caseRow.reference} · {caseRow.title}
             </Link>
           ) : (
-            '—'
+            "—"
           )}
         </dd>
         <dt className="text-muted-foreground">Ubicación</dt>
-        <dd>{original.storage_note ?? '—'}</dd>
+        <dd>{original.storage_note ?? "—"}</dd>
         <dt className="text-muted-foreground">Escaneo</dt>
         <dd>
           {document ? (
@@ -78,7 +78,7 @@ function AuRecordPage() {
               {document.original_name}
             </button>
           ) : (
-            'Pendiente de adjuntar'
+            "Pendiente de adjuntar"
           )}
         </dd>
         <dt className="text-muted-foreground">Reservado</dt>
@@ -94,16 +94,16 @@ function AuRecordPage() {
             <li key={event.id}>
               <span className="text-muted-foreground">
                 {dateTime.format(new Date(event.created_at))}
-              </span>{' '}
+              </span>{" "}
               · {EVENT_LABEL[event.event_type] ?? event.event_type}
-              {event.event_type === 'status_changed'
+              {event.event_type === "status_changed"
                 ? ` (${label(event.previous_status)} → ${label(event.status)})`
-                : ''}
-              {event.note ? ` — ${event.note}` : ''}
+                : ""}
+              {event.note ? ` — ${event.note}` : ""}
             </li>
           ))}
         </ol>
       </section>
     </main>
-  )
+  );
 }

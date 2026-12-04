@@ -1,11 +1,11 @@
-import { Eye, EyeOff, Plus, ShieldCheck } from 'lucide-react'
-import { useState, type ComponentProps, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { Eye, EyeOff, Plus, ShieldCheck } from "lucide-react";
+import { useState, type ComponentProps, type FormEvent } from "react";
+import { toast } from "sonner";
 
-import { PendingPanel } from '@/components/common'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { PendingPanel } from "@/components/common";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -14,77 +14,77 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   useContactBankAccounts,
   useReplaceContactBankAccount,
   type ContactBankAccountInput,
-} from '@/features/contactos'
-import type { ContactBankAccountRow, MemberRole } from '@/shared/infrastructure/supabase'
+} from "@/features/contactos";
+import type { ContactBankAccountRow, MemberRole } from "@/shared/infrastructure/supabase";
 
-const MANDATE_LABELS: Record<ContactBankAccountRow['mandate_status'], string> = {
-  current: 'Vigente',
-  pending: 'Pendiente',
-  revoked: 'Revocado',
-  not_applicable: 'No aplicable',
-}
+const MANDATE_LABELS: Record<ContactBankAccountRow["mandate_status"], string> = {
+  current: "Vigente",
+  pending: "Pendiente",
+  revoked: "Revocado",
+  not_applicable: "No aplicable",
+};
 
 export function ContactBankingTab({
   firmId,
   contactId,
   role,
 }: {
-  firmId: string
-  contactId: string
-  role: MemberRole | undefined
+  firmId: string;
+  contactId: string;
+  role: MemberRole | undefined;
 }) {
-  const authorized = role === 'owner' || role === 'admin' || role === 'lawyer'
-  const accounts = useContactBankAccounts(firmId, contactId, authorized)
-  const replace = useReplaceContactBankAccount(firmId, contactId)
-  const [showIban, setShowIban] = useState(false)
-  const [showForm, setShowForm] = useState(false)
-  const [form, setForm] = useState<ContactBankAccountInput>(emptyAccount())
+  const authorized = role === "owner" || role === "admin" || role === "lawyer";
+  const accounts = useContactBankAccounts(firmId, contactId, authorized);
+  const replace = useReplaceContactBankAccount(firmId, contactId);
+  const [showIban, setShowIban] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState<ContactBankAccountInput>(emptyAccount());
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const iban = form.iban.replace(/\s/g, '').toUpperCase()
+    event.preventDefault();
+    const iban = form.iban.replace(/\s/g, "").toUpperCase();
     if (iban.length < 15 || iban.length > 34 || !/^[A-Z0-9]+$/.test(iban)) {
-      toast.error('El IBAN debe tener entre 15 y 34 caracteres, sin contar espacios.')
-      return
+      toast.error("El IBAN debe tener entre 15 y 34 caracteres, sin contar espacios.");
+      return;
     }
-    const bic = form.bic.replace(/[\s-]/g, '').toUpperCase()
+    const bic = form.bic.replace(/[\s-]/g, "").toUpperCase();
     if (bic && !/^[A-Z0-9]{8}([A-Z0-9]{3})?$/.test(bic)) {
-      toast.error('El BIC / SWIFT debe tener 8 u 11 letras o números (puedes dejarlo vacío).')
-      return
+      toast.error("El BIC / SWIFT debe tener 8 u 11 letras o números (puedes dejarlo vacío).");
+      return;
     }
 
     try {
-      await replace.mutateAsync({ ...form, holder: form.holder.trim(), iban, bic })
+      await replace.mutateAsync({ ...form, holder: form.holder.trim(), iban, bic });
       toast.success(
-        'Los nuevos datos bancarios se han guardado. La cuenta anterior queda en el histórico.',
-      )
-      setForm(emptyAccount())
-      setShowForm(false)
-      setShowIban(false)
+        "Los nuevos datos bancarios se han guardado. La cuenta anterior queda en el histórico.",
+      );
+      setForm(emptyAccount());
+      setShowForm(false);
+      setShowIban(false);
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
-          : typeof error === 'object' && error !== null && 'message' in error
+          : typeof error === "object" && error !== null && "message" in error
             ? error.message
-            : undefined
+            : undefined;
       toast.error(
-        typeof message === 'string' && message.includes('IBAN is invalid')
-          ? 'El IBAN debe tener entre 15 y 34 caracteres, sin contar espacios.'
+        typeof message === "string" && message.includes("IBAN is invalid")
+          ? "El IBAN debe tener entre 15 y 34 caracteres, sin contar espacios."
           : error instanceof Error
             ? error.message
-            : 'No se pudieron guardar los datos bancarios.',
-      )
+            : "No se pudieron guardar los datos bancarios.",
+      );
     }
-  }
+  };
 
   if (!authorized)
     return (
@@ -96,24 +96,24 @@ export function ContactBankingTab({
           Los datos bancarios solo están disponibles para los perfiles autorizados del despacho.
         </CardContent>
       </Card>
-    )
+    );
   if (accounts.isPending)
     return (
       <PendingPanel
         title="Cargando datos bancarios"
         description="Consultando el registro seguro…"
       />
-    )
+    );
   if (accounts.isError)
     return (
       <PendingPanel
         title="No se pudieron cargar los datos bancarios"
         description="Revisa el acceso o vuelve a intentarlo."
       />
-    )
+    );
 
-  const current = (accounts.data ?? []).find((account) => !account.valid_until)
-  const historic = (accounts.data ?? []).filter((account) => Boolean(account.valid_until))
+  const current = (accounts.data ?? []).find((account) => !account.valid_until);
+  const historic = (accounts.data ?? []).filter((account) => Boolean(account.valid_until));
 
   return (
     <section className="space-y-4" aria-label="Datos bancarios">
@@ -148,7 +148,7 @@ export function ContactBankingTab({
                     </span>
                     <button
                       type="button"
-                      aria-label={showIban ? 'Ocultar IBAN' : 'Mostrar IBAN'}
+                      aria-label={showIban ? "Ocultar IBAN" : "Mostrar IBAN"}
                       onClick={() => setShowIban((visible) => !visible)}
                       className="text-muted-foreground hover:text-foreground"
                     >
@@ -161,11 +161,11 @@ export function ContactBankingTab({
                 <Value label="Vigente desde" value={formatDate(current.valid_from)} />
                 <Value
                   label="Mandato SEPA"
-                  value={current.sepa_mandate ? 'Firmado' : 'Sin mandato'}
+                  value={current.sepa_mandate ? "Firmado" : "Sin mandato"}
                 />
                 <Value
                   label="Fecha del mandato"
-                  value={current.sepa_signed_on ? formatDate(current.sepa_signed_on) : ''}
+                  value={current.sepa_signed_on ? formatDate(current.sepa_signed_on) : ""}
                 />
                 <div>
                   <p className="text-muted-foreground text-xs">Estado del mandato</p>
@@ -239,7 +239,7 @@ export function ContactBankingTab({
               <Field
                 label="Fecha del mandato SEPA"
                 name="bank-sepa-date"
-                value={form.sepa_signed_on ?? ''}
+                value={form.sepa_signed_on ?? ""}
                 type="date"
                 onChange={(sepa_signed_on) =>
                   setForm({ ...form, sepa_signed_on: sepa_signed_on || null })
@@ -254,7 +254,7 @@ export function ContactBankingTab({
                     setForm({
                       ...form,
                       mandate_status: event.target
-                        .value as ContactBankAccountInput['mandate_status'],
+                        .value as ContactBankAccountInput["mandate_status"],
                     })
                   }
                   className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
@@ -297,7 +297,7 @@ export function ContactBankingTab({
                 type="submit"
                 disabled={replace.isPending || !form.holder.trim() || !form.iban.trim()}
               >
-                {replace.isPending ? 'Guardando…' : 'Guardar y archivar la cuenta anterior'}
+                {replace.isPending ? "Guardando…" : "Guardar y archivar la cuenta anterior"}
               </Button>
             </DialogFooter>
           </form>
@@ -319,10 +319,10 @@ export function ContactBankingTab({
               >
                 <span>{account.holder}</span>
                 <span>{maskIban(account.iban)}</span>
-                <span>{account.bank_name || '—'}</span>
+                <span>{account.bank_name || "—"}</span>
                 <span className="text-muted-foreground">
-                  {formatDate(account.valid_from)} –{' '}
-                  {account.valid_until ? formatDate(account.valid_until) : 'Actual'}
+                  {formatDate(account.valid_from)} –{" "}
+                  {account.valid_until ? formatDate(account.valid_until) : "Actual"}
                 </span>
               </div>
             ))
@@ -341,31 +341,31 @@ export function ContactBankingTab({
         </CardContent>
       </Card>
     </section>
-  )
+  );
 }
 
 type FieldProps = {
-  label: string
-  name: string
-  value: string
-  onChange: (value: string) => void
+  label: string;
+  name: string;
+  value: string;
+  onChange: (value: string) => void;
 } & Pick<
   ComponentProps<typeof Input>,
-  | 'autoCapitalize'
-  | 'autoComplete'
-  | 'inputMode'
-  | 'maxLength'
-  | 'pattern'
-  | 'required'
-  | 'title'
-  | 'type'
->
+  | "autoCapitalize"
+  | "autoComplete"
+  | "inputMode"
+  | "maxLength"
+  | "pattern"
+  | "required"
+  | "title"
+  | "type"
+>;
 
 function Field({
   label,
   name,
   value,
-  type = 'text',
+  type = "text",
   required = false,
   onChange,
   ...inputProps
@@ -382,42 +382,42 @@ function Field({
         {...inputProps}
       />
     </div>
-  )
+  );
 }
 
 function Value({ label, value, wide = false }: { label: string; value: string; wide?: boolean }) {
   return (
-    <div className={wide ? 'sm:col-span-2 lg:col-span-3' : ''}>
+    <div className={wide ? "sm:col-span-2 lg:col-span-3" : ""}>
       <p className="text-muted-foreground text-xs">{label}</p>
-      <p className="mt-1 text-sm">{value || '—'}</p>
+      <p className="mt-1 text-sm">{value || "—"}</p>
     </div>
-  )
+  );
 }
 
 function emptyAccount(): ContactBankAccountInput {
   return {
-    holder: '',
-    tax_id: '',
-    iban: '',
-    bank_name: '',
-    bic: '',
+    holder: "",
+    tax_id: "",
+    iban: "",
+    bank_name: "",
+    bic: "",
     sepa_mandate: false,
     sepa_signed_on: null,
-    mandate_status: 'pending',
-    observations: '',
-  }
+    mandate_status: "pending",
+    observations: "",
+  };
 }
 
 function maskIban(value: string) {
-  const compact = value.replace(/\s/g, '')
+  const compact = value.replace(/\s/g, "");
   return compact.length < 8
-    ? '••••'
-    : `${compact.slice(0, 4)} ${'•'.repeat(Math.min(12, compact.length - 8))} ${compact.slice(-4)}`
+    ? "••••"
+    : `${compact.slice(0, 4)} ${"•".repeat(Math.min(12, compact.length - 8))} ${compact.slice(-4)}`;
 }
 
 function formatDate(value: string) {
-  const date = new Date(`${value.slice(0, 10)}T00:00:00`)
+  const date = new Date(`${value.slice(0, 10)}T00:00:00`);
   return Number.isNaN(date.getTime())
     ? value
-    : new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' }).format(date)
+    : new Intl.DateTimeFormat("es-ES", { dateStyle: "medium" }).format(date);
 }

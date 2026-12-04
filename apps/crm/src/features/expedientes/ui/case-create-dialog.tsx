@@ -4,8 +4,8 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from '@doscientos/ui'
-import { Link } from '@tanstack/react-router'
+} from "@doscientos/ui";
+import { Link } from "@tanstack/react-router";
 import {
   AlertCircle,
   CalendarDays,
@@ -14,11 +14,11 @@ import {
   LoaderCircle,
   Plus,
   UserRound,
-} from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { toast } from 'sonner'
+} from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
 
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -27,16 +27,16 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import type { ContactoPersistido } from '@/features/contactos'
-import type { MiembroDespacho } from '@/features/crm'
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { ContactoPersistido } from "@/features/contactos";
+import type { MiembroDespacho } from "@/features/crm";
 import {
   contactosParaAutocompletado,
   nombreCompletoContacto as contactName,
-} from '@/features/crm/application/contact-autocomplete'
-import type { CrearExpedienteInput } from '@/features/expedientes/application/case-types'
+} from "@/features/crm/application/contact-autocomplete";
+import type { CrearExpedienteInput } from "@/features/expedientes/application/case-types";
 
 export function CaseCreateDialog({
   contactos,
@@ -47,55 +47,55 @@ export function CaseCreateDialog({
   trigger,
   practiceAreas,
 }: {
-  contactos: (Pick<ContactoPersistido, 'id' | 'nombre'> &
-    Partial<Pick<ContactoPersistido, 'apellidos' | 'razonSocial' | 'nif' | 'referencia'>>)[]
-  miembros: MiembroDespacho[]
-  pending: boolean
-  onCreate: (input: CrearExpedienteInput) => Promise<{ id: string }>
-  onCreated?: (id: string) => void | Promise<void>
-  trigger?: ReactNode
-  practiceAreas?: string[]
+  contactos: (Pick<ContactoPersistido, "id" | "nombre"> &
+    Partial<Pick<ContactoPersistido, "apellidos" | "razonSocial" | "nif" | "referencia">>)[];
+  miembros: MiembroDespacho[];
+  pending: boolean;
+  onCreate: (input: CrearExpedienteInput) => Promise<{ id: string }>;
+  onCreated?: (id: string) => void | Promise<void>;
+  trigger?: ReactNode;
+  practiceAreas?: string[];
 }) {
-  const [open, setOpen] = useState(false)
-  const [contactoId, setContactoId] = useState('')
-  const [contactSearch, setContactSearch] = useState('')
-  const [formError, setFormError] = useState<string | null>(null)
+  const [open, setOpen] = useState(false);
+  const [contactoId, setContactoId] = useState("");
+  const [contactSearch, setContactSearch] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setFormError(null)
-    const data = new FormData(event.currentTarget)
+    event.preventDefault();
+    setFormError(null);
+    const data = new FormData(event.currentTarget);
     if (!contactoId) {
-      setFormError('Selecciona un cliente de la lista.')
-      return
+      setFormError("Selecciona un cliente de la lista.");
+      return;
     }
-    let expediente: { id: string }
+    let expediente: { id: string };
     try {
       expediente = await onCreate({
-        contactoPrincipalId: formText(data, 'contacto'),
-        titulo: formText(data, 'titulo'),
-        area: formText(data, 'area'),
-        tipoAsunto: formText(data, 'tipo'),
-        naturaleza: formText(data, 'naturaleza') as CrearExpedienteInput['naturaleza'],
-        prioridad: formText(data, 'prioridad') as CrearExpedienteInput['prioridad'],
-        asignadoId: formText(data, 'asignado') || null,
-        fechaApertura: formText(data, 'apertura'),
-        proximaAccion: formText(data, 'proximaAccion'),
-        dondeEstamos: formText(data, 'dondeEstamos'),
-      })
+        contactoPrincipalId: formText(data, "contacto"),
+        titulo: formText(data, "titulo"),
+        area: formText(data, "area"),
+        tipoAsunto: formText(data, "tipo"),
+        naturaleza: formText(data, "naturaleza") as CrearExpedienteInput["naturaleza"],
+        prioridad: formText(data, "prioridad") as CrearExpedienteInput["prioridad"],
+        asignadoId: formText(data, "asignado") || null,
+        fechaApertura: formText(data, "apertura"),
+        proximaAccion: formText(data, "proximaAccion"),
+        dondeEstamos: formText(data, "dondeEstamos"),
+      });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'No se pudo crear el expediente.'
-      setFormError(message)
-      toast.error(message)
-      return
+      const message = error instanceof Error ? error.message : "No se pudo crear el expediente.";
+      setFormError(message);
+      toast.error(message);
+      return;
     }
-    toast.success('Expediente creado.')
-    setOpen(false)
-    setContactoId('')
-    setContactSearch('')
+    toast.success("Expediente creado.");
+    setOpen(false);
+    setContactoId("");
+    setContactSearch("");
     void Promise.resolve()
       .then(() => onCreated?.(expediente.id))
-      .catch(() => undefined)
-  }
+      .catch(() => undefined);
+  };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -166,14 +166,14 @@ export function CaseCreateDialog({
                     items={contactosParaAutocompletado(contactos, contactSearch)}
                     selectedKey={contactoId || null}
                     onInputChange={(value) => {
-                      setContactSearch(value)
+                      setContactSearch(value);
                       if (value !== contactName(contactos.find((item) => item.id === contactoId)))
-                        setContactoId('')
+                        setContactoId("");
                     }}
                     onSelectionChange={(key) => {
-                      const id = key ? String(key) : ''
-                      setContactoId(id)
-                      setContactSearch(contactName(contactos.find((item) => item.id === id)))
+                      const id = key ? String(key) : "";
+                      setContactoId(id);
+                      setContactSearch(contactName(contactos.find((item) => item.id === id)));
                     }}
                   >
                     <ComboboxInput
@@ -188,11 +188,11 @@ export function CaseCreateDialog({
                             id={contacto.id}
                             textValue={[contactName(contacto), contacto.nif, contacto.referencia]
                               .filter(Boolean)
-                              .join(' · ')}
+                              .join(" · ")}
                           >
                             {[contactName(contacto), contacto.nif, contacto.referencia]
                               .filter(Boolean)
-                              .join(' · ')}
+                              .join(" · ")}
                           </ComboboxItem>
                         )}
                       </ComboboxList>
@@ -216,8 +216,8 @@ export function CaseCreateDialog({
                   label="Naturaleza *"
                   name="naturaleza"
                   options={[
-                    ['Extrajudicial', 'Extrajudicial'],
-                    ['Judicial', 'Judicial'],
+                    ["Extrajudicial", "Extrajudicial"],
+                    ["Judicial", "Judicial"],
                   ]}
                 />
                 <div className="space-y-1.5">
@@ -250,7 +250,7 @@ export function CaseCreateDialog({
             </fieldset>
             <details className="group bg-muted/25 rounded-lg border">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium">
-                Creación avanzada{' '}
+                Creación avanzada{" "}
                 <ChevronDown
                   className="h-4 w-4 transition-transform group-open:rotate-180"
                   aria-hidden="true"
@@ -261,9 +261,9 @@ export function CaseCreateDialog({
                   label="Prioridad"
                   name="prioridad"
                   options={[
-                    ['Media', 'Media — seguimiento normal'],
-                    ['Alta', 'Alta — requiere atención prioritaria'],
-                    ['Baja', 'Baja — sin urgencia'],
+                    ["Media", "Media — seguimiento normal"],
+                    ["Alta", "Alta — requiere atención prioritaria"],
+                    ["Baja", "Baja — sin urgencia"],
                   ]}
                 />
                 <Field
@@ -279,7 +279,7 @@ export function CaseCreateDialog({
                   label="Responsable"
                   name="asignado"
                   options={[
-                    ['', 'Sin asignar'],
+                    ["", "Sin asignar"],
                     ...miembros.map((miembro) => [miembro.id, miembro.nombre]),
                   ]}
                 />
@@ -329,16 +329,16 @@ export function CaseCreateDialog({
         )}
       </DialogContent>
     </Dialog>
-  )
+  );
 }
 
 function formText(data: FormData, name: string) {
-  const value = data.get(name)
-  return typeof value === 'string' ? value : ''
+  const value = data.get(name);
+  return typeof value === "string" ? value : "";
 }
 
 const selectClassName =
-  'border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  "border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function Field({
   label,
@@ -348,28 +348,28 @@ function Field({
   helper,
   ...inputProps
 }: {
-  label: string
-  name: string
-  className?: string
-  icon?: ReactNode
-  type?: string
-  required?: boolean
-  defaultValue?: string
-  placeholder?: string
-  maxLength?: number
-  autoFocus?: boolean
-  helper?: string
+  label: string;
+  name: string;
+  className?: string;
+  icon?: ReactNode;
+  type?: string;
+  required?: boolean;
+  defaultValue?: string;
+  placeholder?: string;
+  maxLength?: number;
+  autoFocus?: boolean;
+  helper?: string;
 }) {
-  const helpId = `case-create-${name}-help`
+  const helpId = `case-create-${name}-help`;
   return (
-    <div className={`space-y-1.5 ${className ?? ''}`}>
+    <div className={`space-y-1.5 ${className ?? ""}`}>
       <Label htmlFor={`case-create-${name}`}>{label}</Label>
       <div className="relative">
         <Input
           id={`case-create-${name}`}
           name={name}
           aria-describedby={helper ? helpId : undefined}
-          {...(icon ? { className: 'pr-10' } : {})}
+          {...(icon ? { className: "pr-10" } : {})}
           {...inputProps}
         />
         {icon ? (
@@ -384,7 +384,7 @@ function Field({
         </p>
       ) : null}
     </div>
-  )
+  );
 }
 
 function SelectField({
@@ -392,9 +392,9 @@ function SelectField({
   name,
   options,
 }: {
-  label: string
-  name: string
-  options: string[][]
+  label: string;
+  name: string;
+  options: string[][];
 }) {
   return (
     <div className="space-y-1.5">
@@ -407,5 +407,5 @@ function SelectField({
         ))}
       </select>
     </div>
-  )
+  );
 }

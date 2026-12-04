@@ -1,138 +1,138 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, Plus, RotateCcw, Tag } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Archive, Plus, RotateCcw, Tag } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
 
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { getSupabaseBrowserClient, type MemberRole } from '@/shared/infrastructure/supabase'
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { getSupabaseBrowserClient, type MemberRole } from "@/shared/infrastructure/supabase";
 
-import { LeadRolesCatalog } from './lead-roles-catalog'
+import { LeadRolesCatalog } from "./lead-roles-catalog";
 
 type CatalogRow = {
-  id: string
-  name?: string
-  title?: string
-  color?: string
-  parent_id?: string | null
-  archived: boolean
-}
-const colors = ['gray', 'blue', 'amber', 'rose', 'green', 'purple', 'teal'] as const
+  id: string;
+  name?: string;
+  title?: string;
+  color?: string;
+  parent_id?: string | null;
+  archived: boolean;
+};
+const colors = ["gray", "blue", "amber", "rose", "green", "purple", "teal"] as const;
 
 export function CatalogsSettings({
   firmId,
-  actorRole = 'paralegal',
+  actorRole = "paralegal",
 }: {
-  firmId: string
-  actorRole?: MemberRole
+  firmId: string;
+  actorRole?: MemberRole;
 }) {
-  const client = getSupabaseBrowserClient()
-  const queryClient = useQueryClient()
-  const [label, setLabel] = useState('')
-  const [template, setTemplate] = useState('')
-  const [area, setArea] = useState('')
-  const [parentAreaId, setParentAreaId] = useState('')
-  const [color, setColor] = useState<(typeof colors)[number]>('gray')
-  const [mergeTarget, setMergeTarget] = useState('')
+  const client = getSupabaseBrowserClient();
+  const queryClient = useQueryClient();
+  const [label, setLabel] = useState("");
+  const [template, setTemplate] = useState("");
+  const [area, setArea] = useState("");
+  const [parentAreaId, setParentAreaId] = useState("");
+  const [color, setColor] = useState<(typeof colors)[number]>("gray");
+  const [mergeTarget, setMergeTarget] = useState("");
   const query = useQuery({
-    queryKey: ['crm', 'catalogs', firmId],
+    queryKey: ["crm", "catalogs", firmId],
     enabled: Boolean(client && firmId),
     queryFn: async () => {
-      if (!client) throw new Error('Supabase no está configurado.')
+      if (!client) throw new Error("Supabase no está configurado.");
       const [labels, templates, areas] = await Promise.all([
         client
-          .from('crm_task_labels')
-          .select('id,name,color,archived')
-          .eq('firm_id', firmId)
-          .order('name'),
+          .from("crm_task_labels")
+          .select("id,name,color,archived")
+          .eq("firm_id", firmId)
+          .order("name"),
         client
-          .from('crm_task_title_templates')
-          .select('id,title,archived')
-          .eq('firm_id', firmId)
-          .order('sort_order')
-          .order('title'),
+          .from("crm_task_title_templates")
+          .select("id,title,archived")
+          .eq("firm_id", firmId)
+          .order("sort_order")
+          .order("title"),
         client
-          .from('crm_practice_areas')
-          .select('id,name,parent_id,archived')
-          .eq('firm_id', firmId)
-          .is('parent_id', null)
-          .order('sort_order')
-          .order('name'),
-      ])
-      if (labels.error) throw labels.error
-      if (templates.error) throw templates.error
-      if (areas.error) throw areas.error
+          .from("crm_practice_areas")
+          .select("id,name,parent_id,archived")
+          .eq("firm_id", firmId)
+          .is("parent_id", null)
+          .order("sort_order")
+          .order("name"),
+      ]);
+      if (labels.error) throw labels.error;
+      if (templates.error) throw templates.error;
+      if (areas.error) throw areas.error;
       return {
         labels: labels.data as CatalogRow[],
         templates: templates.data as CatalogRow[],
         areas: areas.data as CatalogRow[],
-      }
+      };
     },
-  })
+  });
   const add = useMutation({
     mutationFn: async ({
       table,
       payload,
     }: {
-      table: 'crm_task_labels' | 'crm_task_title_templates' | 'crm_practice_areas'
-      payload: Record<string, unknown>
+      table: "crm_task_labels" | "crm_task_title_templates" | "crm_practice_areas";
+      payload: Record<string, unknown>;
     }) => {
-      if (!client) throw new Error('Supabase no está configurado.')
-      const result = await client.from(table).insert({ firm_id: firmId, ...payload } as never)
-      if (result.error) throw result.error
+      if (!client) throw new Error("Supabase no está configurado.");
+      const result = await client.from(table).insert({ firm_id: firmId, ...payload } as never);
+      if (result.error) throw result.error;
     },
     onSuccess: (_data, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ['crm', 'catalogs', firmId] })
-      if (variables.table === 'crm_practice_areas') {
-        void queryClient.invalidateQueries({ queryKey: ['crm', 'practice-areas', firmId] })
+      void queryClient.invalidateQueries({ queryKey: ["crm", "catalogs", firmId] });
+      if (variables.table === "crm_practice_areas") {
+        void queryClient.invalidateQueries({ queryKey: ["crm", "practice-areas", firmId] });
       }
-      toast.success('Catálogo actualizado.')
+      toast.success("Catálogo actualizado.");
     },
-    onError: () => toast.error('No se ha podido guardar. Comprueba que no exista ya.'),
-  })
+    onError: () => toast.error("No se ha podido guardar. Comprueba que no exista ya."),
+  });
   const toggle = useMutation({
     mutationFn: async ({
       table,
       id,
       archived,
     }: {
-      table: 'crm_task_labels' | 'crm_task_title_templates' | 'crm_practice_areas'
-      id: string
-      archived: boolean
+      table: "crm_task_labels" | "crm_task_title_templates" | "crm_practice_areas";
+      id: string;
+      archived: boolean;
     }) => {
-      if (!client) throw new Error('Supabase no está configurado.')
+      if (!client) throw new Error("Supabase no está configurado.");
       const result = await client
         .from(table)
         .update({ archived: !archived })
-        .eq('id', id)
-        .eq('firm_id', firmId)
-      if (result.error) throw result.error
+        .eq("id", id)
+        .eq("firm_id", firmId);
+      if (result.error) throw result.error;
     },
     onSuccess: (_data, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ['crm', 'catalogs', firmId] })
-      if (variables.table === 'crm_practice_areas') {
-        void queryClient.invalidateQueries({ queryKey: ['crm', 'practice-areas', firmId] })
+      void queryClient.invalidateQueries({ queryKey: ["crm", "catalogs", firmId] });
+      if (variables.table === "crm_practice_areas") {
+        void queryClient.invalidateQueries({ queryKey: ["crm", "practice-areas", firmId] });
       }
     },
-    onError: () => toast.error('No se ha podido actualizar el elemento.'),
-  })
+    onError: () => toast.error("No se ha podido actualizar el elemento."),
+  });
   const merge = useMutation({
     mutationFn: async (source: string) => {
-      if (!client || !mergeTarget) throw new Error('Selecciona una etiqueta de destino.')
-      const { error } = await client.rpc('crm_merge_task_labels', {
+      if (!client || !mergeTarget) throw new Error("Selecciona una etiqueta de destino.");
+      const { error } = await client.rpc("crm_merge_task_labels", {
         source_label_id: source,
         target_label_id: mergeTarget,
-      })
-      if (error) throw error
+      });
+      if (error) throw error;
     },
     onSuccess: () => {
-      setMergeTarget('')
-      void queryClient.invalidateQueries({ queryKey: ['crm', 'catalogs', firmId] })
-      toast.success('Etiquetas fusionadas.')
+      setMergeTarget("");
+      void queryClient.invalidateQueries({ queryKey: ["crm", "catalogs", firmId] });
+      toast.success("Etiquetas fusionadas.");
     },
-    onError: () => toast.error('No se han podido fusionar las etiquetas.'),
-  })
+    onError: () => toast.error("No se han podido fusionar las etiquetas."),
+  });
   if (query.isPending)
     return (
       <Card>
@@ -140,7 +140,7 @@ export function CatalogsSettings({
           Cargando catálogos…
         </CardContent>
       </Card>
-    )
+    );
   if (query.isError)
     return (
       <Card>
@@ -151,8 +151,8 @@ export function CatalogsSettings({
           </Button>
         </CardContent>
       </Card>
-    )
-  const data = query.data ?? { labels: [], templates: [], areas: [] }
+    );
+  const data = query.data ?? { labels: [], templates: [], areas: [] };
   return (
     <div className="space-y-4">
       <CatalogSection
@@ -163,10 +163,10 @@ export function CatalogsSettings({
         <form
           className="flex flex-wrap gap-2"
           onSubmit={(e) => {
-            e.preventDefault()
+            e.preventDefault();
             if (label.trim()) {
-              add.mutate({ table: 'crm_task_labels', payload: { name: label.trim(), color } })
-              setLabel('')
+              add.mutate({ table: "crm_task_labels", payload: { name: label.trim(), color } });
+              setLabel("");
             }
           }}
         >
@@ -197,7 +197,7 @@ export function CatalogsSettings({
           rows={data.labels}
           labelKey="name"
           onToggle={(row) =>
-            toggle.mutate({ table: 'crm_task_labels', id: row.id, archived: row.archived })
+            toggle.mutate({ table: "crm_task_labels", id: row.id, archived: row.archived })
           }
           mergeTarget={mergeTarget}
           onMergeTargetChange={setMergeTarget}
@@ -212,10 +212,13 @@ export function CatalogsSettings({
         <form
           className="flex flex-wrap gap-2"
           onSubmit={(e) => {
-            e.preventDefault()
+            e.preventDefault();
             if (template.trim()) {
-              add.mutate({ table: 'crm_task_title_templates', payload: { title: template.trim() } })
-              setTemplate('')
+              add.mutate({
+                table: "crm_task_title_templates",
+                payload: { title: template.trim() },
+              });
+              setTemplate("");
             }
           }}
         >
@@ -233,7 +236,7 @@ export function CatalogsSettings({
           rows={data.templates}
           labelKey="title"
           onToggle={(row) =>
-            toggle.mutate({ table: 'crm_task_title_templates', id: row.id, archived: row.archived })
+            toggle.mutate({ table: "crm_task_title_templates", id: row.id, archived: row.archived })
           }
           busy={toggle.isPending}
         />
@@ -245,14 +248,14 @@ export function CatalogsSettings({
         <form
           className="flex gap-2"
           onSubmit={(e) => {
-            e.preventDefault()
+            e.preventDefault();
             if (area.trim()) {
               add.mutate({
-                table: 'crm_practice_areas',
+                table: "crm_practice_areas",
                 payload: { name: area.trim(), parent_id: parentAreaId || null },
-              })
-              setArea('')
-              setParentAreaId('')
+              });
+              setArea("");
+              setParentAreaId("");
             }
           }}
         >
@@ -285,17 +288,17 @@ export function CatalogsSettings({
           rows={data.areas}
           labelKey="name"
           onToggle={(row) =>
-            toggle.mutate({ table: 'crm_practice_areas', id: row.id, archived: row.archived })
+            toggle.mutate({ table: "crm_practice_areas", id: row.id, archived: row.archived })
           }
           busy={toggle.isPending}
         />
       </CatalogSection>
       <LeadRolesCatalog
         firmId={firmId}
-        canManage={['owner', 'admin', 'lawyer'].includes(actorRole)}
+        canManage={["owner", "admin", "lawyer"].includes(actorRole)}
       />
     </div>
-  )
+  );
 }
 
 function CatalogSection({
@@ -304,10 +307,10 @@ function CatalogSection({
   icon,
   children,
 }: {
-  title: string
-  description: string
-  icon?: ReactNode
-  children: ReactNode
+  title: string;
+  description: string;
+  icon?: ReactNode;
+  children: ReactNode;
 }) {
   return (
     <Card>
@@ -320,7 +323,7 @@ function CatalogSection({
       </CardHeader>
       <CardContent className="space-y-3">{children}</CardContent>
     </Card>
-  )
+  );
 }
 function CatalogList({
   rows,
@@ -331,28 +334,28 @@ function CatalogList({
   onMerge,
   busy = false,
 }: {
-  rows: CatalogRow[]
-  labelKey: 'name' | 'title'
-  onToggle: (row: CatalogRow) => void
-  mergeTarget?: string
-  onMergeTargetChange?: (value: string) => void
-  onMerge?: (row: CatalogRow) => void
-  busy?: boolean
+  rows: CatalogRow[];
+  labelKey: "name" | "title";
+  onToggle: (row: CatalogRow) => void;
+  mergeTarget?: string;
+  onMergeTargetChange?: (value: string) => void;
+  onMerge?: (row: CatalogRow) => void;
+  busy?: boolean;
 }) {
   return (
     <div className="divide-y rounded-md border">
       {rows.length ? (
         rows.map((row) => (
           <div className="flex items-center justify-between gap-3 px-3 py-2 text-sm" key={row.id}>
-            <span className={row.archived ? 'text-muted-foreground line-through' : ''}>
-              {row[labelKey] ?? ''}
+            <span className={row.archived ? "text-muted-foreground line-through" : ""}>
+              {row[labelKey] ?? ""}
             </span>
             <Button
               size="sm"
               variant="ghost"
               disabled={busy}
               onClick={() => onToggle(row)}
-              aria-label={`${row.archived ? 'Restaurar' : 'Archivar'} ${row[labelKey] ?? ''}`}
+              aria-label={`${row.archived ? "Restaurar" : "Archivar"} ${row[labelKey] ?? ""}`}
             >
               {row.archived ? <RotateCcw className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
             </Button>
@@ -360,16 +363,16 @@ function CatalogList({
               <div className="flex items-center gap-1">
                 <select
                   className="border-input bg-background h-8 max-w-32 rounded-md border px-2 text-xs"
-                  value={mergeTarget ?? ''}
+                  value={mergeTarget ?? ""}
                   onChange={(event) => onMergeTargetChange?.(event.target.value)}
-                  aria-label={`Etiqueta destino para ${row[labelKey] ?? ''}`}
+                  aria-label={`Etiqueta destino para ${row[labelKey] ?? ""}`}
                 >
                   <option value="">Fusionar con…</option>
                   {rows
                     .filter((target) => target.id !== row.id && !target.archived)
                     .map((target) => (
                       <option key={target.id} value={target.id}>
-                        {target[labelKey] ?? ''}
+                        {target[labelKey] ?? ""}
                       </option>
                     ))}
                 </select>
@@ -389,5 +392,5 @@ function CatalogList({
         <p className="text-muted-foreground px-3 py-3 text-sm">Aún no hay elementos.</p>
       )}
     </div>
-  )
+  );
 }

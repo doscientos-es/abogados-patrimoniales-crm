@@ -1,17 +1,17 @@
-import { useRef, useState } from 'react'
+import { useRef, useState } from "react";
 
-import { useContactos } from '@/features/contactos'
-import { useActualizarDetallesOportunidad, useMiembrosDespacho } from '@/features/crm'
+import { useContactos } from "@/features/contactos";
+import { useActualizarDetallesOportunidad, useMiembrosDespacho } from "@/features/crm";
 import {
   addLeadTreeParticipant,
   readLeadTreeParticipants,
   removeLeadTreeParticipants,
   reorderLeadTreeParticipants,
   updateLeadTreeParticipant,
-} from '@/features/crm/application/lead-participant-tree'
-import type { OportunidadPersistida } from '@/features/crm/application/opportunity-types'
-import { CaseParticipantsPanel } from '@/features/expedientes/ui/case-participants-groups'
-import type { Json } from '@/shared/infrastructure/supabase'
+} from "@/features/crm/application/lead-participant-tree";
+import type { OportunidadPersistida } from "@/features/crm/application/opportunity-types";
+import { CaseParticipantsPanel } from "@/features/expedientes/ui/case-participants-groups";
+import type { Json } from "@/shared/infrastructure/supabase";
 
 /** Lead participants box: the same tree as the case, saved in the Lead itself. */
 export function LeadParticipantsTree({
@@ -20,35 +20,35 @@ export function LeadParticipantsTree({
   clienteNombre,
   currentUserId,
 }: {
-  firmId: string
-  opportunity: OportunidadPersistida
-  clienteNombre: string
-  currentUserId: string | null
+  firmId: string;
+  opportunity: OportunidadPersistida;
+  clienteNombre: string;
+  currentUserId: string | null;
 }) {
-  const contacts = useContactos(firmId)
-  const members = useMiembrosDespacho(firmId)
-  const save = useActualizarDetallesOportunidad(firmId)
-  const [pending, setPending] = useState(false)
+  const contacts = useContactos(firmId);
+  const members = useMiembrosDespacho(firmId);
+  const save = useActualizarDetallesOportunidad(firmId);
+  const [pending, setPending] = useState(false);
 
   // Keep the latest saved version so several writes in a row do not conflict.
-  const latest = useRef({ detalles: opportunity.detalles, version: opportunity.version })
+  const latest = useRef({ detalles: opportunity.detalles, version: opportunity.version });
   if (opportunity.version > latest.current.version) {
-    latest.current = { detalles: opportunity.detalles, version: opportunity.version }
+    latest.current = { detalles: opportunity.detalles, version: opportunity.version };
   }
 
   const write = async (change: (details: Json) => Json) => {
-    setPending(true)
+    setPending(true);
     try {
       const saved = await save.mutateAsync({
         id: opportunity.id,
         versionEsperada: latest.current.version,
-        detalles: change(latest.current.detalles) as OportunidadPersistida['detalles'],
-      })
-      latest.current = { detalles: saved.detalles, version: saved.version }
+        detalles: change(latest.current.detalles) as OportunidadPersistida["detalles"],
+      });
+      latest.current = { detalles: saved.detalles, version: saved.version };
     } finally {
-      setPending(false)
+      setPending(false);
     }
-  }
+  };
 
   return (
     <section
@@ -67,11 +67,11 @@ export function LeadParticipantsTree({
         currentUserId={currentUserId}
         pending={pending}
         onCreateParticipant={async (input) => {
-          const id = crypto.randomUUID()
+          const id = crypto.randomUUID();
           await write((details) =>
             addLeadTreeParticipant(details, input, id, new Date().toISOString()),
-          )
-          return id
+          );
+          return id;
         }}
         onUpdateParticipant={(input) =>
           write((details) => updateLeadTreeParticipant(details, input))
@@ -89,5 +89,5 @@ export function LeadParticipantsTree({
         }
       />
     </section>
-  )
+  );
 }

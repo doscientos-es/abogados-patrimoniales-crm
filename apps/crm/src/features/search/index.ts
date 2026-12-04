@@ -1,2 +1,2 @@
-export * from './application'
-export * from './ui/global-search'
+export * from "./application";
+export * from "./ui/global-search";

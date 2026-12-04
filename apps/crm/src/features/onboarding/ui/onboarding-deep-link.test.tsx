@@ -1,57 +1,57 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { ReactNode } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type * as OnboardingApplication from '@/features/onboarding/application'
+import type * as OnboardingApplication from "@/features/onboarding/application";
 
-import { OnboardingPage } from './onboarding-page'
+import { OnboardingPage } from "./onboarding-page";
 
 const mocks = vi.hoisted(() => ({
   onboardings: [] as unknown[],
   leads: [] as unknown[],
-  openCase: vi.fn().mockResolvedValue({ id: 'case-new' }),
+  openCase: vi.fn().mockResolvedValue({ id: "case-new" }),
   transition: vi.fn(),
   empty: () => ({ data: [], isLoading: false, isError: false }),
   mutation: () => ({ isPending: false, mutateAsync: vi.fn() }),
-}))
+}));
 
-vi.mock('@tanstack/react-router', () => ({
+vi.mock("@tanstack/react-router", () => ({
   Link: ({
     children,
     to,
     search,
     ...props
   }: {
-    children: ReactNode
-    to: string
-    search?: { abrir?: string }
+    children: ReactNode;
+    to: string;
+    search?: { abrir?: string };
   }) => (
     <a {...props} href={search?.abrir ? `${to}?abrir=${search.abrir}` : to}>
       {children}
     </a>
   ),
   useNavigate: () => vi.fn(),
-}))
-vi.mock('@/features/auth', () => ({
-  useAuthSession: () => ({ status: 'signed-in', user: { id: 'user-1' } }),
-  useActiveMembership: () => ({ data: { firmId: 'firm-1' }, isPending: false }),
-}))
-vi.mock('@/features/contactos', () => ({ useContactos: mocks.empty }))
-vi.mock('@/features/crm', () => ({
+}));
+vi.mock("@/features/auth", () => ({
+  useAuthSession: () => ({ status: "signed-in", user: { id: "user-1" } }),
+  useActiveMembership: () => ({ data: { firmId: "firm-1" }, isPending: false }),
+}));
+vi.mock("@/features/contactos", () => ({ useContactos: mocks.empty }));
+vi.mock("@/features/crm", () => ({
   useActualizarDetallesOportunidad: mocks.mutation,
   useMiembrosDespacho: mocks.empty,
   useOportunidades: mocks.empty,
   useOportunidadesCompletas: () => ({ ...mocks.empty(), data: mocks.leads }),
   useRefrescoTablerosEnVivo: vi.fn(),
-}))
-vi.mock('@/features/expedientes', () => ({ useExpedientesPersistentes: mocks.empty }))
-vi.mock('@/features/tareas', () => ({ useCrearTarea: mocks.mutation }))
-vi.mock('@/features/onboarding/ui/payment-evidence', () => ({
+}));
+vi.mock("@/features/expedientes", () => ({ useExpedientesPersistentes: mocks.empty }));
+vi.mock("@/features/tareas", () => ({ useCrearTarea: mocks.mutation }));
+vi.mock("@/features/onboarding/ui/payment-evidence", () => ({
   PaymentEvidenceList: () => null,
   PaymentEvidencePicker: () => null,
   uploadPaymentEvidence: vi.fn(),
-}))
-vi.mock('@/features/onboarding/application', async (importOriginal) => ({
+}));
+vi.mock("@/features/onboarding/application", async (importOriginal) => ({
   ...(await importOriginal<typeof OnboardingApplication>()),
   useOnboardings: () => ({ ...mocks.empty(), data: mocks.onboardings }),
   useEventosOnboarding: mocks.empty,
@@ -60,102 +60,102 @@ vi.mock('@/features/onboarding/application', async (importOriginal) => ({
   useCrearOnboarding: mocks.mutation,
   useRegistrarComunicacionOnboarding: mocks.mutation,
   useTransicionarOnboarding: () => ({ isPending: false, mutateAsync: mocks.transition }),
-}))
+}));
 
 const item = {
-  id: 'onboarding-1',
-  referencia: 'ONB-1',
-  contactoId: 'contacto-1',
-  oportunidadId: 'lead-1',
-  expedienteId: 'case-1',
-  asunto: 'Asunto seleccionado',
-  fase: 'completed',
-  cambioFase: '2020-01-01',
+  id: "onboarding-1",
+  referencia: "ONB-1",
+  contactoId: "contacto-1",
+  oportunidadId: "lead-1",
+  expedienteId: "case-1",
+  asunto: "Asunto seleccionado",
+  fase: "completed",
+  cambioFase: "2020-01-01",
   presupuestoReferencia: null,
   importePresupuesto: null,
   proformaEnviada: null,
-  pagoConfirmado: '2020-01-01',
+  pagoConfirmado: "2020-01-01",
   inicioProgramado: null,
   inicioRealizado: null,
   responsableId: null,
-  siguienteAccion: '',
-  modalidad: 'pending',
+  siguienteAccion: "",
+  modalidad: "pending",
   version: 1,
-}
+};
 
 afterEach(() => {
-  cleanup()
-  mocks.onboardings = []
-  mocks.leads = []
-  mocks.openCase.mockClear()
-  mocks.transition.mockReset()
-})
+  cleanup();
+  mocks.onboardings = [];
+  mocks.leads = [];
+  mocks.openCase.mockClear();
+  mocks.transition.mockReset();
+});
 
-describe('enlace directo a onboarding', () => {
-  it('muestra el onboarding indicado, incluso si está completado y los filtros lo ocultaban', () => {
-    mocks.onboardings = [item, { ...item, id: 'onboarding-2', referencia: 'ONB-2' }]
-    const page = render(<OnboardingPage />)
-    fireEvent.click(screen.getByLabelText('Mostrar completados'))
-    fireEvent.click(screen.getByRole('button', { name: 'Lista' }))
-    page.rerender(<OnboardingPage abrir="onboarding-1" />)
-    expect(screen.getByText('ONB-1')).toBeTruthy()
-    expect(screen.queryByText('ONB-2')).toBeNull()
+describe("enlace directo a onboarding", () => {
+  it("muestra el onboarding indicado, incluso si está completado y los filtros lo ocultaban", () => {
+    mocks.onboardings = [item, { ...item, id: "onboarding-2", referencia: "ONB-2" }];
+    const page = render(<OnboardingPage />);
+    fireEvent.click(screen.getByLabelText("Mostrar completados"));
+    fireEvent.click(screen.getByRole("button", { name: "Lista" }));
+    page.rerender(<OnboardingPage abrir="onboarding-1" />);
+    expect(screen.getByText("ONB-1")).toBeTruthy();
+    expect(screen.queryByText("ONB-2")).toBeNull();
     expect(
-      screen.getByRole('link', { name: 'Ver todos los onboardings' }).getAttribute('href'),
-    ).toBe('/onboarding')
-  })
+      screen.getByRole("link", { name: "Ver todos los onboardings" }).getAttribute("href"),
+    ).toBe("/onboarding");
+  });
 
-  it('avisa cuando el onboarding solicitado no existe', () => {
-    render(<OnboardingPage abrir="desconocido" />)
-    expect(screen.getByRole('status').textContent).toContain('No se ha encontrado')
-  })
+  it("avisa cuando el onboarding solicitado no existe", () => {
+    render(<OnboardingPage abrir="desconocido" />);
+    expect(screen.getByRole("status").textContent).toContain("No se ha encontrado");
+  });
 
-  it('transfiere la materia del lead al abrir el expediente', async () => {
-    mocks.onboardings = [{ ...item, expedienteId: null, fase: 'payment' }]
+  it("transfiere la materia del lead al abrir el expediente", async () => {
+    mocks.onboardings = [{ ...item, expedienteId: null, fase: "payment" }];
     mocks.leads = [
       {
-        id: 'lead-1',
-        area: 'SUCESIONES Y HERENCIAS',
-        detalles: { naturalezaAsunto: { valor: 'extrajudicial' } },
+        id: "lead-1",
+        area: "SUCESIONES Y HERENCIAS",
+        detalles: { naturalezaAsunto: { valor: "extrajudicial" } },
       },
-    ]
-    render(<OnboardingPage abrir="onboarding-1" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir expediente' }))
+    ];
+    render(<OnboardingPage abrir="onboarding-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Abrir expediente" }));
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Abrir expediente' }),
-    )
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Abrir expediente" }),
+    );
     await waitFor(() =>
       expect(mocks.openCase).toHaveBeenCalledWith(
-        expect.objectContaining({ area: 'SUCESIONES Y HERENCIAS' }),
+        expect.objectContaining({ area: "SUCESIONES Y HERENCIAS" }),
       ),
-    )
-  })
+    );
+  });
 
-  it('confirma el pago con importe y medio reales', async () => {
-    mocks.onboardings = [{ ...item, expedienteId: null, fase: 'proforma', pagoConfirmado: null }]
+  it("confirma el pago con importe y medio reales", async () => {
+    mocks.onboardings = [{ ...item, expedienteId: null, fase: "proforma", pagoConfirmado: null }];
     mocks.transition.mockResolvedValue({
       ...item,
-      expedienteId: 'case-1',
-      pagoConfirmado: '2026-11-25',
-    })
-    render(<OnboardingPage abrir="onboarding-1" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Marcar pago confirmado' }))
-    const dialog = within(screen.getByRole('dialog'))
-    fireEvent.change(dialog.getByLabelText(/Importe recibido/), { target: { value: '250.50' } })
-    fireEvent.change(dialog.getByLabelText(/Medio de pago/), { target: { value: 'card' } })
+      expedienteId: "case-1",
+      pagoConfirmado: "2026-11-25",
+    });
+    render(<OnboardingPage abrir="onboarding-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Marcar pago confirmado" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText(/Importe recibido/), { target: { value: "250.50" } });
+    fireEvent.change(dialog.getByLabelText(/Medio de pago/), { target: { value: "card" } });
     fireEvent.change(dialog.getByLabelText(/Fecha de confirmación/), {
-      target: { value: '2026-11-25' },
-    })
-    fireEvent.change(dialog.getByLabelText(/Referencia de pago/), { target: { value: 'OPER-1' } })
-    fireEvent.click(dialog.getByRole('button', { name: 'Confirmar pago' }))
+      target: { value: "2026-11-25" },
+    });
+    fireEvent.change(dialog.getByLabelText(/Referencia de pago/), { target: { value: "OPER-1" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Confirmar pago" }));
     await waitFor(() =>
       expect(mocks.transition).toHaveBeenCalledWith(
         expect.objectContaining({
-          accion: 'payment_confirmed',
-          fecha: '2026-11-25',
-          cobro: { importe: 250.5, metodo: 'card', referencia: 'OPER-1' },
+          accion: "payment_confirmed",
+          fecha: "2026-11-25",
+          cobro: { importe: 250.5, metodo: "card", referencia: "OPER-1" },
         }),
       ),
-    )
-  })
-})
+    );
+  });
+});

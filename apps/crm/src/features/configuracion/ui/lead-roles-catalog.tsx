@@ -1,94 +1,94 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, Plus, RotateCcw } from 'lucide-react'
-import { useState } from 'react'
-import { toast } from 'sonner'
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Archive, Plus, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { DEFAULT_LEAD_ROLES } from '@/features/crm/application/lead-roles'
-import { PARTICIPANT_TYPES } from '@/features/expedientes/application/participant-groups'
-import { getSupabaseBrowserClient, type LeadRoleRow } from '@/shared/infrastructure/supabase'
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { DEFAULT_LEAD_ROLES } from "@/features/crm/application/lead-roles";
+import { PARTICIPANT_TYPES } from "@/features/expedientes/application/participant-groups";
+import { getSupabaseBrowserClient, type LeadRoleRow } from "@/shared/infrastructure/supabase";
 
 export function LeadRolesCatalog({ firmId, canManage }: { firmId: string; canManage: boolean }) {
-  const client = getSupabaseBrowserClient()
-  const queryClient = useQueryClient()
-  const [name, setName] = useState('')
-  const key = ['crm', 'lead-role-catalog', firmId]
+  const client = getSupabaseBrowserClient();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const key = ["crm", "lead-role-catalog", firmId];
   const query = useQuery({
     queryKey: key,
     enabled: Boolean(client && firmId),
     queryFn: async (): Promise<LeadRoleRow[]> => {
-      if (!client) throw new Error('Supabase no está configurado.')
+      if (!client) throw new Error("Supabase no está configurado.");
       const { data, error } = await client
-        .from('crm_lead_roles')
-        .select('*')
-        .eq('firm_id', firmId)
-        .order('name')
-      if (error) throw error
-      return data ?? []
+        .from("crm_lead_roles")
+        .select("*")
+        .eq("firm_id", firmId)
+        .order("name");
+      if (error) throw error;
+      return data ?? [];
     },
-  })
+  });
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: key })
-    void queryClient.invalidateQueries({ queryKey: ['crm', 'lead-roles', firmId] })
-    void queryClient.invalidateQueries({ queryKey: ['crm', 'participant-roles', firmId] })
-  }
-  const defaultRoles = [...new Set([...PARTICIPANT_TYPES, ...DEFAULT_LEAD_ROLES])]
+    void queryClient.invalidateQueries({ queryKey: key });
+    void queryClient.invalidateQueries({ queryKey: ["crm", "lead-roles", firmId] });
+    void queryClient.invalidateQueries({ queryKey: ["crm", "participant-roles", firmId] });
+  };
+  const defaultRoles = [...new Set([...PARTICIPANT_TYPES, ...DEFAULT_LEAD_ROLES])];
   const rows = [
     ...(query.data ?? []),
     ...defaultRoles
       .filter(
         (role) =>
           !(query.data ?? []).some(
-            (row) => row.name.trim().toLocaleLowerCase('es') === role.toLocaleLowerCase('es'),
+            (row) => row.name.trim().toLocaleLowerCase("es") === role.toLocaleLowerCase("es"),
           ),
       )
-      .map((role) => ({ id: '', name: role, archived: false })),
-  ]
+      .map((role) => ({ id: "", name: role, archived: false })),
+  ];
   const add = useMutation({
     mutationFn: async (names: string[]) => {
-      if (!client) throw new Error('Supabase no está configurado.')
-      const normalized = names.map((value) => value.trim()).filter(Boolean)
+      if (!client) throw new Error("Supabase no está configurado.");
+      const normalized = names.map((value) => value.trim()).filter(Boolean);
       if (normalized.some((value) => value.length > 120))
-        throw new Error('Cada rol admite hasta 120 caracteres.')
+        throw new Error("Cada rol admite hasta 120 caracteres.");
       if (
         normalized.some((value) =>
           rows.some(
-            (row) => row.name.trim().toLocaleLowerCase('es') === value.toLocaleLowerCase('es'),
+            (row) => row.name.trim().toLocaleLowerCase("es") === value.toLocaleLowerCase("es"),
           ),
         )
       )
-        throw new Error('Este rol ya existe; recupéralo si está archivado.')
+        throw new Error("Este rol ya existe; recupéralo si está archivado.");
       const { error } = await client
-        .from('crm_lead_roles')
-        .insert(normalized.map((value) => ({ firm_id: firmId, name: value })))
-      if (error) throw error
+        .from("crm_lead_roles")
+        .insert(normalized.map((value) => ({ firm_id: firmId, name: value })));
+      if (error) throw error;
     },
     onSuccess: () => {
-      refresh()
-      setName('')
-      toast.success('Roles del Lead actualizados.')
+      refresh();
+      setName("");
+      toast.success("Roles del Lead actualizados.");
     },
-    onError: (error) => toast.error(error.message || 'No se han podido guardar los roles.'),
-  })
+    onError: (error) => toast.error(error.message || "No se han podido guardar los roles."),
+  });
   const toggle = useMutation({
     mutationFn: async (row: { id: string; name: string; archived: boolean }) => {
-      if (!client) throw new Error('Supabase no está configurado.')
+      if (!client) throw new Error("Supabase no está configurado.");
       const { error } = row.id
         ? await client
-            .from('crm_lead_roles')
+            .from("crm_lead_roles")
             .update({ archived: !row.archived })
-            .eq('id', row.id)
-            .eq('firm_id', firmId)
+            .eq("id", row.id)
+            .eq("firm_id", firmId)
         : await client
-            .from('crm_lead_roles')
-            .insert({ firm_id: firmId, name: row.name, archived: true })
-      if (error) throw error
+            .from("crm_lead_roles")
+            .insert({ firm_id: firmId, name: row.name, archived: true });
+      if (error) throw error;
     },
     onSuccess: refresh,
-    onError: () => toast.error('No se ha podido actualizar el rol.'),
-  })
+    onError: () => toast.error("No se ha podido actualizar el rol."),
+  });
 
   return (
     <Card>
@@ -114,9 +114,9 @@ export function LeadRolesCatalog({ firmId, canManage }: { firmId: string; canMan
               <form
                 className="flex gap-2"
                 onSubmit={(event) => {
-                  event.preventDefault()
+                  event.preventDefault();
                   if (name.trim()) {
-                    add.mutate([name])
+                    add.mutate([name]);
                   }
                 }}
               >
@@ -138,7 +138,7 @@ export function LeadRolesCatalog({ firmId, canManage }: { firmId: string; canMan
                   key={row.id || `default-${row.name}`}
                   className="flex items-center justify-between px-3 py-2 text-sm"
                 >
-                  <span className={row.archived ? 'text-muted-foreground line-through' : ''}>
+                  <span className={row.archived ? "text-muted-foreground line-through" : ""}>
                     {row.name}
                   </span>
                   {canManage ? (
@@ -147,7 +147,7 @@ export function LeadRolesCatalog({ firmId, canManage }: { firmId: string; canMan
                       variant="ghost"
                       disabled={toggle.isPending}
                       onClick={() => toggle.mutate(row)}
-                      aria-label={`${row.archived ? 'Recuperar' : 'Archivar'} ${row.name}`}
+                      aria-label={`${row.archived ? "Recuperar" : "Archivar"} ${row.name}`}
                     >
                       {row.archived ? (
                         <>
@@ -167,5 +167,5 @@ export function LeadRolesCatalog({ firmId, canManage }: { firmId: string; canMan
         )}
       </CardContent>
     </Card>
-  )
+  );
 }

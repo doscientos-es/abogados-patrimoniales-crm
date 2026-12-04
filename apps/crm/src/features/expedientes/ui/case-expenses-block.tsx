@@ -1,18 +1,18 @@
-import { useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import type { MiembroDespacho } from '@/features/crm'
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import type { MiembroDespacho } from "@/features/crm";
 import {
   GASTO_CATEGORIAS,
   GASTO_ESTADOS,
@@ -22,8 +22,8 @@ import {
   validarGasto,
   type Gasto,
   type GastoEstado,
-} from '@/features/expedientes/application/case-economics'
-import type { Json } from '@/shared/infrastructure/supabase'
+} from "@/features/expedientes/application/case-economics";
+import type { Json } from "@/shared/infrastructure/supabase";
 
 import {
   AttachmentChips,
@@ -37,9 +37,9 @@ import {
   selectClass,
   today,
   useSaveEconomy,
-} from './case-economic-parts'
+} from "./case-economic-parts";
 
-type Filter = 'all' | 'pending' | 'done'
+type Filter = "all" | "pending" | "done";
 
 export function ExpensesBlock({
   firmId,
@@ -47,38 +47,38 @@ export function ExpensesBlock({
   details,
   miembros,
 }: {
-  firmId: string | undefined
-  expedienteId: string
-  details: Json
-  miembros: MiembroDespacho[]
+  firmId: string | undefined;
+  expedienteId: string;
+  details: Json;
+  miembros: MiembroDespacho[];
 }) {
-  const gastos = readGastos(details)
-  const totals = totalesGastos(gastos)
-  const { save, pending } = useSaveEconomy(firmId, expedienteId)
-  const [filter, setFilter] = useState<Filter>('all')
-  const [editing, setEditing] = useState<Gasto | null>(null)
-  const [deleting, setDeleting] = useState<Gasto | null>(null)
+  const gastos = readGastos(details);
+  const totals = totalesGastos(gastos);
+  const { save, pending } = useSaveEconomy(firmId, expedienteId);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [editing, setEditing] = useState<Gasto | null>(null);
+  const [deleting, setDeleting] = useState<Gasto | null>(null);
 
   const visible = gastos
     .filter(
       (gasto) =>
-        filter === 'all' ||
-        (filter === 'pending' ? gasto.estado === 'pendiente' : gasto.estado !== 'pendiente'),
+        filter === "all" ||
+        (filter === "pending" ? gasto.estado === "pendiente" : gasto.estado !== "pendiente"),
     )
-    .sort((first, second) => second.fecha.localeCompare(first.fecha))
+    .sort((first, second) => second.fecha.localeCompare(first.fecha));
 
   const blank = (): Gasto => ({
     id: crypto.randomUUID(),
     fecha: today(),
     categoria: GASTO_CATEGORIAS[0],
-    concepto: '',
+    concepto: "",
     importe: 0,
-    proveedor: '',
-    justificante: '',
-    pagadoPor: 'Despacho',
-    estado: 'pendiente',
+    proveedor: "",
+    justificante: "",
+    pagadoPor: "Despacho",
+    estado: "pendiente",
     adjuntos: [],
-  })
+  });
 
   return (
     <Card>
@@ -99,7 +99,7 @@ export function ExpensesBlock({
           <MiniMetric
             label="Pendiente de recuperar"
             value={eur(totals.pendiente)}
-            tone={totals.pendiente > 0 ? 'warn' : undefined}
+            tone={totals.pendiente > 0 ? "warn" : undefined}
           />
           <MiniMetric label="Recuperado / cubierto" value={eur(totals.recuperado)} />
         </div>
@@ -107,9 +107,9 @@ export function ExpensesBlock({
           value={filter}
           onChange={setFilter}
           options={[
-            ['all', 'Todos'],
-            ['pending', 'Pendientes'],
-            ['done', 'Recuperados / cerrados'],
+            ["all", "Todos"],
+            ["pending", "Pendientes"],
+            ["done", "Recuperados / cerrados"],
           ]}
         />
         <div className="divide-border divide-y">
@@ -122,29 +122,29 @@ export function ExpensesBlock({
                 <p className="text-sm font-medium">{gasto.concepto}</p>
                 <p className="text-muted-foreground text-xs">
                   {fmtDate(gasto.fecha)} · {gasto.categoria}
-                  {gasto.proveedor ? ` · ${gasto.proveedor}` : ''}
-                  {gasto.justificante ? ` · Just. ${gasto.justificante}` : ''}
-                  {gasto.pagadoPor ? ` · Pagó: ${gasto.pagadoPor}` : ''}
+                  {gasto.proveedor ? ` · ${gasto.proveedor}` : ""}
+                  {gasto.justificante ? ` · Just. ${gasto.justificante}` : ""}
+                  {gasto.pagadoPor ? ` · Pagó: ${gasto.pagadoPor}` : ""}
                 </p>
                 <AttachmentChips adjuntos={gasto.adjuntos} />
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={gasto.estado === 'pendiente' ? 'secondary' : 'default'}>
+                <Badge variant={gasto.estado === "pendiente" ? "secondary" : "default"}>
                   {GASTO_ESTADOS[gasto.estado]}
                 </Badge>
                 <span className="w-24 text-right text-sm font-medium tabular-nums">
                   {eur(gasto.importe)}
                 </span>
-                {gasto.estado === 'pendiente' ? (
+                {gasto.estado === "pendiente" ? (
                   <Button
                     size="sm"
                     variant="outline"
                     disabled={pending}
                     onClick={() =>
                       void save(
-                        'gastos',
-                        upsertById(gastos, { ...gasto, estado: 'recuperado' }),
-                        'Marcado como recuperado.',
+                        "gastos",
+                        upsertById(gastos, { ...gasto, estado: "recuperado" }),
+                        "Marcado como recuperado.",
                       )
                     }
                   >
@@ -179,29 +179,30 @@ export function ExpensesBlock({
           pending={pending}
           onClose={() => setEditing(null)}
           onSave={async (gasto) => {
-            if (await save('gastos', upsertById(gastos, gasto), 'Gasto guardado.')) setEditing(null)
+            if (await save("gastos", upsertById(gastos, gasto), "Gasto guardado."))
+              setEditing(null);
           }}
         />
       ) : null}
       <ConfirmDelete
         open={Boolean(deleting)}
-        text={deleting ? `«${deleting.concepto}» (${eur(deleting.importe)})` : ''}
+        text={deleting ? `«${deleting.concepto}» (${eur(deleting.importe)})` : ""}
         pending={pending}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (
             deleting &&
             (await save(
-              'gastos',
+              "gastos",
               gastos.filter((gasto) => gasto.id !== deleting.id),
-              'Gasto eliminado.',
+              "Gasto eliminado.",
             ))
           )
-            setDeleting(null)
+            setDeleting(null);
         }}
       />
     </Card>
-  )
+  );
 }
 
 function ExpenseDialog({
@@ -215,53 +216,53 @@ function ExpenseDialog({
   onClose,
   onSave,
 }: {
-  firmId: string | undefined
-  expedienteId: string
-  initial: Gasto
-  isNew: boolean
-  currentPending: number
-  miembros: MiembroDespacho[]
-  pending: boolean
-  onClose: () => void
-  onSave: (gasto: Gasto) => void | Promise<void>
+  firmId: string | undefined;
+  expedienteId: string;
+  initial: Gasto;
+  isNew: boolean;
+  currentPending: number;
+  miembros: MiembroDespacho[];
+  pending: boolean;
+  onClose: () => void;
+  onSave: (gasto: Gasto) => void | Promise<void>;
 }) {
-  const [gasto, setGasto] = useState(initial)
+  const [gasto, setGasto] = useState(initial);
   const set = <K extends keyof Gasto>(key: K, value: Gasto[K]) =>
-    setGasto((previous) => ({ ...previous, [key]: value }))
-  const before = initial.estado === 'pendiente' && !isNew ? initial.importe : 0
-  const after = gasto.estado === 'pendiente' ? gasto.importe : 0
-  const newPending = currentPending - before + after
+    setGasto((previous) => ({ ...previous, [key]: value }));
+  const before = initial.estado === "pendiente" && !isNew ? initial.importe : 0;
+  const after = gasto.estado === "pendiente" ? gasto.importe : 0;
+  const newPending = currentPending - before + after;
   const submit = (event: FormEvent) => {
-    event.preventDefault()
-    const error = validarGasto(gasto)
-    if (error) return void toast.error(error)
+    event.preventDefault();
+    const error = validarGasto(gasto);
+    if (error) return void toast.error(error);
     void onSave({
       ...gasto,
       concepto: gasto.concepto.trim(),
       proveedor: gasto.proveedor.trim(),
       justificante: gasto.justificante.trim(),
-    })
-  }
+    });
+  };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="xl">
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>{isNew ? 'Registrar gasto o anticipo' : 'Editar gasto'}</DialogTitle>
+            <DialogTitle>{isNew ? "Registrar gasto o anticipo" : "Editar gasto"}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <EconomyField label="Fecha">
               <Input
                 type="date"
                 value={gasto.fecha}
-                onChange={(e) => set('fecha', e.target.value)}
+                onChange={(e) => set("fecha", e.target.value)}
               />
             </EconomyField>
             <EconomyField label="Categoría">
               <select
                 className={selectClass}
                 value={gasto.categoria}
-                onChange={(e) => set('categoria', e.target.value)}
+                onChange={(e) => set("categoria", e.target.value)}
               >
                 {GASTO_CATEGORIAS.map((category) => (
                   <option key={category}>{category}</option>
@@ -273,7 +274,7 @@ function ExpenseDialog({
                 <Input
                   value={gasto.concepto}
                   placeholder="Nota simple finca 28.450, Registro nº 4"
-                  onChange={(e) => set('concepto', e.target.value)}
+                  onChange={(e) => set("concepto", e.target.value)}
                 />
               </EconomyField>
             </div>
@@ -282,24 +283,24 @@ function ExpenseDialog({
                 type="number"
                 step="0.01"
                 min="0"
-                value={gasto.importe || ''}
-                onChange={(e) => set('importe', Number(e.target.value))}
+                value={gasto.importe || ""}
+                onChange={(e) => set("importe", Number(e.target.value))}
               />
             </EconomyField>
             <EconomyField label="Organismo / proveedor">
-              <Input value={gasto.proveedor} onChange={(e) => set('proveedor', e.target.value)} />
+              <Input value={gasto.proveedor} onChange={(e) => set("proveedor", e.target.value)} />
             </EconomyField>
             <EconomyField label="Nº justificante">
               <Input
                 value={gasto.justificante}
-                onChange={(e) => set('justificante', e.target.value)}
+                onChange={(e) => set("justificante", e.target.value)}
               />
             </EconomyField>
             <EconomyField label="Pagado por">
               <select
                 className={selectClass}
                 value={gasto.pagadoPor}
-                onChange={(e) => set('pagadoPor', e.target.value)}
+                onChange={(e) => set("pagadoPor", e.target.value)}
               >
                 <option>Despacho</option>
                 {miembros.map((member) => (
@@ -312,7 +313,7 @@ function ExpenseDialog({
                 <select
                   className={selectClass}
                   value={gasto.estado}
-                  onChange={(e) => set('estado', e.target.value as GastoEstado)}
+                  onChange={(e) => set("estado", e.target.value as GastoEstado)}
                 >
                   {Object.entries(GASTO_ESTADOS).map(([key, label]) => (
                     <option key={key} value={key}>
@@ -327,10 +328,10 @@ function ExpenseDialog({
             firmId={firmId}
             expedienteId={expedienteId}
             value={gasto.adjuntos}
-            onChange={(attachments) => set('adjuntos', attachments)}
+            onChange={(attachments) => set("adjuntos", attachments)}
           />
           <p className="bg-muted rounded-md px-3 py-2 text-xs">
-            Pendiente de recuperar del expediente: <strong>{eur(currentPending)}</strong> →{' '}
+            Pendiente de recuperar del expediente: <strong>{eur(currentPending)}</strong> →{" "}
             <strong>{eur(newPending)}</strong>
           </p>
           <DialogFooter>
@@ -338,11 +339,11 @@ function ExpenseDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? 'Guardando…' : 'Guardar'}
+              {pending ? "Guardando…" : "Guardar"}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

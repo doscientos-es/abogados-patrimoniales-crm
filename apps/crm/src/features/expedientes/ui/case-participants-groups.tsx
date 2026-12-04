@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router'
-import { ChevronDown, ChevronUp, IdCard, Pencil, Plus, UserPlus, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
+import { Link } from "@tanstack/react-router";
+import { ChevronDown, ChevronUp, IdCard, Pencil, Plus, UserPlus, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
 
 import {
   AlertDialog,
@@ -12,39 +12,39 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { useCrearContacto, type ContactoPersistido } from '@/features/contactos'
-import { nombreCompletoContacto } from '@/features/crm/application/contact-autocomplete'
-import type { MiembroDespacho } from '@/features/crm/application/opportunity-types'
-import { useParticipantRoles } from '@/features/expedientes'
+} from "@/components/ui/dialog";
+import { useCrearContacto, type ContactoPersistido } from "@/features/contactos";
+import { nombreCompletoContacto } from "@/features/crm/application/contact-autocomplete";
+import type { MiembroDespacho } from "@/features/crm/application/opportunity-types";
+import { useParticipantRoles } from "@/features/expedientes";
 import type {
   ActualizarParticipanteInput,
   CrearParticipanteInput,
   ParticipantePersistido,
-} from '@/features/expedientes/application/case-types'
+} from "@/features/expedientes/application/case-types";
 import {
   INTERNAL_CONTACT_ROLE,
   PARTICIPANT_TYPES,
   participantTypeFromRole,
   reorderParticipants,
   sortParticipants,
-} from '@/features/expedientes/application/participant-groups'
+} from "@/features/expedientes/application/participant-groups";
 
-import { CaseParticipantDialog, type InterventionValues } from './case-participant-dialog'
+import { CaseParticipantDialog, type InterventionValues } from "./case-participant-dialog";
 
-export type Row = Required<Pick<ParticipantePersistido, 'orden' | 'creadoEn'>> &
-  ParticipantePersistido & { tipoResuelto: string; virtual?: boolean }
+export type Row = Required<Pick<ParticipantePersistido, "orden" | "creadoEn">> &
+  ParticipantePersistido & { tipoResuelto: string; virtual?: boolean };
 
-export const VIRTUAL_PREFIX = 'principal-'
+export const VIRTUAL_PREFIX = "principal-";
 
 export function normalise(
   p: ParticipantePersistido,
@@ -52,31 +52,31 @@ export function normalise(
   roles: readonly string[],
 ): Row {
   const configuredRole = roles.find(
-    (role) => role.toLocaleLowerCase('es') === p.rol.trim().toLocaleLowerCase('es'),
-  )
+    (role) => role.toLocaleLowerCase("es") === p.rol.trim().toLocaleLowerCase("es"),
+  );
   const tipoResuelto = p.tipo
     ? p.tipo
     : p.titularId
       ? p.rol || INTERNAL_CONTACT_ROLE
       : p.contactoId === principalId && /contacto principal/i.test(p.rol)
-        ? 'Cliente'
-        : configuredRole || participantTypeFromRole(p.rol).tipo
+        ? "Cliente"
+        : configuredRole || participantTypeFromRole(p.rol).tipo;
   const legacyDetail =
-    !p.tipo && !p.titularId && !configuredRole ? participantTypeFromRole(p.rol).detalle : ''
+    !p.tipo && !p.titularId && !configuredRole ? participantTypeFromRole(p.rol).detalle : "";
   return {
     ...p,
     orden: p.orden ?? 0,
-    creadoEn: p.creadoEn ?? '',
-    descripcion: p.descripcion || (legacyDetail !== tipoResuelto ? legacyDetail : ''),
+    creadoEn: p.creadoEn ?? "",
+    descripcion: p.descripcion || (legacyDetail !== tipoResuelto ? legacyDetail : ""),
     tipoResuelto,
-  }
+  };
 }
 
 type DialogState =
-  | { mode: 'create' }
-  | { mode: 'edit'; row: Row }
-  | { mode: 'contact'; titular: Row }
-  | { mode: 'edit-contact'; row: Row; titular: Row }
+  | { mode: "create" }
+  | { mode: "edit"; row: Row }
+  | { mode: "contact"; titular: Row }
+  | { mode: "edit-contact"; row: Row; titular: Row };
 
 export function CaseParticipantsPanel({
   firmId,
@@ -93,126 +93,126 @@ export function CaseParticipantsPanel({
   onRemoveParticipant,
   onReorderParticipants,
 }: {
-  firmId: string | undefined
-  expedienteId: string
-  principalId: string
-  clienteNombre: string
-  participantes: ParticipantePersistido[]
-  contactos: ContactoPersistido[]
-  miembros: MiembroDespacho[]
-  currentUserId: string | null
-  pending: boolean
-  onCreateParticipant: (input: CrearParticipanteInput) => Promise<string>
-  onUpdateParticipant: (input: ActualizarParticipanteInput) => Promise<unknown>
+  firmId: string | undefined;
+  expedienteId: string;
+  principalId: string;
+  clienteNombre: string;
+  participantes: ParticipantePersistido[];
+  contactos: ContactoPersistido[];
+  miembros: MiembroDespacho[];
+  currentUserId: string | null;
+  pending: boolean;
+  onCreateParticipant: (input: CrearParticipanteInput) => Promise<string>;
+  onUpdateParticipant: (input: ActualizarParticipanteInput) => Promise<unknown>;
   onRemoveParticipant: (input: {
-    expedienteId: string
-    rows: Array<{ id: string; detalles?: ParticipantePersistido['detalles'] }>
-    actorId: string | null
-  }) => Promise<unknown>
+    expedienteId: string;
+    rows: Array<{ id: string; detalles?: ParticipantePersistido["detalles"] }>;
+    actorId: string | null;
+  }) => Promise<unknown>;
   onReorderParticipants: (input: {
-    expedienteId: string
+    expedienteId: string;
     cambios: Array<{
-      id: string
-      orden: number
-      detalles?: ParticipantePersistido['detalles']
-    }>
-  }) => Promise<unknown>
+      id: string;
+      orden: number;
+      detalles?: ParticipantePersistido["detalles"];
+    }>;
+  }) => Promise<unknown>;
 }) {
-  const createContact = useCrearContacto(firmId)
-  const roles = useParticipantRoles(firmId)
-  const [dialog, setDialog] = useState<DialogState | null>(null)
-  const [viewing, setViewing] = useState<Row | null>(null)
-  const [removing, setRemoving] = useState<Row | null>(null)
+  const createContact = useCrearContacto(firmId);
+  const roles = useParticipantRoles(firmId);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [viewing, setViewing] = useState<Row | null>(null);
+  const [removing, setRemoving] = useState<Row | null>(null);
 
-  const contactsById = useMemo(() => new Map(contactos.map((c) => [c.id, c])), [contactos])
-  const membersById = useMemo(() => new Map(miembros.map((m) => [m.id, m])), [miembros])
+  const contactsById = useMemo(() => new Map(contactos.map((c) => [c.id, c])), [contactos]);
+  const membersById = useMemo(() => new Map(miembros.map((m) => [m.id, m])), [miembros]);
 
   const rows = useMemo(() => {
-    const list = participantes.map((p) => normalise(p, principalId, roles.data ?? []))
-    const hasPrincipal = list.some((p) => p.contactoId === principalId && !p.titularId)
+    const list = participantes.map((p) => normalise(p, principalId, roles.data ?? []));
+    const hasPrincipal = list.some((p) => p.contactoId === principalId && !p.titularId);
     if (!hasPrincipal && principalId) {
       list.unshift({
         id: `${VIRTUAL_PREFIX}${principalId}`,
         expedienteId,
         contactoId: principalId,
         nombre: clienteNombre,
-        rol: 'Cliente',
-        confidencialidad: 'Normal',
+        rol: "Cliente",
+        confidencialidad: "Normal",
         orden: -1,
-        creadoEn: '',
-        tipoResuelto: 'Cliente',
+        creadoEn: "",
+        tipoResuelto: "Cliente",
         virtual: true,
-      })
+      });
     }
-    return list
-  }, [participantes, principalId, clienteNombre, expedienteId, roles.data])
+    return list;
+  }, [participantes, principalId, clienteNombre, expedienteId, roles.data]);
 
-  const top = rows.filter((r) => !r.titularId)
-  const childrenOf = (id: string) => sortParticipants(rows.filter((r) => r.titularId === id))
+  const top = rows.filter((r) => !r.titularId);
+  const childrenOf = (id: string) => sortParticipants(rows.filter((r) => r.titularId === id));
   const groupTypes = Array.from(
     new Set([...PARTICIPANT_TYPES, ...top.map((row) => row.tipoResuelto)]),
-  )
+  );
   const groups = groupTypes
     .map((tipo) => ({
       tipo,
       items: sortParticipants(top.filter((r) => r.tipoResuelto === tipo)),
     }))
-    .filter((g) => g.items.length)
-  const linkedIds = rows.map((r) => r.contactoId).filter((v): v is string => Boolean(v))
+    .filter((g) => g.items.length);
+  const linkedIds = rows.map((r) => r.contactoId).filter((v): v is string => Boolean(v));
 
   const displayName = (r: Row) =>
     (r.miembroId ? membersById.get(r.miembroId)?.nombre : undefined) ??
     (r.contactoId
       ? nombreCompletoContacto(contactsById.get(r.contactoId)) || undefined
       : undefined) ??
-    r.nombre
+    r.nombre;
 
   /** Convierte el cliente principal mostrado por defecto en una intervención real. */
   const materialise = async (r: Row): Promise<Row> => {
-    if (!r.virtual) return r
+    if (!r.virtual) return r;
     const id = await onCreateParticipant({
       expedienteId,
       contactoId: principalId,
       nombre: displayName(r),
-      rol: 'Cliente',
-      confidencialidad: 'Normal',
+      rol: "Cliente",
+      confidencialidad: "Normal",
       orden: 0,
-    })
-    return { ...r, id, virtual: false, orden: 0 }
-  }
+    });
+    return { ...r, id, virtual: false, orden: 0 };
+  };
 
   const save = async (values: InterventionValues) => {
-    if (!dialog) return
-    const nombre = values.miembro?.nombre ?? values.contacto?.nombre ?? ''
-    const contactoId = values.contacto?.id ?? null
-    const miembroId = values.miembro?.id ?? null
-    if (dialog.mode === 'create' || dialog.mode === 'contact') {
-      const titular = dialog.mode === 'contact' ? await materialise(dialog.titular) : null
+    if (!dialog) return;
+    const nombre = values.miembro?.nombre ?? values.contacto?.nombre ?? "";
+    const contactoId = values.contacto?.id ?? null;
+    const miembroId = values.miembro?.id ?? null;
+    if (dialog.mode === "create" || dialog.mode === "contact") {
+      const titular = dialog.mode === "contact" ? await materialise(dialog.titular) : null;
       const siblings = titular
         ? childrenOf(titular.id)
-        : top.filter((r) => r.tipoResuelto === values.tipo)
+        : top.filter((r) => r.tipoResuelto === values.tipo);
       const orden =
-        (siblings.reduce((max, r) => Math.max(max, r.orden), 0) || siblings.length * 10) + 10
+        (siblings.reduce((max, r) => Math.max(max, r.orden), 0) || siblings.length * 10) + 10;
       await onCreateParticipant({
         expedienteId,
         contactoId,
         miembroId,
         nombre,
         rol: values.tipo,
-        confidencialidad: 'Normal',
+        confidencialidad: "Normal",
         ref: values.ref,
         descripcion: values.descripcion,
         orden,
         titularId: titular?.id ?? null,
-      })
+      });
       toast.success(
         titular
           ? `Contacto añadido a ${displayName(titular)}.`
           : `${nombre} añadido al expediente.`,
-      )
-      return
+      );
+      return;
     }
-    const target = await materialise(dialog.row)
+    const target = await materialise(dialog.row);
     await onUpdateParticipant({
       id: target.id,
       expedienteId,
@@ -223,47 +223,47 @@ export function CaseParticipantsPanel({
       ref: values.ref,
       descripcion: values.descripcion,
       detallesActuales: target.virtual ? { orden: 0 } : (target.detalles ?? {}),
-    })
-    toast.success('Intervención actualizada.')
-  }
+    });
+    toast.success("Intervención actualizada.");
+  };
 
-  const move = async (r: Row, siblings: Row[], direction: 'up' | 'down') => {
+  const move = async (r: Row, siblings: Row[], direction: "up" | "down") => {
     try {
-      const real = await Promise.all(siblings.map(materialise))
-      const selected = real.find((participant) => participant.id === r.id)
-      if (!selected) return
-      const changes = reorderParticipants(real, selected.id, direction)
-      if (!changes.length) return
+      const real = await Promise.all(siblings.map(materialise));
+      const selected = real.find((participant) => participant.id === r.id);
+      if (!selected) return;
+      const changes = reorderParticipants(real, selected.id, direction);
+      if (!changes.length) return;
       await onReorderParticipants({
         expedienteId,
         cambios: changes.map((c) => ({
           ...c,
           detalles: real.find((s) => s.id === c.id)?.detalles,
         })),
-      })
+      });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo reordenar.')
+      toast.error(error instanceof Error ? error.message : "No se pudo reordenar.");
     }
-  }
+  };
 
   const confirmRemove = async () => {
-    if (!removing) return
+    if (!removing) return;
     try {
-      const affected = [removing, ...childrenOf(removing.id)]
+      const affected = [removing, ...childrenOf(removing.id)];
       await onRemoveParticipant({
         expedienteId,
         actorId: currentUserId,
         rows: affected.map((r) => ({ id: r.id, detalles: r.detalles })),
-      })
-      toast.success('Quitado del expediente. La persona sigue en Contactos.')
+      });
+      toast.success("Quitado del expediente. La persona sigue en Contactos.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo quitar.')
+      toast.error(error instanceof Error ? error.message : "No se pudo quitar.");
     } finally {
-      setRemoving(null)
+      setRemoving(null);
     }
-  }
+  };
 
-  const busy = pending || createContact.isPending
+  const busy = pending || createContact.isPending;
 
   const actions = (r: Row, siblings: Row[], index: number, titular: Row | null) => (
     <div className="flex max-w-full flex-wrap items-center gap-0.5">
@@ -273,7 +273,7 @@ export function CaseParticipantsPanel({
       <IconAction
         label="Editar intervención"
         onClick={() =>
-          setDialog(titular ? { mode: 'edit-contact', row: r, titular } : { mode: 'edit', row: r })
+          setDialog(titular ? { mode: "edit-contact", row: r, titular } : { mode: "edit", row: r })
         }
       >
         <Pencil className="size-4" />
@@ -286,7 +286,7 @@ export function CaseParticipantsPanel({
       {!titular ? (
         <IconAction
           label="Añadir contacto"
-          onClick={() => setDialog({ mode: 'contact', titular: r })}
+          onClick={() => setDialog({ mode: "contact", titular: r })}
         >
           <UserPlus className="size-4" />
         </IconAction>
@@ -294,19 +294,19 @@ export function CaseParticipantsPanel({
       <IconAction
         label="Subir"
         disabled={busy || index === 0}
-        onClick={() => void move(r, siblings, 'up')}
+        onClick={() => void move(r, siblings, "up")}
       >
         <ChevronUp className="size-4" />
       </IconAction>
       <IconAction
         label="Bajar"
         disabled={busy || index === siblings.length - 1}
-        onClick={() => void move(r, siblings, 'down')}
+        onClick={() => void move(r, siblings, "down")}
       >
         <ChevronDown className="size-4" />
       </IconAction>
     </div>
-  )
+  );
 
   const line = (r: Row) => (
     <div className="min-w-0">
@@ -323,24 +323,24 @@ export function CaseParticipantsPanel({
         <p className="text-muted-foreground truncate text-xs">{r.descripcion}</p>
       ) : null}
     </div>
-  )
+  );
 
   const dialogInitial =
-    dialog?.mode === 'edit' || dialog?.mode === 'edit-contact'
+    dialog?.mode === "edit" || dialog?.mode === "edit-contact"
       ? {
           tipo: dialog.row.tipoResuelto,
           contactoId: dialog.row.contactoId,
           miembroId: dialog.row.miembroId ?? null,
-          ref: dialog.row.ref ?? '',
-          descripcion: dialog.row.descripcion ?? '',
+          ref: dialog.row.ref ?? "",
+          descripcion: dialog.row.descripcion ?? "",
         }
-      : null
+      : null;
   const dialogTitular =
-    dialog?.mode === 'contact'
+    dialog?.mode === "contact"
       ? displayName(dialog.titular)
-      : dialog?.mode === 'edit-contact'
+      : dialog?.mode === "edit-contact"
         ? displayName(dialog.titular)
-        : null
+        : null;
 
   return (
     <div className="grid min-w-0 gap-3">
@@ -352,14 +352,14 @@ export function CaseParticipantsPanel({
         <Button
           size="sm"
           disabled={roles.isPending || roles.isError}
-          onClick={() => setDialog({ mode: 'create' })}
+          onClick={() => setDialog({ mode: "create" })}
         >
           <Plus className="size-4" /> Añadir interviniente
         </Button>
       </div>
       {roles.isError ? (
         <p role="alert" className="text-destructive text-sm">
-          No se pudieron cargar los roles.{' '}
+          No se pudieron cargar los roles.{" "}
           <button type="button" className="underline" onClick={() => void roles.refetch()}>
             Reintentar
           </button>
@@ -375,7 +375,7 @@ export function CaseParticipantsPanel({
               </h3>
               <ul className="border-border ml-1 border-l border-dotted">
                 {g.items.map((r, i) => {
-                  const kids = childrenOf(r.id)
+                  const kids = childrenOf(r.id);
                   return (
                     <li key={r.id} className="relative pl-4">
                       <span className="border-border absolute top-4 left-0 w-3 border-t border-dotted" />
@@ -408,7 +408,7 @@ export function CaseParticipantsPanel({
                         </ul>
                       ) : null}
                     </li>
-                  )
+                  );
                 })}
               </ul>
             </section>
@@ -446,11 +446,11 @@ export function CaseParticipantsPanel({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              ¿Quitar a {removing ? displayName(removing) : ''} del expediente?
+              ¿Quitar a {removing ? displayName(removing) : ""} del expediente?
             </AlertDialogTitle>
             <AlertDialogDescription>
               Solo se elimina su intervención en este expediente
-              {removing && childrenOf(removing.id).length ? ' y sus contactos asociados' : ''}. La
+              {removing && childrenOf(removing.id).length ? " y sus contactos asociados" : ""}. La
               persona seguirá en Contactos y en los demás asuntos donde intervenga.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -463,7 +463,7 @@ export function CaseParticipantsPanel({
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  )
+  );
 }
 
 export function IconAction({
@@ -472,10 +472,10 @@ export function IconAction({
   disabled,
   children,
 }: {
-  label: string
-  onClick: () => void
-  disabled?: boolean
-  children: React.ReactNode
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
 }) {
   return (
     <Button
@@ -489,7 +489,7 @@ export function IconAction({
     >
       {children}
     </Button>
-  )
+  );
 }
 
 export function PersonDataDialog({
@@ -498,35 +498,35 @@ export function PersonDataDialog({
   miembro,
   onClose,
 }: {
-  row: Row | null
-  contacto: ContactoPersistido | undefined
-  miembro: MiembroDespacho | undefined
-  onClose: () => void
+  row: Row | null;
+  contacto: ContactoPersistido | undefined;
+  miembro: MiembroDespacho | undefined;
+  onClose: () => void;
 }) {
   const direccion = contacto
     ? [
         contacto.direccion,
-        [contacto.cp, contacto.municipio].filter(Boolean).join(' '),
+        [contacto.cp, contacto.municipio].filter(Boolean).join(" "),
         contacto.provincia,
         contacto.pais,
       ]
         .filter(Boolean)
-        .join(', ')
-    : ''
+        .join(", ")
+    : "";
   const fields: Array<[string, string | undefined]> = contacto
     ? [
-        ['Identificación', contacto.nif],
-        ['Dirección', direccion],
-        ['Teléfono', contacto.telefono],
-        ['Teléfono 2 / móvil', contacto.telefono2],
-        ['Email', contacto.email],
-        ['Email 2', contacto.email2],
+        ["Identificación", contacto.nif],
+        ["Dirección", direccion],
+        ["Teléfono", contacto.telefono],
+        ["Teléfono 2 / móvil", contacto.telefono2],
+        ["Email", contacto.email],
+        ["Email 2", contacto.email2],
         [
-          'Contacto',
-          [contacto.personaContacto, contacto.cargoContacto].filter(Boolean).join(' · '),
+          "Contacto",
+          [contacto.personaContacto, contacto.cargoContacto].filter(Boolean).join(" · "),
         ],
       ]
-    : []
+    : [];
   return (
     <Dialog open={row !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md">
@@ -534,7 +534,7 @@ export function PersonDataDialog({
           <DialogTitle>Datos de la persona</DialogTitle>
           <DialogDescription>
             {nombreCompletoContacto(contacto) || miembro?.nombre || row?.nombre}
-            {row ? ` · ${row.tipoResuelto}` : ''}
+            {row ? ` · ${row.tipoResuelto}` : ""}
           </DialogDescription>
         </DialogHeader>
         {miembro ? (
@@ -578,5 +578,5 @@ export function PersonDataDialog({
         ) : null}
       </DialogContent>
     </Dialog>
-  )
+  );
 }

@@ -1,18 +1,18 @@
-import { useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import type { MiembroDespacho } from '@/features/crm'
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import type { MiembroDespacho } from "@/features/crm";
 import {
   TRABAJO_ESTADOS,
   TRABAJO_TIPOS,
@@ -25,8 +25,8 @@ import {
   validarTrabajo,
   type Trabajo,
   type TrabajoEstado,
-} from '@/features/expedientes/application/case-economics'
-import type { Json } from '@/shared/infrastructure/supabase'
+} from "@/features/expedientes/application/case-economics";
+import type { Json } from "@/shared/infrastructure/supabase";
 
 import {
   AttachmentChips,
@@ -40,15 +40,15 @@ import {
   selectClass,
   today,
   useSaveEconomy,
-} from './case-economic-parts'
+} from "./case-economic-parts";
 
-type Filter = 'all' | 'pending' | 'done'
+type Filter = "all" | "pending" | "done";
 
 export function useEconomiaTotals(details: Json) {
   return {
     gastos: totalesGastos(readGastos(details)),
     trabajos: totalesTrabajos(readTrabajos(details)),
-  }
+  };
 }
 
 export function ExtraWorkBlock({
@@ -57,40 +57,40 @@ export function ExtraWorkBlock({
   details,
   miembros,
 }: {
-  firmId: string | undefined
-  expedienteId: string
-  details: Json
-  miembros: MiembroDespacho[]
+  firmId: string | undefined;
+  expedienteId: string;
+  details: Json;
+  miembros: MiembroDespacho[];
 }) {
-  const trabajos = readTrabajos(details)
-  const totals = totalesTrabajos(trabajos)
-  const { save, pending } = useSaveEconomy(firmId, expedienteId)
-  const [filter, setFilter] = useState<Filter>('all')
-  const [editing, setEditing] = useState<Trabajo | null>(null)
-  const [deleting, setDeleting] = useState<Trabajo | null>(null)
-  const name = (id: string) => miembros.find((member) => member.id === id)?.nombre ?? ''
+  const trabajos = readTrabajos(details);
+  const totals = totalesTrabajos(trabajos);
+  const { save, pending } = useSaveEconomy(firmId, expedienteId);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [editing, setEditing] = useState<Trabajo | null>(null);
+  const [deleting, setDeleting] = useState<Trabajo | null>(null);
+  const name = (id: string) => miembros.find((member) => member.id === id)?.nombre ?? "";
 
   const visible = trabajos
     .filter(
       (trabajo) =>
-        filter === 'all' ||
-        (filter === 'pending' ? trabajo.estado === 'pendiente' : trabajo.estado !== 'pendiente'),
+        filter === "all" ||
+        (filter === "pending" ? trabajo.estado === "pendiente" : trabajo.estado !== "pendiente"),
     )
-    .sort((first, second) => second.fecha.localeCompare(first.fecha))
+    .sort((first, second) => second.fecha.localeCompare(first.fecha));
 
   const blank = (): Trabajo => ({
     id: crypto.randomUUID(),
     fecha: today(),
     tipo: TRABAJO_TIPOS[0],
-    concepto: '',
-    letradoId: miembros[0]?.id ?? '',
-    modalidad: 'fijo',
+    concepto: "",
+    letradoId: miembros[0]?.id ?? "",
+    modalidad: "fijo",
     importeFijo: 0,
     horas: 0,
     tarifaHora: 0,
-    estado: 'pendiente',
+    estado: "pendiente",
     adjuntos: [],
-  })
+  });
 
   return (
     <Card>
@@ -111,7 +111,7 @@ export function ExtraWorkBlock({
           <MiniMetric
             label="Pendiente de facturar"
             value={eur(totals.pendiente)}
-            tone={totals.pendiente > 0 ? 'warn' : undefined}
+            tone={totals.pendiente > 0 ? "warn" : undefined}
           />
           <MiniMetric label="Facturado" value={eur(totals.facturado)} />
         </div>
@@ -119,9 +119,9 @@ export function ExtraWorkBlock({
           value={filter}
           onChange={setFilter}
           options={[
-            ['all', 'Todos'],
-            ['pending', 'Pendientes'],
-            ['done', 'Facturados / cortesía'],
+            ["all", "Todos"],
+            ["pending", "Pendientes"],
+            ["done", "Facturados / cortesía"],
           ]}
         />
         <div className="divide-border divide-y">
@@ -134,30 +134,30 @@ export function ExtraWorkBlock({
                 <p className="text-sm font-medium">{trabajo.concepto}</p>
                 <p className="text-muted-foreground text-xs">
                   {fmtDate(trabajo.fecha)} · {trabajo.tipo}
-                  {name(trabajo.letradoId) ? ` · ${name(trabajo.letradoId)}` : ''}
-                  {trabajo.modalidad === 'horas'
+                  {name(trabajo.letradoId) ? ` · ${name(trabajo.letradoId)}` : ""}
+                  {trabajo.modalidad === "horas"
                     ? ` · ${trabajo.horas} h × ${eur(trabajo.tarifaHora)}`
-                    : ' · Precio cerrado'}
+                    : " · Precio cerrado"}
                 </p>
                 <AttachmentChips adjuntos={trabajo.adjuntos} />
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={trabajo.estado === 'pendiente' ? 'secondary' : 'default'}>
+                <Badge variant={trabajo.estado === "pendiente" ? "secondary" : "default"}>
                   {TRABAJO_ESTADOS[trabajo.estado]}
                 </Badge>
                 <span className="w-24 text-right text-sm font-medium tabular-nums">
                   {eur(importeTrabajo(trabajo))}
                 </span>
-                {trabajo.estado === 'pendiente' ? (
+                {trabajo.estado === "pendiente" ? (
                   <Button
                     size="sm"
                     variant="outline"
                     disabled={pending}
                     onClick={() =>
                       void save(
-                        'trabajosExtras',
-                        upsertById(trabajos, { ...trabajo, estado: 'facturado' }),
-                        'Marcado como facturado.',
+                        "trabajosExtras",
+                        upsertById(trabajos, { ...trabajo, estado: "facturado" }),
+                        "Marcado como facturado.",
                       )
                     }
                   >
@@ -192,31 +192,31 @@ export function ExtraWorkBlock({
           onClose={() => setEditing(null)}
           onSave={async (trabajo) => {
             if (
-              await save('trabajosExtras', upsertById(trabajos, trabajo), 'Trabajo extra guardado.')
+              await save("trabajosExtras", upsertById(trabajos, trabajo), "Trabajo extra guardado.")
             )
-              setEditing(null)
+              setEditing(null);
           }}
         />
       ) : null}
       <ConfirmDelete
         open={Boolean(deleting)}
-        text={deleting ? `«${deleting.concepto}» (${eur(importeTrabajo(deleting))})` : ''}
+        text={deleting ? `«${deleting.concepto}» (${eur(importeTrabajo(deleting))})` : ""}
         pending={pending}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (
             deleting &&
             (await save(
-              'trabajosExtras',
+              "trabajosExtras",
               trabajos.filter((trabajo) => trabajo.id !== deleting.id),
-              'Trabajo extra eliminado.',
+              "Trabajo extra eliminado.",
             ))
           )
-            setDeleting(null)
+            setDeleting(null);
         }}
       />
     </Card>
-  )
+  );
 }
 
 function ExtraWorkDialog({
@@ -229,44 +229,44 @@ function ExtraWorkDialog({
   onClose,
   onSave,
 }: {
-  firmId: string | undefined
-  expedienteId: string
-  initial: Trabajo
-  isNew: boolean
-  miembros: MiembroDespacho[]
-  pending: boolean
-  onClose: () => void
-  onSave: (trabajo: Trabajo) => void | Promise<void>
+  firmId: string | undefined;
+  expedienteId: string;
+  initial: Trabajo;
+  isNew: boolean;
+  miembros: MiembroDespacho[];
+  pending: boolean;
+  onClose: () => void;
+  onSave: (trabajo: Trabajo) => void | Promise<void>;
 }) {
-  const [trabajo, setTrabajo] = useState(initial)
+  const [trabajo, setTrabajo] = useState(initial);
   const set = <K extends keyof Trabajo>(key: K, value: Trabajo[K]) =>
-    setTrabajo((previous) => ({ ...previous, [key]: value }))
+    setTrabajo((previous) => ({ ...previous, [key]: value }));
   const submit = (event: FormEvent) => {
-    event.preventDefault()
-    const error = validarTrabajo(trabajo)
-    if (error) return void toast.error(error)
-    void onSave({ ...trabajo, concepto: trabajo.concepto.trim() })
-  }
+    event.preventDefault();
+    const error = validarTrabajo(trabajo);
+    if (error) return void toast.error(error);
+    void onSave({ ...trabajo, concepto: trabajo.concepto.trim() });
+  };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="xl">
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>{isNew ? 'Añadir trabajo extra' : 'Editar trabajo extra'}</DialogTitle>
+            <DialogTitle>{isNew ? "Añadir trabajo extra" : "Editar trabajo extra"}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <EconomyField label="Fecha">
               <Input
                 type="date"
                 value={trabajo.fecha}
-                onChange={(e) => set('fecha', e.target.value)}
+                onChange={(e) => set("fecha", e.target.value)}
               />
             </EconomyField>
             <EconomyField label="Tipo de actuación">
               <select
                 className={selectClass}
                 value={trabajo.tipo}
-                onChange={(e) => set('tipo', e.target.value)}
+                onChange={(e) => set("tipo", e.target.value)}
               >
                 {TRABAJO_TIPOS.map((type) => (
                   <option key={type}>{type}</option>
@@ -278,7 +278,7 @@ function ExtraWorkDialog({
                 <Input
                   value={trabajo.concepto}
                   placeholder="Reunión extraordinaria con el cliente sobre la oferta del contrario"
-                  onChange={(e) => set('concepto', e.target.value)}
+                  onChange={(e) => set("concepto", e.target.value)}
                 />
               </EconomyField>
             </div>
@@ -286,7 +286,7 @@ function ExtraWorkDialog({
               <select
                 className={selectClass}
                 value={trabajo.letradoId}
-                onChange={(e) => set('letradoId', e.target.value)}
+                onChange={(e) => set("letradoId", e.target.value)}
               >
                 <option value="">—</option>
                 {miembros.map((member) => (
@@ -300,20 +300,20 @@ function ExtraWorkDialog({
               <select
                 className={selectClass}
                 value={trabajo.modalidad}
-                onChange={(e) => set('modalidad', e.target.value as Trabajo['modalidad'])}
+                onChange={(e) => set("modalidad", e.target.value as Trabajo["modalidad"])}
               >
                 <option value="fijo">Precio cerrado</option>
                 <option value="horas">Por horas</option>
               </select>
             </EconomyField>
-            {trabajo.modalidad === 'fijo' ? (
+            {trabajo.modalidad === "fijo" ? (
               <EconomyField label="Importe (€, sin IVA)">
                 <Input
                   type="number"
                   step="0.01"
                   min="0"
-                  value={trabajo.importeFijo || ''}
-                  onChange={(e) => set('importeFijo', Number(e.target.value))}
+                  value={trabajo.importeFijo || ""}
+                  onChange={(e) => set("importeFijo", Number(e.target.value))}
                 />
               </EconomyField>
             ) : (
@@ -323,8 +323,8 @@ function ExtraWorkDialog({
                     type="number"
                     step="0.25"
                     min="0"
-                    value={trabajo.horas || ''}
-                    onChange={(e) => set('horas', Number(e.target.value))}
+                    value={trabajo.horas || ""}
+                    onChange={(e) => set("horas", Number(e.target.value))}
                   />
                 </EconomyField>
                 <EconomyField label="Tarifa por hora (€, sin IVA)">
@@ -332,8 +332,8 @@ function ExtraWorkDialog({
                     type="number"
                     step="0.01"
                     min="0"
-                    value={trabajo.tarifaHora || ''}
-                    onChange={(e) => set('tarifaHora', Number(e.target.value))}
+                    value={trabajo.tarifaHora || ""}
+                    onChange={(e) => set("tarifaHora", Number(e.target.value))}
                   />
                 </EconomyField>
               </>
@@ -342,7 +342,7 @@ function ExtraWorkDialog({
               <select
                 className={selectClass}
                 value={trabajo.estado}
-                onChange={(e) => set('estado', e.target.value as TrabajoEstado)}
+                onChange={(e) => set("estado", e.target.value as TrabajoEstado)}
               >
                 {Object.entries(TRABAJO_ESTADOS).map(([key, label]) => (
                   <option key={key} value={key}>
@@ -356,7 +356,7 @@ function ExtraWorkDialog({
             firmId={firmId}
             expedienteId={expedienteId}
             value={trabajo.adjuntos}
-            onChange={(attachments) => set('adjuntos', attachments)}
+            onChange={(attachments) => set("adjuntos", attachments)}
           />
           <p className="bg-muted rounded-md px-3 py-2 text-xs">
             Importe del trabajo: <strong>{eur(importeTrabajo(trabajo))}</strong> (sin IVA)
@@ -366,11 +366,11 @@ function ExtraWorkDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? 'Guardando…' : 'Guardar'}
+              {pending ? "Guardando…" : "Guardar"}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

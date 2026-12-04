@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
   ChevronRight,
@@ -11,16 +11,16 @@ import {
   Send,
   UserX,
   type LucideIcon,
-} from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { useMiembrosDespacho, type OportunidadResumen } from '@/features/crm'
-import type { ExpedientePersistido } from '@/features/expedientes'
-import type { TareaPersistida } from '@/features/tareas'
-import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useMiembrosDespacho, type OportunidadResumen } from "@/features/crm";
+import type { ExpedientePersistido } from "@/features/expedientes";
+import type { TareaPersistida } from "@/features/tareas";
+import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase";
 
 import {
   filtrarIncidencias,
@@ -29,101 +29,101 @@ import {
   type FiltroAtencion,
   type Incidencia,
   type MotivoAtencion,
-} from '../application/requires-attention'
+} from "../application/requires-attention";
 
-const PAGE_SIZE = 8
+const PAGE_SIZE = 8;
 
 const MOTIVO_STYLE: Record<MotivoAtencion, { icon: LucideIcon; tone: string; short: string }> = {
-  tarea_vencida: { icon: Clock, tone: 'bg-destructive/10 text-destructive', short: 'Vencida' },
-  espera_vencida: { icon: Hourglass, tone: 'bg-amber-100 text-amber-700', short: 'Espera vencida' },
+  tarea_vencida: { icon: Clock, tone: "bg-destructive/10 text-destructive", short: "Vencida" },
+  espera_vencida: { icon: Hourglass, tone: "bg-amber-100 text-amber-700", short: "Espera vencida" },
   tarea_sin_responsable: {
     icon: UserX,
-    tone: 'bg-amber-100 text-amber-700',
-    short: 'Sin responsable',
+    tone: "bg-amber-100 text-amber-700",
+    short: "Sin responsable",
   },
   sin_siguiente_accion: {
     icon: Route,
-    tone: 'bg-blue-100 text-blue-700',
-    short: 'Sin siguiente acción',
+    tone: "bg-blue-100 text-blue-700",
+    short: "Sin siguiente acción",
   },
   revision_presupuesto: {
     icon: FileCheck,
-    tone: 'bg-violet-100 text-violet-700',
-    short: 'Revisar presupuesto',
+    tone: "bg-violet-100 text-violet-700",
+    short: "Revisar presupuesto",
   },
   presupuesto_sin_seguimiento: {
     icon: Send,
-    tone: 'bg-violet-100 text-violet-700',
-    short: 'Presupuesto sin seguimiento',
+    tone: "bg-violet-100 text-violet-700",
+    short: "Presupuesto sin seguimiento",
   },
   documento_por_comprobar: {
     icon: FileSearch,
-    tone: 'bg-slate-100 text-slate-700',
-    short: 'Documento por comprobar',
+    tone: "bg-slate-100 text-slate-700",
+    short: "Documento por comprobar",
   },
-}
+};
 
 const selectClass =
-  'border-input bg-background focus-visible:ring-ring h-9 max-w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-2'
+  "border-input bg-background focus-visible:ring-ring h-9 max-w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-2";
 
 /** Documentos recibidos en bandeja, sin leer su contenido ni saltarse las políticas del cliente. */
 function useDocumentosPorComprobar(firmId: string) {
   return useQuery({
-    queryKey: ['dashboard', 'documents-to-check', firmId],
+    queryKey: ["dashboard", "documents-to-check", firmId],
     queryFn: async (): Promise<DocumentoPendiente[]> => {
-      const client = getSupabaseBrowserClient()
-      if (!client) return []
+      const client = getSupabaseBrowserClient();
+      if (!client) return [];
       const { data, error } = await client
-        .from('crm_case_documents')
-        .select('id, original_name, case_id')
-        .eq('firm_id', firmId)
-        .eq('workflow_status', 'inbox')
-        .eq('is_current', true)
-        .is('archived_at', null)
-        .limit(500)
-      if (error) throw error
+        .from("crm_case_documents")
+        .select("id, original_name, case_id")
+        .eq("firm_id", firmId)
+        .eq("workflow_status", "inbox")
+        .eq("is_current", true)
+        .is("archived_at", null)
+        .limit(500);
+      if (error) throw error;
       return (data ?? []).map((row) => ({
         id: row.id,
         nombre: row.original_name,
         expedienteId: row.case_id,
         asignadoId: null,
-      }))
+      }));
     },
-  })
+  });
 }
 
 function Destino({ incidencia, children }: { incidencia: Incidencia; children: ReactNode }) {
   const className =
-    'hover:bg-muted/50 focus-visible:ring-ring group flex items-start gap-3 rounded-lg px-2 py-3 text-sm transition-colors outline-none focus-visible:ring-2 sm:px-3'
-  const destination = incidencia.destino
-  if (destination.tipo === 'tarea')
+    "hover:bg-muted/50 focus-visible:ring-ring group flex items-start gap-3 rounded-lg px-2 py-3 text-sm transition-colors outline-none focus-visible:ring-2 sm:px-3";
+  const destination = incidencia.destino;
+  if (destination.tipo === "tarea")
     return (
       <Link to="/tareas/$taskId" params={{ taskId: destination.id }} className={className}>
         {children}
       </Link>
-    )
-  if (destination.tipo === 'expediente')
+    );
+  if (destination.tipo === "expediente")
     return (
       <Link to="/expedientes/$id" params={{ id: destination.id }} className={className}>
         {children}
       </Link>
-    )
-  if (destination.tipo === 'lead')
+    );
+  if (destination.tipo === "lead")
     return (
       <Link
         to="/oportunidades/$id"
         params={{ id: destination.id }}
-        search={{ tab: 'sent' }}
+        search={{ tab: "sent" }}
         className={className}
       >
         {children}
       </Link>
-    )
+    );
   return (
     <Link to="/documentos" className={className}>
       {children}
     </Link>
-  )
+  );
 }
 
 /** Escritorio: incidencias que explican el motivo y llevan al registro que las origina. */
@@ -135,37 +135,37 @@ export function RequiresAttention({
   opportunities,
   now,
 }: {
-  firmId: string
-  userId: string | null
-  tasks: TareaPersistida[]
-  cases: ExpedientePersistido[]
-  opportunities: OportunidadResumen[]
-  now: number
+  firmId: string;
+  userId: string | null;
+  tasks: TareaPersistida[];
+  cases: ExpedientePersistido[];
+  opportunities: OportunidadResumen[];
+  now: number;
 }) {
-  const documents = useDocumentosPorComprobar(firmId)
-  const members = useMiembrosDespacho(firmId)
+  const documents = useDocumentosPorComprobar(firmId);
+  const members = useMiembrosDespacho(firmId);
   const [filters, setFilters] = useState<FiltroAtencion>({
-    responsableId: 'all',
+    responsableId: "all",
     misTareas: false,
     siguientesAcciones: false,
-  })
+  });
   const allIncidents = incidenciasAtencion(
     { tasks, cases, opportunities, documents: documents.data ?? [] },
     now,
-  )
-  const incidents = filtrarIncidencias(allIncidents, filters, userId)
-  const [page, setPage] = useState(0)
-  const pageCount = Math.max(1, Math.ceil(incidents.length / PAGE_SIZE))
-  const currentPage = Math.min(page, pageCount - 1)
-  const visible = incidents.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE)
+  );
+  const incidents = filtrarIncidencias(allIncidents, filters, userId);
+  const [page, setPage] = useState(0);
+  const pageCount = Math.max(1, Math.ceil(incidents.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visible = incidents.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
   const updateFilters = (next: FiltroAtencion) => {
-    setFilters(next)
-    setPage(0)
-  }
+    setFilters(next);
+    setPage(0);
+  };
   const name = (id: string | null) =>
     id
-      ? (members.data?.find((member) => member.id === id)?.nombre ?? 'Otro miembro')
-      : 'Sin responsable'
+      ? (members.data?.find((member) => member.id === id)?.nombre ?? "Otro miembro")
+      : "Sin responsable";
 
   return (
     <Card data-testid="requires-attention" className="border-border/70 gap-0 rounded-2xl shadow-sm">
@@ -175,7 +175,7 @@ export function RequiresAttention({
             <AlertTriangle className="size-4" aria-hidden="true" />
           </span>
           <CardTitle className="text-base">Requiere atención</CardTitle>
-          <Badge variant={allIncidents.length ? 'default' : 'outline'} className="shrink-0">
+          <Badge variant={allIncidents.length ? "default" : "outline"} className="shrink-0">
             {allIncidents.length} en total
           </Badge>
         </div>
@@ -227,12 +227,12 @@ export function RequiresAttention({
         ) : null}
         {incidents.length === 0 ? (
           <p className="text-muted-foreground py-3 text-sm">
-            {allIncidents.length ? 'Nada con estos filtros.' : 'Todo en orden: no hay incidencias.'}
+            {allIncidents.length ? "Nada con estos filtros." : "Todo en orden: no hay incidencias."}
           </p>
         ) : (
           <ul className="divide-border/70 divide-y">
             {visible.map((incident) => {
-              const { icon: Icon, tone, short } = MOTIVO_STYLE[incident.motivo]
+              const { icon: Icon, tone, short } = MOTIVO_STYLE[incident.motivo];
               return (
                 <li key={incident.id}>
                   <Destino incidencia={incident}>
@@ -248,7 +248,7 @@ export function RequiresAttention({
                       </span>
                       <span className="text-muted-foreground mt-1 block text-xs leading-relaxed break-words">
                         <span className="text-foreground font-medium">{short}</span>
-                        {' · '}
+                        {" · "}
                         {name(incident.responsableId)}
                       </span>
                       <span className="text-muted-foreground mt-1 block text-xs leading-relaxed break-words">
@@ -261,7 +261,7 @@ export function RequiresAttention({
                     />
                   </Destino>
                 </li>
-              )
+              );
             })}
           </ul>
         )}
@@ -271,7 +271,7 @@ export function RequiresAttention({
             className="flex flex-wrap items-center justify-between gap-3 pt-3 text-sm"
           >
             <span className="text-muted-foreground text-xs">
-              {currentPage * PAGE_SIZE + 1}–{currentPage * PAGE_SIZE + visible.length} de{' '}
+              {currentPage * PAGE_SIZE + 1}–{currentPage * PAGE_SIZE + visible.length} de{" "}
               {incidents.length}
             </span>
             <span className="flex items-center gap-2">
@@ -301,5 +301,5 @@ export function RequiresAttention({
         ) : null}
       </CardContent>
     </Card>
-  )
+  );
 }

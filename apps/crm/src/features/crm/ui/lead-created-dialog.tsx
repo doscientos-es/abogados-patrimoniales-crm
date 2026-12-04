@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button'
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -6,14 +6,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import type { ViabilidadInicial } from '@/features/crm/application/initial-viability'
+} from "@/components/ui/dialog";
+import type { ViabilidadInicial } from "@/features/crm/application/initial-viability";
 
 const summary = {
-  apto: 'Aviso activo para concertar la primera cita',
-  pendiente: 'Tarea obligatoria: Revisar viabilidad',
-  no_apto: 'Lead cerrado · Comunicación pendiente',
-}
+  apto: "Aviso activo para concertar la primera cita",
+  pendiente: "Tarea obligatoria: Revisar viabilidad",
+  no_apto: "Lead cerrado · Comunicación pendiente",
+};
 
 /** All branches arrive here only after their dated action has been persisted. */
 export function LeadCreatedDialog({
@@ -24,12 +24,12 @@ export function LeadCreatedDialog({
   owner,
   onFinish,
 }: {
-  reference: string
-  contactName: string
-  viability: ViabilidadInicial
-  date: string
-  owner: string
-  onFinish: (tab?: 'firstMeeting') => void
+  reference: string;
+  contactName: string;
+  viability: ViabilidadInicial;
+  date: string;
+  owner: string;
+  onFinish: (tab?: "firstMeeting") => void;
 }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onFinish()}>
@@ -44,23 +44,23 @@ export function LeadCreatedDialog({
         <div className="border-border bg-muted/40 space-y-1 rounded-md border px-5 py-4">
           <p className="text-sm font-semibold">{summary[viability]}</p>
           <p className="text-muted-foreground text-sm">
-            {date.split('-').reverse().join('/')} · {owner}
+            {date.split("-").reverse().join("/")} · {owner}
           </p>
         </div>
         <DialogFooter className="sm:justify-between">
-          {viability === 'apto' ? (
+          {viability === "apto" ? (
             <>
               <Button type="button" variant="outline" onClick={() => onFinish()}>
                 Hacerlo más tarde
               </Button>
-              <Button type="button" onClick={() => onFinish('firstMeeting')}>
+              <Button type="button" onClick={() => onFinish("firstMeeting")}>
                 Concertar primera cita
               </Button>
             </>
           ) : null}
           <Button
             type="button"
-            variant={viability === 'apto' ? 'ghost' : 'default'}
+            variant={viability === "apto" ? "ghost" : "default"}
             onClick={() => onFinish()}
           >
             Ir a la ficha del Lead
@@ -68,5 +68,5 @@ export function LeadCreatedDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

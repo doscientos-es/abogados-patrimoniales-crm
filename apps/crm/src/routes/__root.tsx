@@ -1,4 +1,4 @@
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import {
   HeadContent,
   Link,
@@ -7,45 +7,45 @@ import {
   createRootRouteWithContext,
   useRouter,
   useRouterState,
-} from '@tanstack/react-router'
-import { PanelLeft } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
+} from "@tanstack/react-router";
+import { PanelLeft } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 
-import { AppSidebar } from '@/components/app-sidebar'
-import { Button } from '@/components/ui/button'
-import { SidebarProvider } from '@/components/ui/sidebar'
-import { Toaster } from '@/components/ui/sonner'
-import { AccessGate } from '@/features/auth'
-import { GlobalSearch } from '@/features/search'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { AppSidebar } from "@/components/app-sidebar";
+import { Button } from "@/components/ui/button";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
+import { AccessGate } from "@/features/auth";
+import { GlobalSearch } from "@/features/search";
+import { useIsMobile } from "@/hooks/use-mobile";
 
-import { MobileNavigation } from '../app/ui/mobile-navigation'
+import { MobileNavigation } from "../app/ui/mobile-navigation";
 
-import appCss from '../styles.css?url'
+import appCss from "../styles.css?url";
 
-const PUBLIC_LEGAL_PATHS = new Set(['/condiciones', '/privacidad', '/cookies', '/terminos'])
+const PUBLIC_LEGAL_PATHS = new Set(["/condiciones", "/privacidad", "/cookies", "/terminos"]);
 
 function isPublicPage(pathname: string) {
-  return PUBLIC_LEGAL_PATHS.has(pathname) || /^\/aceptar\/[^/]+$/.test(pathname)
+  return PUBLIC_LEGAL_PATHS.has(pathname) || /^\/aceptar\/[^/]+$/.test(pathname);
 }
 
 function NavigationProgress() {
-  const isNavigating = useRouterState({ select: (state) => state.status === 'pending' })
+  const isNavigating = useRouterState({ select: (state) => state.status === "pending" });
 
   return (
     <>
       <div
         aria-hidden="true"
         className={`bg-primary absolute inset-x-0 top-0 z-20 h-0.5 origin-left transition-[opacity,transform] duration-200 motion-reduce:transition-none ${
-          isNavigating ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
+          isNavigating ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
         }`}
       />
       <output aria-atomic="true" aria-live="polite" className="sr-only">
-        {isNavigating ? 'Cargando la nueva página' : ''}
+        {isNavigating ? "Cargando la nueva página" : ""}
       </output>
     </>
-  )
+  );
 }
 
 function NotFoundComponent() {
@@ -69,11 +69,11 @@ function NotFoundComponent() {
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 function ErrorComponent({ reset }: { reset: () => void }) {
-  const router = useRouter()
+  const router = useRouter();
 
   return (
     <div className="bg-background flex min-h-screen items-center justify-center px-4">
@@ -85,8 +85,8 @@ function ErrorComponent({ reset }: { reset: () => void }) {
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
-              void router.invalidate()
-              reset()
+              void router.invalidate();
+              reset();
             }}
             className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors"
           >
@@ -101,40 +101,40 @@ function ErrorComponent({ reset }: { reset: () => void }) {
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'LEX — Gestión integral del despacho' },
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: "LEX — Gestión integral del despacho" },
       {
-        name: 'description',
-        content: 'Gestión integral de clientes, expedientes y actividad del despacho.',
+        name: "description",
+        content: "Gestión integral de clientes, expedientes y actividad del despacho.",
       },
-      { name: 'robots', content: 'noindex, nofollow, noarchive' },
-      { property: 'og:type', content: 'website' },
-      { name: 'twitter:card', content: 'summary_large_image' },
+      { name: "robots", content: "noindex, nofollow, noarchive" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
-      { rel: 'stylesheet', href: appCss },
-      { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-      { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
+      { rel: "stylesheet", href: appCss },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
-        rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap',
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap",
       },
-      { rel: 'icon', href: '/logo-lex.svg', type: 'image/svg+xml' },
-      { rel: 'apple-touch-icon', href: '/logo-lex.svg' },
+      { rel: "icon", href: "/logo-lex.svg", type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: "/logo-lex.svg" },
     ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
-})
+});
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
@@ -147,29 +147,29 @@ function RootShell({ children }: { children: ReactNode }) {
         <Scripts />
       </body>
     </html>
-  )
+  );
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext()
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const previousPathname = useRef(pathname)
+  const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const previousPathname = useRef(pathname);
 
   useEffect(() => {
-    if (previousPathname.current === pathname) return
-    previousPathname.current = pathname
+    if (previousPathname.current === pathname) return;
+    previousPathname.current = pathname;
     // Keep errors, warnings, loading states and actionable messages visible.
     for (const notification of toast.getToasts()) {
       if (
-        'type' in notification &&
-        notification.type === 'success' &&
+        "type" in notification &&
+        notification.type === "success" &&
         !notification.action &&
         !notification.cancel
       ) {
-        toast.dismiss(notification.id)
+        toast.dismiss(notification.id);
       }
     }
-  }, [pathname])
+  }, [pathname]);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -182,41 +182,41 @@ function RootComponent() {
       )}
       <Toaster position="top-right" closeButton />
     </QueryClientProvider>
-  )
+  );
 }
 
 function AuthenticatedRoot() {
-  const [desktopOpen, setDesktopOpen] = useState(true)
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
-  const isMobile = useIsMobile()
-  const mobileTriggerRef = useRef<HTMLButtonElement>(null)
-  const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const [desktopOpen, setDesktopOpen] = useState(true);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const isMobile = useIsMobile();
+  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (isMobile && mobileOpen) closeButtonRef.current?.focus()
-  }, [isMobile, mobileOpen])
+    if (isMobile && mobileOpen) closeButtonRef.current?.focus();
+  }, [isMobile, mobileOpen]);
 
   useEffect(() => {
-    if (!isMobile || !mobileOpen) return
+    if (!isMobile || !mobileOpen) return;
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (!document.getElementById('navegacion-principal')?.contains(event.target as Node)) return
-      setMobileOpen(false)
-      mobileTriggerRef.current?.focus()
-    }
-    window.addEventListener('keydown', handleEscape)
-    return () => window.removeEventListener('keydown', handleEscape)
-  }, [isMobile, mobileOpen])
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (!document.getElementById("navegacion-principal")?.contains(event.target as Node)) return;
+      setMobileOpen(false);
+      mobileTriggerRef.current?.focus();
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [isMobile, mobileOpen]);
 
   const closeMobile = () => {
-    setMobileOpen(false)
-    mobileTriggerRef.current?.focus()
-  }
+    setMobileOpen(false);
+    mobileTriggerRef.current?.focus();
+  };
   const openSearch = () => {
-    if (isMobile && mobileOpen) closeMobile()
-    setSearchOpen(true)
-  }
+    if (isMobile && mobileOpen) closeMobile();
+    setSearchOpen(true);
+  };
 
   return (
     <SidebarProvider className="app-shell h-dvh min-h-0 overflow-hidden">
@@ -235,7 +235,7 @@ function AuthenticatedRoot() {
           isMobile={isMobile}
           onClose={() => (isMobile ? closeMobile() : setDesktopOpen((open) => !open))}
           onNavigate={() => {
-            if (isMobile) closeMobile()
+            if (isMobile) closeMobile();
           }}
           onOpenSearch={openSearch}
           closeButtonRef={closeButtonRef}
@@ -266,5 +266,5 @@ function AuthenticatedRoot() {
       </div>
       <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
     </SidebarProvider>
-  )
+  );
 }

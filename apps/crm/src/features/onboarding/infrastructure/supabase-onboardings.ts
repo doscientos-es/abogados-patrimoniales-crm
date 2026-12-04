@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type {
   AbrirExpedienteDesdeOnboardingInput,
@@ -6,13 +6,13 @@ import type {
   DatosCobroProvisiones,
   EventoOnboardingPersistido,
   OnboardingPersistido,
-} from '@/features/onboarding/application/onboarding-types'
+} from "@/features/onboarding/application/onboarding-types";
 import {
   getSupabaseBrowserClient,
   type OnboardingEventRow,
   type OnboardingRow,
   type OpportunityPriority,
-} from '@/shared/infrastructure/supabase'
+} from "@/shared/infrastructure/supabase";
 
 const onboardingFromRow = (row: OnboardingRow): OnboardingPersistido => ({
   id: row.id,
@@ -33,7 +33,7 @@ const onboardingFromRow = (row: OnboardingRow): OnboardingPersistido => ({
   siguienteAccion: row.next_action,
   modalidad: row.engagement_mode,
   version: row.version,
-})
+});
 
 const onboardingEventFromRow = (row: OnboardingEventRow): EventoOnboardingPersistido => ({
   id: row.id,
@@ -42,63 +42,63 @@ const onboardingEventFromRow = (row: OnboardingEventRow): EventoOnboardingPersis
   datos: row.payload,
   actorId: row.actor_id,
   creadoEn: row.created_at,
-})
+});
 
 const updateCache = (
   queryClient: ReturnType<typeof useQueryClient>,
   firmId: string,
   item: OnboardingPersistido,
 ) => {
-  queryClient.setQueryData<OnboardingPersistido[]>(['onboardings', firmId], (items) =>
+  queryClient.setQueryData<OnboardingPersistido[]>(["onboardings", firmId], (items) =>
     items?.map((current) => (current.id === item.id ? item : current)),
-  )
-}
+  );
+};
 
 export function useOnboardings(firmId: string | undefined) {
   return useQuery({
-    queryKey: ['onboardings', firmId],
+    queryKey: ["onboardings", firmId],
     enabled: Boolean(firmId),
     queryFn: async (): Promise<OnboardingPersistido[]> => {
-      const client = getSupabaseBrowserClient()
-      if (!client || !firmId) return []
+      const client = getSupabaseBrowserClient();
+      if (!client || !firmId) return [];
       const { data, error } = await client
-        .from('crm_onboardings')
-        .select('*')
-        .eq('firm_id', firmId)
-        .order('phase_changed_on')
-      if (error) throw error
-      return data.map(onboardingFromRow)
+        .from("crm_onboardings")
+        .select("*")
+        .eq("firm_id", firmId)
+        .order("phase_changed_on");
+      if (error) throw error;
+      return data.map(onboardingFromRow);
     },
-  })
+  });
 }
 
 export function useEventosOnboarding(firmId: string | undefined) {
   return useQuery({
-    queryKey: ['onboarding-events', firmId],
+    queryKey: ["onboarding-events", firmId],
     enabled: Boolean(firmId),
     queryFn: async (): Promise<EventoOnboardingPersistido[]> => {
-      const client = getSupabaseBrowserClient()
-      if (!client || !firmId) return []
+      const client = getSupabaseBrowserClient();
+      if (!client || !firmId) return [];
       const { data, error } = await client
-        .from('crm_onboarding_events')
-        .select('*')
-        .eq('firm_id', firmId)
-        .order('created_at', { ascending: false })
-      if (error) throw error
-      return data.map(onboardingEventFromRow)
+        .from("crm_onboarding_events")
+        .select("*")
+        .eq("firm_id", firmId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data.map(onboardingEventFromRow);
     },
-  })
+  });
 }
 
 export function useCrearOnboarding(firmId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: CrearOnboardingInput) => {
-      const client = getSupabaseBrowserClient()
-      if (!client || !firmId) throw new Error('No hay un despacho activo.')
+      const client = getSupabaseBrowserClient();
+      if (!client || !firmId) throw new Error("No hay un despacho activo.");
       if (!input.asunto.trim() || !input.presupuestoReferencia.trim())
-        throw new Error('Indica el asunto y la referencia del presupuesto.')
-      const { data, error } = await client.rpc('crm_create_onboarding', {
+        throw new Error("Indica el asunto y la referencia del presupuesto.");
+      const { data, error } = await client.rpc("crm_create_onboarding", {
         target_firm_id: firmId,
         target_contact_id: input.contactoId,
         target_opportunity_id: input.oportunidadId,
@@ -108,89 +108,89 @@ export function useCrearOnboarding(firmId: string | undefined) {
         new_assigned_to: input.responsableId,
         new_proforma_sent_on: input.proformaEnviada,
         new_next_action: input.siguienteAccion,
-      })
-      if (error) throw error
-      return onboardingFromRow(data)
+      });
+      if (error) throw error;
+      return onboardingFromRow(data);
     },
     onSuccess: (item) =>
-      queryClient.setQueryData<OnboardingPersistido[]>(['onboardings', firmId], (items) => [
+      queryClient.setQueryData<OnboardingPersistido[]>(["onboardings", firmId], (items) => [
         item,
         ...(items ?? []),
       ]),
-  })
+  });
 }
 
 export function useActualizarSiguienteAccion(firmId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({
       id,
       version,
       siguienteAccion,
     }: {
-      id: string
-      version: number
-      siguienteAccion: string
+      id: string;
+      version: number;
+      siguienteAccion: string;
     }) => {
-      const client = getSupabaseBrowserClient()
-      if (!client || !firmId) throw new Error('No hay un despacho activo.')
-      const { data, error } = await client.rpc('crm_update_onboarding_action', {
+      const client = getSupabaseBrowserClient();
+      if (!client || !firmId) throw new Error("No hay un despacho activo.");
+      const { data, error } = await client.rpc("crm_update_onboarding_action", {
         target_onboarding_id: id,
         target_expected_version: version,
         new_next_action: siguienteAccion,
-      })
-      if (error?.code === '40001')
-        throw new Error('Otro usuario modificó el onboarding. Recarga antes de guardar.')
-      if (error) throw error
-      return onboardingFromRow(data)
+      });
+      if (error?.code === "40001")
+        throw new Error("Otro usuario modificó el onboarding. Recarga antes de guardar.");
+      if (error) throw error;
+      return onboardingFromRow(data);
     },
     onSuccess: (item) => firmId && updateCache(queryClient, firmId, item),
-  })
+  });
 }
 
 export function useRegistrarEnvioProforma(firmId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { onboardingId: string; version: number; fecha: string }) => {
-      const client = getSupabaseBrowserClient()
-      if (!client || !firmId) throw new Error('No hay un despacho activo.')
-      const { data, error } = await client.rpc('crm_register_onboarding_proforma_sent', {
+      const client = getSupabaseBrowserClient();
+      if (!client || !firmId) throw new Error("No hay un despacho activo.");
+      const { data, error } = await client.rpc("crm_register_onboarding_proforma_sent", {
         target_onboarding_id: input.onboardingId,
         target_expected_version: input.version,
         new_proforma_sent_on: input.fecha,
-      })
-      if (error?.code === '40001')
-        throw new Error('Otro usuario modificó el onboarding. Recarga antes de guardar.')
-      if (error) throw error
-      return onboardingFromRow(data)
+      });
+      if (error?.code === "40001")
+        throw new Error("Otro usuario modificó el onboarding. Recarga antes de guardar.");
+      if (error) throw error;
+      return onboardingFromRow(data);
     },
     onSuccess: (item) => {
-      if (!firmId) return
-      updateCache(queryClient, firmId, item)
-      void queryClient.invalidateQueries({ queryKey: ['onboarding-events', firmId] })
+      if (!firmId) return;
+      updateCache(queryClient, firmId, item);
+      void queryClient.invalidateQueries({ queryKey: ["onboarding-events", firmId] });
     },
-  })
+  });
 }
 
 export function useTransicionarOnboarding(firmId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
-      id: string
-      version: number
-      accion: 'payment_confirmed' | 'formal_start_scheduled' | 'formal_start_completed'
-      fecha?: string | null
-      programado?: string | null
-      modalidad?: string | null
-      cobro?: DatosCobroProvisiones
+      id: string;
+      version: number;
+      accion: "payment_confirmed" | "formal_start_scheduled" | "formal_start_completed";
+      fecha?: string | null;
+      programado?: string | null;
+      modalidad?: string | null;
+      cobro?: DatosCobroProvisiones;
     }) => {
-      const client = getSupabaseBrowserClient()
-      if (!client || !firmId) throw new Error('No hay un despacho activo.')
-      if (input.accion === 'payment_confirmed' && (!input.cobro || !input.fecha))
-        throw new Error('Indica el importe, la fecha y el medio del cobro.')
+      const client = getSupabaseBrowserClient();
+      if (!client || !firmId) throw new Error("No hay un despacho activo.");
+      if (input.accion === "payment_confirmed" && (!input.cobro || !input.fecha))
+        throw new Error("Indica el importe, la fecha y el medio del cobro.");
       const { data, error } =
-        input.accion === 'payment_confirmed' && input.cobro && input.fecha
-          ? await client.rpc('crm_confirm_onboarding_receipt', {
+        input.accion === "payment_confirmed" && input.cobro && input.fecha
+          ? await client.rpc("crm_confirm_onboarding_receipt", {
               target_onboarding_id: input.id,
               target_expected_version: input.version,
               new_amount: input.cobro.importe,
@@ -198,56 +198,56 @@ export function useTransicionarOnboarding(firmId: string | undefined) {
               new_payment_method: input.cobro.metodo,
               new_external_reference: input.cobro.referencia,
             })
-          : await client.rpc('crm_transition_onboarding', {
+          : await client.rpc("crm_transition_onboarding", {
               target_onboarding_id: input.id,
               target_expected_version: input.version,
               transition_action: input.accion,
               occurred_on: input.fecha ?? null,
               scheduled_at: input.programado ?? null,
               new_engagement_mode: input.modalidad ?? null,
-            })
-      if (error?.code === '40001')
-        throw new Error('Otro usuario modificó el onboarding. Recarga antes de avanzar.')
-      if (error) throw error
-      return onboardingFromRow(data)
+            });
+      if (error?.code === "40001")
+        throw new Error("Otro usuario modificó el onboarding. Recarga antes de avanzar.");
+      if (error) throw error;
+      return onboardingFromRow(data);
     },
     onSuccess: (item) => {
-      if (!firmId) return
-      updateCache(queryClient, firmId, item)
-      void queryClient.invalidateQueries({ queryKey: ['onboarding-events', firmId] })
-      void queryClient.invalidateQueries({ queryKey: ['onboarding-receipts', firmId] })
+      if (!firmId) return;
+      updateCache(queryClient, firmId, item);
+      void queryClient.invalidateQueries({ queryKey: ["onboarding-events", firmId] });
+      void queryClient.invalidateQueries({ queryKey: ["onboarding-receipts", firmId] });
     },
-  })
+  });
 }
 
 export function useRegistrarComunicacionOnboarding(firmId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
-      onboardingId: string
-      tipo: 'email_draft' | 'phone_call'
-      resumen: string
+      onboardingId: string;
+      tipo: "email_draft" | "phone_call";
+      resumen: string;
     }) => {
-      const client = getSupabaseBrowserClient()
-      if (!client || !firmId) throw new Error('No hay un despacho activo.')
-      const { error } = await client.rpc('crm_log_onboarding_communication', {
+      const client = getSupabaseBrowserClient();
+      if (!client || !firmId) throw new Error("No hay un despacho activo.");
+      const { error } = await client.rpc("crm_log_onboarding_communication", {
         target_onboarding_id: input.onboardingId,
         communication_type: input.tipo,
         subject_or_summary: input.resumen,
-      })
-      if (error) throw error
+      });
+      if (error) throw error;
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['onboardings', firmId] }),
-  })
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["onboardings", firmId] }),
+  });
 }
 
 export function useAbrirExpedienteDesdeOnboarding(firmId: string | undefined) {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: AbrirExpedienteDesdeOnboardingInput) => {
-      const client = getSupabaseBrowserClient()
-      if (!client || !firmId) throw new Error('No hay un despacho activo.')
-      const { data, error } = await client.rpc('crm_open_onboarding_case', {
+      const client = getSupabaseBrowserClient();
+      if (!client || !firmId) throw new Error("No hay un despacho activo.");
+      const { data, error } = await client.rpc("crm_open_onboarding_case", {
         target_onboarding_id: input.onboardingId,
         target_expected_version: input.versionEsperada,
         new_title: input.titulo,
@@ -258,18 +258,18 @@ export function useAbrirExpedienteDesdeOnboarding(firmId: string | undefined) {
         new_assigned_to: input.responsableId,
         new_next_action: input.siguienteAccion,
         new_current_position: input.dondeEstamos,
-      })
-      if (error?.code === '40001')
+      });
+      if (error?.code === "40001")
         throw new Error(
-          'Otro usuario modificó el onboarding. Recarga antes de abrir el expediente.',
-        )
-      if (error) throw error
-      if (!data) throw new Error('No se pudo abrir el expediente.')
-      return data
+          "Otro usuario modificó el onboarding. Recarga antes de abrir el expediente.",
+        );
+      if (error) throw error;
+      if (!data) throw new Error("No se pudo abrir el expediente.");
+      return data;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['onboardings', firmId] })
-      void queryClient.invalidateQueries({ queryKey: ['expedientes', firmId] })
+      void queryClient.invalidateQueries({ queryKey: ["onboardings", firmId] });
+      void queryClient.invalidateQueries({ queryKey: ["expedientes", firmId] });
     },
-  })
+  });
 }

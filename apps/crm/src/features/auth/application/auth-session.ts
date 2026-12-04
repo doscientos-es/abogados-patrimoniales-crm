@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState } from "react";
 
 import {
   getCurrentAuthenticatedUser,
@@ -8,55 +8,55 @@ import {
   subscribeToAuthStateChanges,
   updateSupabasePassword,
   requestSupabasePasswordReset,
-} from '../infrastructure/session'
-import type { AuthSessionState } from './auth-types'
+} from "../infrastructure/session";
+import type { AuthSessionState } from "./auth-types";
 
-export type { AuthenticatedUser, AuthSessionState } from './auth-types'
+export type { AuthenticatedUser, AuthSessionState } from "./auth-types";
 
 export function useAuthSession(): AuthSessionState {
   const [state, setState] = useState<AuthSessionState>(() =>
     isAuthProviderConfigured
-      ? { status: 'loading', user: null }
-      : { status: 'unconfigured', user: null },
-  )
+      ? { status: "loading", user: null }
+      : { status: "unconfigured", user: null },
+  );
 
   useEffect(() => {
-    if (!isAuthProviderConfigured) return
-    let active = true
+    if (!isAuthProviderConfigured) return;
+    let active = true;
     void getCurrentAuthenticatedUser()
       .then((user) => {
-        if (!active) return
-        setState(user ? { status: 'signed-in', user } : { status: 'signed-out', user: null })
+        if (!active) return;
+        setState(user ? { status: "signed-in", user } : { status: "signed-out", user: null });
       })
       .catch(() => {
-        if (active) setState({ status: 'signed-out', user: null })
-      })
+        if (active) setState({ status: "signed-out", user: null });
+      });
 
     const unsubscribe = subscribeToAuthStateChanges((user) => {
       if (active)
-        setState(user ? { status: 'signed-in', user } : { status: 'signed-out', user: null })
-    })
+        setState(user ? { status: "signed-in", user } : { status: "signed-out", user: null });
+    });
     return () => {
-      active = false
-      unsubscribe()
-    }
-  }, [])
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
-  return state
+  return state;
 }
 
 export async function signInWithPassword(email: string, password: string) {
-  await signInWithSupabasePassword(email, password)
+  await signInWithSupabasePassword(email, password);
 }
 
 export async function signOut() {
-  await signOutOfSupabase()
+  await signOutOfSupabase();
 }
 
 export async function updatePassword(password: string) {
-  await updateSupabasePassword(password)
+  await updateSupabasePassword(password);
 }
 
 export async function requestPasswordReset(email: string) {
-  await requestSupabasePasswordReset(email)
+  await requestSupabasePasswordReset(email);
 }

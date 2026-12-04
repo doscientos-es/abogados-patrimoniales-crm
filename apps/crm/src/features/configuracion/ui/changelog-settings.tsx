@@ -1,13 +1,13 @@
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays } from "lucide-react";
 
-import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 
-import changelog from '../changelog.json'
+import changelog from "../changelog.json";
 
-const dateFormatter = new Intl.DateTimeFormat('es-ES', {
-  dateStyle: 'long',
-  timeZone: 'UTC',
-})
+const dateFormatter = new Intl.DateTimeFormat("es-ES", {
+  dateStyle: "long",
+  timeZone: "UTC",
+});
 
 export function ChangelogSettings() {
   if (!changelog.releases.length) {
@@ -17,7 +17,7 @@ export function ChangelogSettings() {
           Aún no hay novedades publicadas.
         </CardContent>
       </Card>
-    )
+    );
   }
 
   return (
@@ -58,5 +58,5 @@ export function ChangelogSettings() {
         despliegue de cada entorno.
       </p>
     </div>
-  )
+  );
 }

@@ -1,25 +1,25 @@
-import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
-import { toast } from 'sonner'
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { toast } from "sonner";
 
-import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   buscarTareaRevisionAbierta,
   useActualizarDetallesOportunidad,
   useMiembrosDespacho,
-} from '@/features/crm'
-import type { OportunidadPersistida } from '@/features/crm/application/opportunity-types'
+} from "@/features/crm";
+import type { OportunidadPersistida } from "@/features/crm/application/opportunity-types";
 import {
   asegurarTareaSeguimiento,
   tareaSeguimientoVigente,
   venceA18,
-} from '@/features/crm/application/quote-acceptance'
-import { guardarSeguimientoTrasEnvio } from '@/features/crm/application/quote-followup-save'
-import { useCrearTarea } from '@/features/tareas'
-import { errorMessage } from '@/shared/lib/error-message'
+} from "@/features/crm/application/quote-acceptance";
+import { guardarSeguimientoTrasEnvio } from "@/features/crm/application/quote-followup-save";
+import { useCrearTarea } from "@/features/tareas";
+import { errorMessage } from "@/shared/lib/error-message";
 
 export function QuoteFollowupCard({
   firmId,
@@ -28,25 +28,25 @@ export function QuoteFollowupCard({
   referencia,
   canEdit,
 }: {
-  firmId: string
-  opportunity: OportunidadPersistida
-  cliente: string
-  referencia: string
-  canEdit: boolean
+  firmId: string;
+  opportunity: OportunidadPersistida;
+  cliente: string;
+  referencia: string;
+  canEdit: boolean;
 }) {
-  const members = useMiembrosDespacho(firmId)
-  const createTask = useCrearTarea(firmId)
-  const save = useActualizarDetallesOportunidad(firmId)
-  const [assignedId, setAssignedId] = useState('')
-  const [date, setDate] = useState('')
-  const [busy, setBusy] = useState(false)
-  const task = tareaSeguimientoVigente(opportunity.detalles)
+  const members = useMiembrosDespacho(firmId);
+  const createTask = useCrearTarea(firmId);
+  const save = useActualizarDetallesOportunidad(firmId);
+  const [assignedId, setAssignedId] = useState("");
+  const [date, setDate] = useState("");
+  const [busy, setBusy] = useState(false);
+  const task = tareaSeguimientoVigente(opportunity.detalles);
   const name = (id: string) =>
-    members.data?.find((member) => member.id === id)?.nombre ?? 'Responsable no disponible'
+    members.data?.find((member) => member.id === id)?.nombre ?? "Responsable no disponible";
 
   async function recover() {
-    if (busy || !assignedId || !date) return
-    setBusy(true)
+    if (busy || !assignedId || !date) return;
+    setBusy(true);
     try {
       const result = await guardarSeguimientoTrasEnvio({
         asegurar: () =>
@@ -65,22 +65,22 @@ export function QuoteFollowupCard({
           }),
         guardar: (detalles) =>
           save.mutateAsync({ id: opportunity.id, versionEsperada: opportunity.version, detalles }),
-      })
-      if (result.estado === 'sin-tarea') {
+      });
+      if (result.estado === "sin-tarea") {
         toast.error(
-          `No se pudo comprobar o crear la tarea: ${errorMessage(result.error, 'causa desconocida')}. Revisa las tareas del Lead antes de crear otra.`,
-        )
-      } else if (result.estado === 'sin-vincular') {
+          `No se pudo comprobar o crear la tarea: ${errorMessage(result.error, "causa desconocida")}. Revisa las tareas del Lead antes de crear otra.`,
+        );
+      } else if (result.estado === "sin-vincular") {
         toast.error(
-          `La tarea existe, pero no se pudo vincular: ${errorMessage(result.error, 'causa desconocida')}. Vuelve a intentarlo tras recargar.`,
-        )
+          `La tarea existe, pero no se pudo vincular: ${errorMessage(result.error, "causa desconocida")}. Vuelve a intentarlo tras recargar.`,
+        );
       } else {
-        toast.success('Tarea de seguimiento vinculada.')
+        toast.success("Tarea de seguimiento vinculada.");
       }
     } catch (error) {
-      toast.error(errorMessage(error, 'No se pudo recuperar la tarea de seguimiento.'))
+      toast.error(errorMessage(error, "No se pudo recuperar la tarea de seguimiento."));
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
   }
 
@@ -94,7 +94,7 @@ export function QuoteFollowupCard({
           <Link
             to="/tareas/$taskId"
             params={{ taskId: task.tareaId }}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             Abrir tarea de seguimiento
           </Link>
@@ -142,7 +142,7 @@ export function QuoteFollowupCard({
                   disabled={busy || !assignedId || !date || members.isPending || members.isError}
                   onClick={() => void recover()}
                 >
-                  {busy ? 'Comprobando…' : 'Recuperar o crear seguimiento'}
+                  {busy ? "Comprobando…" : "Recuperar o crear seguimiento"}
                 </Button>
               </>
             ) : null}
@@ -150,5 +150,5 @@ export function QuoteFollowupCard({
         )}
       </CardContent>
     </Card>
-  )
+  );
 }

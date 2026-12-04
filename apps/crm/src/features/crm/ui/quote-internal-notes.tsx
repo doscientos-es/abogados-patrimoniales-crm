@@ -1,10 +1,10 @@
-import { Link } from '@tanstack/react-router'
-import { AlertTriangle, Star } from 'lucide-react'
-import { toast } from 'sonner'
+import { Link } from "@tanstack/react-router";
+import { AlertTriangle, Star } from "lucide-react";
+import { toast } from "sonner";
 
-import { useGuardarNota, useNotasRemotas } from '@/features/notas'
-import { DraftNote } from '@/shared/ui/internal-note-draft'
-import { NoteAuthor } from '@/shared/ui/note-author'
+import { useGuardarNota, useNotasRemotas } from "@/features/notas";
+import { DraftNote } from "@/shared/ui/internal-note-draft";
+import { NoteAuthor } from "@/shared/ui/note-author";
 
 /**
  * Internal notes of the budget: general notes system, linked to the Lead and marked as
@@ -16,23 +16,23 @@ export function QuoteInternalNotes({
   label,
   contactId,
 }: {
-  firmId: string
-  opportunityId: string
-  label: string
-  contactId: string
+  firmId: string;
+  opportunityId: string;
+  label: string;
+  contactId: string;
 }) {
-  const notes = useNotasRemotas(firmId)
-  const save = useGuardarNota(firmId)
+  const notes = useNotasRemotas(firmId);
+  const save = useGuardarNota(firmId);
   const linked = (notes.data ?? []).filter((note) => {
-    const details = note.details
+    const details = note.details;
     return (
       note.opportunity_id === opportunityId &&
       details &&
-      typeof details === 'object' &&
+      typeof details === "object" &&
       !Array.isArray(details) &&
-      details['area'] === 'presupuesto'
-    )
-  })
+      details["area"] === "presupuesto"
+    );
+  });
 
   return (
     <section className="space-y-3" data-testid="quote-internal-notes">
@@ -50,7 +50,7 @@ export function QuoteInternalNotes({
             className="w-full max-w-xs space-y-1.5 rounded-sm border border-amber-300 bg-amber-100 p-4 text-sm text-amber-950 shadow-md"
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="font-serif font-semibold">{note.title || 'Nota interna'}</p>
+              <p className="font-serif font-semibold">{note.title || "Nota interna"}</p>
               <span className="flex gap-1">
                 {note.highlighted ? <Star className="h-4 w-4" aria-label="Destacada" /> : null}
                 {note.critical ? (
@@ -61,10 +61,10 @@ export function QuoteInternalNotes({
             <p className="whitespace-pre-wrap">{note.content}</p>
             <NoteAuthor
               className="border-t border-amber-950/15 pt-2 text-amber-950"
-              name={note.created_by ? (note.actorNames[note.created_by] ?? 'Equipo') : 'Sistema'}
-              date={new Date(note.created_at).toLocaleString('es-ES', {
-                dateStyle: 'short',
-                timeStyle: 'short',
+              name={note.created_by ? (note.actorNames[note.created_by] ?? "Equipo") : "Sistema"}
+              date={new Date(note.created_at).toLocaleString("es-ES", {
+                dateStyle: "short",
+                timeStyle: "short",
               })}
             />
           </article>
@@ -73,7 +73,7 @@ export function QuoteInternalNotes({
           onAdd={(note) =>
             void save
               .mutateAsync({
-                scope: 'opportunity',
+                scope: "opportunity",
                 originId: opportunityId,
                 originLabel: label,
                 opportunityId,
@@ -83,18 +83,18 @@ export function QuoteInternalNotes({
                 highlighted: note.highlighted,
                 critical: note.critical,
                 requiresAcknowledgement: false,
-                validity: 'permanent',
+                validity: "permanent",
                 reviewOn: null,
                 expiresOn: null,
-                expiryAction: 'confirm',
+                expiryAction: "confirm",
                 triggers: [],
-                visibility: 'team',
+                visibility: "team",
                 permittedUserIds: [],
-                extraDetails: { area: 'presupuesto' },
+                extraDetails: { area: "presupuesto" },
               })
-              .then(() => toast.success('Nota interna añadida.'))
+              .then(() => toast.success("Nota interna añadida."))
               .catch((error: unknown) =>
-                toast.error(error instanceof Error ? error.message : 'No se pudo guardar la nota.'),
+                toast.error(error instanceof Error ? error.message : "No se pudo guardar la nota."),
               )
           }
         />
@@ -103,5 +103,5 @@ export function QuoteInternalNotes({
         Ver todas las notas
       </Link>
     </section>
-  )
+  );
 }

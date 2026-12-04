@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -12,74 +12,83 @@ import {
   ListTodo,
   MessageSquare,
   UsersRound,
-} from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
 
-import { PendingPanel } from '@/components/common'
-import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { useActiveMembership, useAuthSession } from '@/features/auth'
-import { useContactos } from '@/features/contactos'
-import { OPPORTUNITY_STAGE_LABELS, useOportunidades, type OportunidadResumen } from '@/features/crm'
+import { PendingPanel } from "@/components/common";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useActiveMembership, useAuthSession } from "@/features/auth";
+import { useContactos } from "@/features/contactos";
+import {
+  OPPORTUNITY_STAGE_LABELS,
+  useOportunidades,
+  type OportunidadResumen,
+} from "@/features/crm";
 import {
   useActuacionesRecientes,
   useExpedientesPersistentes,
   type ActuacionPersistida,
   type ExpedientePersistido,
-} from '@/features/expedientes'
-import { formatCurrency, useFacturas, type FacturaPersistida } from '@/features/facturacion'
-import { useOnboardings, type OnboardingPersistido } from '@/features/onboarding'
+} from "@/features/expedientes";
+import { formatCurrency, useFacturas, type FacturaPersistida } from "@/features/facturacion";
+import { useOnboardings, type OnboardingPersistido } from "@/features/onboarding";
 import {
   useCambiarEstadoTarea,
   useTareasPersistentes,
   type TareaPersistida,
-} from '@/features/tareas'
-import { isOverdue } from '@/shared/lib/time-status'
+} from "@/features/tareas";
+import { isOverdue } from "@/shared/lib/time-status";
 
-import { PendingHandoffs } from './pending-handoffs'
-import { RequiresAttention } from './requires-attention'
+import { PendingHandoffs } from "./pending-handoffs";
+import { RequiresAttention } from "./requires-attention";
 
-const openTask = (status: string) => !['Completada', 'Cancelada'].includes(status)
-const PENDING_INVOICE_STATUSES = ['draft', 'cancelled', 'paid']
-const UPCOMING_WINDOW_MS = 14 * 86_400_000
-type DashboardRoute = '/tareas' | '/oportunidades' | '/expedientes' | '/facturacion' | '/onboarding'
+const openTask = (status: string) => !["Completada", "Cancelada"].includes(status);
+const PENDING_INVOICE_STATUSES = ["draft", "cancelled", "paid"];
+const UPCOMING_WINDOW_MS = 14 * 86_400_000;
+type DashboardRoute =
+  | "/tareas"
+  | "/oportunidades"
+  | "/expedientes"
+  | "/facturacion"
+  | "/onboarding";
 
 type DashboardData = {
-  tasks: TareaPersistida[]
-  opportunities: OportunidadResumen[]
-  cases: ExpedientePersistido[]
-  invoices: FacturaPersistida[]
-  onboardings: OnboardingPersistido[]
-  activities: ActuacionPersistida[]
-}
+  tasks: TareaPersistida[];
+  opportunities: OportunidadResumen[];
+  cases: ExpedientePersistido[];
+  invoices: FacturaPersistida[];
+  onboardings: OnboardingPersistido[];
+  activities: ActuacionPersistida[];
+};
 
 type TodayAction =
-  | { id: string; tone: 'riesgo' | 'aviso'; type: 'task'; task: TareaPersistida }
-  | { id: string; tone: 'aviso'; type: 'opportunity'; opportunity: OportunidadResumen }
-  | { id: string; tone: 'aviso'; type: 'invoice'; invoice: FacturaPersistida }
+  | { id: string; tone: "riesgo" | "aviso"; type: "task"; task: TareaPersistida }
+  | { id: string; tone: "aviso"; type: "opportunity"; opportunity: OportunidadResumen }
+  | { id: string; tone: "aviso"; type: "invoice"; invoice: FacturaPersistida };
 
 export function buildDashboardMetrics(
   { tasks, opportunities, cases, invoices, onboardings, activities }: DashboardData,
   now = Date.now(),
 ) {
-  const openTasks = tasks.filter((task) => openTask(task.estado))
-  const overdueTasks = openTasks.filter((task) => isOverdue(task.venceEn, now))
-  const activeOpportunities = opportunities.filter((item) => !['won', 'lost'].includes(item.fase))
-  const activeCases = cases.filter((item) => !item.fechaCierre)
+  const openTasks = tasks.filter((task) => openTask(task.estado));
+  const overdueTasks = openTasks.filter((task) => isOverdue(task.venceEn, now));
+  const activeOpportunities = opportunities.filter((item) => !["won", "lost"].includes(item.fase));
+  const activeCases = cases.filter((item) => !item.fechaCierre);
   const pendingInvoices = invoices.filter(
     (item) => !PENDING_INVOICE_STATUSES.includes(item.estado) && item.importePendiente > 0,
-  )
+  );
   const opportunityIdsWithTask = new Set(
     openTasks.map((task) => task.oportunidadId).filter((id): id is string => Boolean(id)),
-  )
+  );
   const attentionOpportunities = [...activeOpportunities].sort((first, second) => {
     const scoreDifference =
       opportunityAttentionScore(first, opportunityIdsWithTask) -
-      opportunityAttentionScore(second, opportunityIdsWithTask)
-    return scoreDifference || dateTimestamp(first.actualizada) - dateTimestamp(second.actualizada)
-  })
+      opportunityAttentionScore(second, opportunityIdsWithTask);
+    return scoreDifference || dateTimestamp(first.actualizada) - dateTimestamp(second.actualizada);
+  });
 
   return {
     openTasks,
@@ -88,41 +97,41 @@ export function buildDashboardMetrics(
       .sort((first, second) => compareTasksByAttention(first, second, now))
       .slice(0, 6),
     todayEvents: openTasks.filter(
-      (task) => task.tipo === 'Evento' && isSameCalendarDay(task.venceEn, now),
+      (task) => task.tipo === "Evento" && isSameCalendarDay(task.venceEn, now),
     ),
     upcomingEvents: openTasks.filter(
       (task) =>
-        task.tipo === 'Evento' &&
+        task.tipo === "Evento" &&
         Boolean(task.venceEn) &&
         dateTimestamp(task.venceEn) >= now &&
         dateTimestamp(task.venceEn) <= now + UPCOMING_WINDOW_MS,
     ),
     criticalDeadlines: openTasks.filter(
-      (task) => task.critico || (task.tipo === 'Plazo' && Boolean(task.venceEn)),
+      (task) => task.critico || (task.tipo === "Plazo" && Boolean(task.venceEn)),
     ),
-    newLeads: activeOpportunities.filter((item) => item.fase === 'entry'),
+    newLeads: activeOpportunities.filter((item) => item.fase === "entry"),
     leadsWithoutFollowUp: activeOpportunities.filter(
       (item) => !opportunityIdsWithTask.has(item.id),
     ),
     activeOpportunities,
     attentionOpportunities,
     activeCases,
-    preparationQuotes: activeOpportunities.filter((item) => item.fase === 'quote'),
-    validationQuotes: activeOpportunities.filter((item) => item.fase === 'validation'),
-    sentQuotes: activeOpportunities.filter((item) => item.fase === 'engagement'),
-    pendingProformas: onboardings.filter((item) => item.fase === 'proforma'),
+    preparationQuotes: activeOpportunities.filter((item) => item.fase === "quote"),
+    validationQuotes: activeOpportunities.filter((item) => item.fase === "validation"),
+    sentQuotes: activeOpportunities.filter((item) => item.fase === "engagement"),
+    pendingProformas: onboardings.filter((item) => item.fase === "proforma"),
     pendingInvoices,
     pendingAmount: pendingInvoices.reduce((total, item) => total + item.importePendiente, 0),
     casesWithOverdueTask: new Set(
       overdueTasks.map((task) => task.expedienteId).filter((id): id is string => Boolean(id)),
     ),
     activeQuoteOpportunities: activeOpportunities.filter((item) =>
-      ['quote', 'validation', 'engagement'].includes(item.fase),
+      ["quote", "validation", "engagement"].includes(item.fase),
     ),
     recentActivities: [...activities].sort(
       (first, second) => dateTimestamp(second.ocurridaEn) - dateTimestamp(first.ocurridaEn),
     ),
-  }
+  };
 }
 
 export function buildTodayActions(
@@ -131,50 +140,50 @@ export function buildTodayActions(
 ): TodayAction[] {
   const urgentTasks = dashboard.immediateTasks.filter(
     (task) => task.critico || isOverdue(task.venceEn, now) || isSameCalendarDay(task.venceEn, now),
-  )
+  );
 
   return [
     ...urgentTasks.map((task): TodayAction => ({
       id: `task-${task.id}`,
-      tone: isOverdue(task.venceEn, now) || task.critico ? 'riesgo' : 'aviso',
-      type: 'task' as const,
+      tone: isOverdue(task.venceEn, now) || task.critico ? "riesgo" : "aviso",
+      type: "task" as const,
       task,
     })),
     ...dashboard.leadsWithoutFollowUp.map((opportunity) => ({
       id: `opportunity-${opportunity.id}`,
-      tone: 'aviso' as const,
-      type: 'opportunity' as const,
+      tone: "aviso" as const,
+      type: "opportunity" as const,
       opportunity,
     })),
     ...dashboard.pendingInvoices.map((invoice) => ({
       id: `invoice-${invoice.id}`,
-      tone: 'aviso' as const,
-      type: 'invoice' as const,
+      tone: "aviso" as const,
+      type: "invoice" as const,
       invoice,
     })),
-  ].slice(0, 5)
+  ].slice(0, 5);
 }
 
 export function Dashboard() {
-  const session = useAuthSession()
-  const membership = useActiveMembership(session.user?.id)
-  const firmId = membership.data?.firmId
-  const tasksQuery = useTareasPersistentes(firmId)
-  const opportunitiesQuery = useOportunidades(firmId)
-  const casesQuery = useExpedientesPersistentes(firmId)
-  const invoicesQuery = useFacturas(firmId)
-  const onboardingsQuery = useOnboardings(firmId)
-  const contactsQuery = useContactos(firmId)
-  const activitiesQuery = useActuacionesRecientes(firmId)
-  const changeTaskStatus = useCambiarEstadoTarea(firmId)
-  const [dashboardTime] = useState(() => Date.now())
+  const session = useAuthSession();
+  const membership = useActiveMembership(session.user?.id);
+  const firmId = membership.data?.firmId;
+  const tasksQuery = useTareasPersistentes(firmId);
+  const opportunitiesQuery = useOportunidades(firmId);
+  const casesQuery = useExpedientesPersistentes(firmId);
+  const invoicesQuery = useFacturas(firmId);
+  const onboardingsQuery = useOnboardings(firmId);
+  const contactsQuery = useContactos(firmId);
+  const activitiesQuery = useActuacionesRecientes(firmId);
+  const changeTaskStatus = useCambiarEstadoTarea(firmId);
+  const [dashboardTime] = useState(() => Date.now());
 
-  if (session.status === 'loading' || membership.isPending)
-    return <PendingPanel title="Cargando panel" description="Consultando el despacho activo…" />
-  if (session.status !== 'signed-in' || !firmId)
+  if (session.status === "loading" || membership.isPending)
+    return <PendingPanel title="Cargando panel" description="Consultando el despacho activo…" />;
+  if (session.status !== "signed-in" || !firmId)
     return (
       <PendingPanel title="Panel no disponible" description="Necesitas una membresía activa." />
-    )
+    );
 
   const queries = [
     tasksQuery,
@@ -184,13 +193,13 @@ export function Dashboard() {
     onboardingsQuery,
     contactsQuery,
     activitiesQuery,
-  ]
+  ];
   if (queries.some((query) => query.isPending))
-    return <PendingPanel title="Cargando panel" description="Consultando datos compartidos…" />
+    return <PendingPanel title="Cargando panel" description="Consultando datos compartidos…" />;
   if (queries.some((query) => query.isError))
     return (
       <PendingPanel title="No se pudo cargar el panel" description="Reintenta en unos instantes." />
-    )
+    );
 
   const dashboard = buildDashboardMetrics(
     {
@@ -202,43 +211,43 @@ export function Dashboard() {
       activities: activitiesQuery.data ?? [],
     },
     dashboardTime,
-  )
+  );
   const relatedRecords = new Map<string, string>([
     ...(casesQuery.data ?? []).map((item): [string, string] => [item.id, item.referencia]),
     ...(opportunitiesQuery.data ?? []).map((item): [string, string] => [item.id, item.referencia]),
-  ])
+  ]);
   const contactNames = new Map<string, string>(
     (contactsQuery.data ?? []).map(
       (contact) =>
         [
           contact.id,
-          contact.razonSocial || `${contact.nombre} ${contact.apellidos ?? ''}`.trim(),
+          contact.razonSocial || `${contact.nombre} ${contact.apellidos ?? ""}`.trim(),
         ] as [string, string],
     ),
-  )
+  );
 
-  const summary = dashboardSummary(dashboard)
-  const todayActions = buildTodayActions(dashboard, dashboardTime)
+  const summary = dashboardSummary(dashboard);
+  const todayActions = buildTodayActions(dashboard, dashboardTime);
   const risks = [
     {
-      label: 'Tareas vencidas',
+      label: "Tareas vencidas",
       value: dashboard.overdueTasks.length,
-      detail: 'Requieren una acción inmediata.',
-      to: '/tareas' as const,
+      detail: "Requieren una acción inmediata.",
+      to: "/tareas" as const,
     },
     {
-      label: 'Fechas críticas',
+      label: "Fechas críticas",
       value: dashboard.criticalDeadlines.length,
-      detail: 'Plazos o hitos que requieren revisión.',
-      to: '/tareas' as const,
+      detail: "Plazos o hitos que requieren revisión.",
+      to: "/tareas" as const,
     },
     {
-      label: 'Expedientes en riesgo',
+      label: "Expedientes en riesgo",
       value: dashboard.casesWithOverdueTask.size,
-      detail: 'Tienen al menos una tarea vencida.',
-      to: '/expedientes' as const,
+      detail: "Tienen al menos una tarea vencida.",
+      to: "/expedientes" as const,
     },
-  ].filter((risk) => risk.value > 0)
+  ].filter((risk) => risk.value > 0);
 
   return (
     <main className="mx-auto max-w-350 space-y-4 pb-8 sm:space-y-6">
@@ -249,7 +258,7 @@ export function Dashboard() {
         </div>
         <Link
           to="/tareas"
-          className={buttonVariants({ size: 'sm', className: 'gap-2 rounded-xl' })}
+          className={buttonVariants({ size: "sm", className: "gap-2 rounded-xl" })}
         >
           <ListTodo className="size-4" aria-hidden="true" /> Ver tareas
         </Link>
@@ -260,27 +269,27 @@ export function Dashboard() {
       >
         {[
           {
-            label: 'Tareas pendientes',
+            label: "Tareas pendientes",
             value: dashboard.openTasks.length,
-            to: '/tareas' as const,
+            to: "/tareas" as const,
             icon: ListTodo,
           },
           {
-            label: 'Expedientes activos',
+            label: "Expedientes activos",
             value: dashboard.activeCases.length,
-            to: '/expedientes' as const,
+            to: "/expedientes" as const,
             icon: BriefcaseBusiness,
           },
           {
-            label: 'Oportunidades activas',
+            label: "Oportunidades activas",
             value: dashboard.activeOpportunities.length,
-            to: '/oportunidades' as const,
+            to: "/oportunidades" as const,
             icon: UsersRound,
           },
           {
-            label: 'Facturas pendientes de cobro',
+            label: "Facturas pendientes de cobro",
             value: dashboard.pendingInvoices.length,
-            to: '/facturacion' as const,
+            to: "/facturacion" as const,
             icon: CircleDollarSign,
           },
         ].map(({ label, value, to, icon: Icon }) => (
@@ -316,33 +325,33 @@ export function Dashboard() {
         </span>
         {[
           {
-            to: '/expedientes' as const,
+            to: "/expedientes" as const,
             icon: FolderOpen,
-            title: 'Expedientes',
+            title: "Expedientes",
           },
           {
-            to: '/tareas' as const,
+            to: "/tareas" as const,
             icon: ListTodo,
-            title: 'Tareas',
+            title: "Tareas",
           },
           {
-            to: '/comunicaciones' as const,
+            to: "/comunicaciones" as const,
             icon: MessageSquare,
-            title: 'Comunicaciones',
+            title: "Comunicaciones",
           },
           {
-            to: '/documentos' as const,
+            to: "/documentos" as const,
             icon: FileText,
-            title: 'Documentos',
+            title: "Documentos",
           },
         ].map(({ to, icon: Icon, title }) => (
           <Link
             key={title}
             to={to}
             className={buttonVariants({
-              variant: 'outline',
-              size: 'sm',
-              className: 'h-9 gap-2 rounded-xl px-3',
+              variant: "outline",
+              size: "sm",
+              className: "h-9 gap-2 rounded-xl px-3",
             })}
           >
             <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -366,10 +375,10 @@ export function Dashboard() {
         pending={changeTaskStatus.isPending}
         onComplete={async (task) => {
           try {
-            await changeTaskStatus.mutateAsync({ task, estado: 'Completada' })
-            toast.success('Tarea completada.')
+            await changeTaskStatus.mutateAsync({ task, estado: "Completada" });
+            toast.success("Tarea completada.");
           } catch (error) {
-            toast.error(error instanceof Error ? error.message : 'No se pudo completar la tarea.')
+            toast.error(error instanceof Error ? error.message : "No se pudo completar la tarea.");
           }
         }}
       />
@@ -391,8 +400,8 @@ export function Dashboard() {
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{task.titulo}</span>
                 <span className="text-muted-foreground block text-xs">
-                  {relatedRecords.get(task.expedienteId ?? task.oportunidadId ?? '') ??
-                    'Sin vínculo'}{' '}
+                  {relatedRecords.get(task.expedienteId ?? task.oportunidadId ?? "") ??
+                    "Sin vínculo"}{" "}
                   · {formatTaskDueDate(task)}
                 </span>
               </span>
@@ -459,7 +468,7 @@ export function Dashboard() {
                   {item.referencia} · {item.titulo}
                 </span>
                 <span className="text-muted-foreground block truncate text-xs">
-                  {contactNames.get(item.contactoId) ?? 'Contacto no disponible'}
+                  {contactNames.get(item.contactoId) ?? "Contacto no disponible"}
                 </span>
               </span>
               <span className="flex shrink-0 flex-wrap justify-end gap-1.5">
@@ -511,8 +520,8 @@ export function Dashboard() {
             >
               <p className="truncate text-sm font-medium">{activity.titulo}</p>
               <p className="text-muted-foreground text-xs">
-                {formatActivityDate(activity.ocurridaEn)} ·{' '}
-                {relatedRecords.get(activity.expedienteId) ?? 'Expediente no disponible'}
+                {formatActivityDate(activity.ocurridaEn)} ·{" "}
+                {relatedRecords.get(activity.expedienteId) ?? "Expediente no disponible"}
               </p>
             </Link>
           ))}
@@ -534,7 +543,7 @@ export function Dashboard() {
                   {item.referencia} · {item.titulo}
                 </span>
                 <span className="text-muted-foreground block truncate text-xs">
-                  {contactNames.get(item.contactoId) ?? 'Contacto no disponible'}
+                  {contactNames.get(item.contactoId) ?? "Contacto no disponible"}
                 </span>
               </span>
               <Badge variant="secondary">{OPPORTUNITY_STAGE_LABELS[item.fase]}</Badge>
@@ -543,7 +552,7 @@ export function Dashboard() {
         </DashboardCard>
       </div>
     </main>
-  )
+  );
 }
 
 function TodayActionInbox({
@@ -553,13 +562,13 @@ function TodayActionInbox({
   pending,
   onComplete,
 }: {
-  actions: TodayAction[]
-  relatedRecords: ReadonlyMap<string, string>
-  contactNames: ReadonlyMap<string, string>
-  pending: boolean
-  onComplete: (task: TareaPersistida) => Promise<void>
+  actions: TodayAction[];
+  relatedRecords: ReadonlyMap<string, string>;
+  contactNames: ReadonlyMap<string, string>;
+  pending: boolean;
+  onComplete: (task: TareaPersistida) => Promise<void>;
 }) {
-  const actionCount = actions.length
+  const actionCount = actions.length;
   return (
     <section
       aria-labelledby="today-actions-heading"
@@ -571,18 +580,18 @@ function TodayActionInbox({
             Bandeja de hoy
           </p>
           <h2 id="today-actions-heading" className="mt-1 font-serif text-xl font-semibold">
-            {actionCount ? 'Acciones prioritarias' : 'Todo bajo control.'}
+            {actionCount ? "Acciones prioritarias" : "Todo bajo control."}
           </h2>
           {actionCount ? (
             <p className="text-muted-foreground mt-1 text-sm">
-              {actionCount} {actionCount === 1 ? 'acción mostrada' : 'acciones mostradas'}
+              {actionCount} {actionCount === 1 ? "acción mostrada" : "acciones mostradas"}
             </p>
           ) : null}
         </div>
         {actionCount ? (
           <Link
             to="/tareas"
-            className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'shrink-0' })}
+            className={buttonVariants({ variant: "ghost", size: "sm", className: "shrink-0" })}
           >
             Ver todas <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
@@ -607,7 +616,7 @@ function TodayActionInbox({
         </p>
       )}
     </section>
-  )
+  );
 }
 
 function TodayActionRow({
@@ -617,16 +626,16 @@ function TodayActionRow({
   pending,
   onComplete,
 }: {
-  action: TodayAction
-  relatedRecords: ReadonlyMap<string, string>
-  contactNames: ReadonlyMap<string, string>
-  pending: boolean
-  onComplete: (task: TareaPersistida) => Promise<void>
+  action: TodayAction;
+  relatedRecords: ReadonlyMap<string, string>;
+  contactNames: ReadonlyMap<string, string>;
+  pending: boolean;
+  onComplete: (task: TareaPersistida) => Promise<void>;
 }) {
-  const toneClass = action.tone === 'riesgo' ? 'bg-destructive' : 'bg-warning'
+  const toneClass = action.tone === "riesgo" ? "bg-destructive" : "bg-warning";
 
-  if (action.type === 'task') {
-    const { task } = action
+  if (action.type === "task") {
+    const { task } = action;
     return (
       <li className="hover:bg-muted/30 flex flex-wrap items-center gap-3 px-5 py-4 transition-colors sm:px-6">
         <span className={`h-8 w-1 shrink-0 rounded-full ${toneClass}`} aria-hidden="true" />
@@ -636,7 +645,7 @@ function TodayActionRow({
         >
           <span className="block text-base font-semibold break-words">{task.titulo}</span>
           <span className="text-muted-foreground block text-sm break-words">
-            {relatedRecords.get(task.expedienteId ?? task.oportunidadId ?? '') ?? 'Sin vínculo'} ·{' '}
+            {relatedRecords.get(task.expedienteId ?? task.oportunidadId ?? "") ?? "Sin vínculo"} ·{" "}
             {formatTaskDueDate(task)}
           </span>
         </Link>
@@ -651,11 +660,11 @@ function TodayActionRow({
           <Check className="h-4 w-4" aria-hidden="true" /> Completar
         </Button>
       </li>
-    )
+    );
   }
 
-  if (action.type === 'opportunity') {
-    const { opportunity } = action
+  if (action.type === "opportunity") {
+    const { opportunity } = action;
     return (
       <li className="hover:bg-muted/30 flex flex-wrap items-center gap-3 px-5 py-4 transition-colors sm:px-6">
         <span className={`h-8 w-1 shrink-0 rounded-full ${toneClass}`} aria-hidden="true" />
@@ -668,21 +677,21 @@ function TodayActionRow({
             {opportunity.referencia} · {opportunity.titulo}
           </span>
           <span className="text-muted-foreground block text-sm break-words">
-            Sin seguimiento · {contactNames.get(opportunity.contactoId) ?? 'Contacto no disponible'}
+            Sin seguimiento · {contactNames.get(opportunity.contactoId) ?? "Contacto no disponible"}
           </span>
         </Link>
         <Link
           to="/oportunidades/$id"
           params={{ id: opportunity.id }}
-          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'shrink-0' })}
+          className={buttonVariants({ variant: "outline", size: "sm", className: "shrink-0" })}
         >
           Abrir
         </Link>
       </li>
-    )
+    );
   }
 
-  const { invoice } = action
+  const { invoice } = action;
   return (
     <li className="hover:bg-muted/30 flex flex-wrap items-center gap-3 px-5 py-4 transition-colors sm:px-6">
       <span className={`h-8 w-1 shrink-0 rounded-full ${toneClass}`} aria-hidden="true" />
@@ -699,122 +708,122 @@ function TodayActionRow({
       </Link>
       <Link
         to="/facturacion"
-        className={buttonVariants({ variant: 'outline', size: 'sm', className: 'shrink-0' })}
+        className={buttonVariants({ variant: "outline", size: "sm", className: "shrink-0" })}
       >
         Revisar
       </Link>
     </li>
-  )
+  );
 }
 
-type MetricTone = 'neutro' | 'exito' | 'aviso' | 'riesgo' | 'info'
+type MetricTone = "neutro" | "exito" | "aviso" | "riesgo" | "info";
 
 type ControlMetric = {
-  label: string
-  value: number
-  to: DashboardRoute
-  tone: MetricTone
-}
+  label: string;
+  value: number;
+  to: DashboardRoute;
+  tone: MetricTone;
+};
 
 function DashboardControl({ dashboard }: { dashboard: ReturnType<typeof buildDashboardMetrics> }) {
   const groups: Array<{ title: string; icon: typeof CalendarDays; metrics: ControlMetric[] }> = [
     {
-      title: 'Trabajo diario',
+      title: "Trabajo diario",
       icon: CalendarDays,
       metrics: [
         {
-          label: 'Tareas pendientes',
+          label: "Tareas pendientes",
           value: dashboard.openTasks.length,
-          to: '/tareas',
-          tone: 'aviso',
+          to: "/tareas",
+          tone: "aviso",
         },
         {
-          label: 'Tareas vencidas',
+          label: "Tareas vencidas",
           value: dashboard.overdueTasks.length,
-          to: '/tareas',
-          tone: 'riesgo',
+          to: "/tareas",
+          tone: "riesgo",
         },
         {
-          label: 'Actuaciones de hoy',
+          label: "Actuaciones de hoy",
           value: dashboard.todayEvents.length,
-          to: '/tareas',
-          tone: 'info',
+          to: "/tareas",
+          tone: "info",
         },
         {
-          label: 'Próximas citas',
+          label: "Próximas citas",
           value: dashboard.upcomingEvents.length,
-          to: '/tareas',
-          tone: 'neutro',
+          to: "/tareas",
+          tone: "neutro",
         },
       ],
     },
     {
-      title: 'Captación',
+      title: "Captación",
       icon: UsersRound,
       metrics: [
         {
-          label: 'Fechas críticas',
+          label: "Fechas críticas",
           value: dashboard.criticalDeadlines.length,
-          to: '/tareas',
-          tone: 'riesgo',
+          to: "/tareas",
+          tone: "riesgo",
         },
         {
-          label: 'Leads nuevos',
+          label: "Leads nuevos",
           value: dashboard.newLeads.length,
-          to: '/oportunidades',
-          tone: 'info',
+          to: "/oportunidades",
+          tone: "info",
         },
         {
-          label: 'Sin seguimiento',
+          label: "Sin seguimiento",
           value: dashboard.leadsWithoutFollowUp.length,
-          to: '/oportunidades',
-          tone: 'aviso',
+          to: "/oportunidades",
+          tone: "aviso",
         },
         {
-          label: 'Expedientes activos',
+          label: "Expedientes activos",
           value: dashboard.activeCases.length,
-          to: '/expedientes',
-          tone: 'exito',
+          to: "/expedientes",
+          tone: "exito",
         },
       ],
     },
     {
-      title: 'Onboarding y cobros',
+      title: "Onboarding y cobros",
       icon: HandCoins,
       metrics: [
         {
-          label: 'Pendientes de elaboración',
+          label: "Pendientes de elaboración",
           value: dashboard.preparationQuotes.length,
-          to: '/oportunidades',
-          tone: 'aviso',
+          to: "/oportunidades",
+          tone: "aviso",
         },
         {
-          label: 'Pendientes de validación',
+          label: "Pendientes de validación",
           value: dashboard.validationQuotes.length,
-          to: '/oportunidades',
-          tone: 'riesgo',
+          to: "/oportunidades",
+          tone: "riesgo",
         },
         {
-          label: 'Enviados sin respuesta',
+          label: "Enviados sin respuesta",
           value: dashboard.sentQuotes.length,
-          to: '/oportunidades',
-          tone: 'info',
+          to: "/oportunidades",
+          tone: "info",
         },
         {
-          label: 'Proformas pendientes',
+          label: "Proformas pendientes",
           value: dashboard.pendingProformas.length,
-          to: '/onboarding',
-          tone: 'aviso',
+          to: "/onboarding",
+          tone: "aviso",
         },
         {
-          label: 'Expedientes con actuación vencida',
+          label: "Expedientes con actuación vencida",
           value: dashboard.casesWithOverdueTask.size,
-          to: '/expedientes',
-          tone: 'riesgo',
+          to: "/expedientes",
+          tone: "riesgo",
         },
       ],
     },
-  ]
+  ];
 
   return (
     <section aria-label="Centro de control operativo">
@@ -830,7 +839,7 @@ function DashboardControl({ dashboard }: { dashboard: ReturnType<typeof buildDas
         ))}
       </div>
     </section>
-  )
+  );
 }
 
 function MetricGroup({
@@ -838,9 +847,9 @@ function MetricGroup({
   icon: Icon,
   metrics,
 }: {
-  title: string
-  icon: typeof CalendarDays
-  metrics: ControlMetric[]
+  title: string;
+  icon: typeof CalendarDays;
+  metrics: ControlMetric[];
 }) {
   return (
     <div className="border-border/70 bg-card rounded-2xl border p-5 shadow-sm">
@@ -856,17 +865,17 @@ function MetricGroup({
         ))}
       </ul>
     </div>
-  )
+  );
 }
 
 function CompactMetric({ label, value, tone, to }: ControlMetric) {
   const valueClass = {
-    neutro: 'text-foreground',
-    exito: 'text-success',
-    aviso: 'text-warning-foreground',
-    riesgo: 'text-destructive',
-    info: 'text-primary',
-  }[tone]
+    neutro: "text-foreground",
+    exito: "text-success",
+    aviso: "text-warning-foreground",
+    riesgo: "text-destructive",
+    info: "text-primary",
+  }[tone];
   return (
     <li className="list-none">
       <Link
@@ -882,7 +891,7 @@ function CompactMetric({ label, value, tone, to }: ControlMetric) {
         <span className="sr-only">Ver listado de {label}</span>
       </Link>
     </li>
-  )
+  );
 }
 
 function CardAction({ to, label }: { to: DashboardRoute; label: string }) {
@@ -893,7 +902,7 @@ function CardAction({ to, label }: { to: DashboardRoute; label: string }) {
     >
       {label} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
     </Link>
-  )
+  );
 }
 
 function DashboardCard({
@@ -904,16 +913,16 @@ function DashboardCard({
   className,
   action,
 }: {
-  title: string
-  description?: string
-  empty: string
-  children: ReactNode
-  className?: string
-  action?: ReactNode
+  title: string;
+  description?: string;
+  empty: string;
+  children: ReactNode;
+  className?: string;
+  action?: ReactNode;
 }) {
-  const hasChildren = Array.isArray(children) ? children.length > 0 : Boolean(children)
+  const hasChildren = Array.isArray(children) ? children.length > 0 : Boolean(children);
   return (
-    <Card className={`border-border/70 rounded-2xl shadow-sm ${className ?? ''}`}>
+    <Card className={`border-border/70 rounded-2xl shadow-sm ${className ?? ""}`}>
       <CardHeader className="flex-row items-start justify-between gap-3 pb-3">
         <div className="min-w-0">
           <CardTitle className="text-base font-semibold">{title}</CardTitle>
@@ -925,83 +934,83 @@ function DashboardCard({
         {hasChildren ? children : <p className="text-muted-foreground text-sm">{empty}</p>}
       </CardContent>
     </Card>
-  )
+  );
 }
 
 function metricHint(value: number, singular: string, plural: string) {
-  if (value === 0) return 'Sin incidencias'
-  return `${value} ${value === 1 ? singular : plural}`
+  if (value === 0) return "Sin incidencias";
+  return `${value} ${value === 1 ? singular : plural}`;
 }
 
 function dashboardSummary(dashboard: ReturnType<typeof buildDashboardMetrics>) {
   if (dashboard.overdueTasks.length > 0)
-    return metricHint(dashboard.overdueTasks.length, 'tarea vencida', 'tareas vencidas')
+    return metricHint(dashboard.overdueTasks.length, "tarea vencida", "tareas vencidas");
   if (dashboard.criticalDeadlines.length > 0)
-    return metricHint(dashboard.criticalDeadlines.length, 'fecha crítica', 'fechas críticas')
+    return metricHint(dashboard.criticalDeadlines.length, "fecha crítica", "fechas críticas");
   if (dashboard.leadsWithoutFollowUp.length > 0)
     return metricHint(
       dashboard.leadsWithoutFollowUp.length,
-      'oportunidad sin seguimiento',
-      'oportunidades sin seguimiento',
-    )
-  return 'Sin incidencias prioritarias'
+      "oportunidad sin seguimiento",
+      "oportunidades sin seguimiento",
+    );
+  return "Sin incidencias prioritarias";
 }
 
 function taskAttentionScore(task: TareaPersistida, now: number) {
-  if (isOverdue(task.venceEn, now)) return 0
-  if (task.critico) return 1
-  if (isSameCalendarDay(task.venceEn, now)) return 2
-  if (task.venceEn) return 3
-  return 4
+  if (isOverdue(task.venceEn, now)) return 0;
+  if (task.critico) return 1;
+  if (isSameCalendarDay(task.venceEn, now)) return 2;
+  if (task.venceEn) return 3;
+  return 4;
 }
 
 function compareTasksByAttention(first: TareaPersistida, second: TareaPersistida, now: number) {
-  const scoreDifference = taskAttentionScore(first, now) - taskAttentionScore(second, now)
-  return scoreDifference || compareByDueDate(first, second)
+  const scoreDifference = taskAttentionScore(first, now) - taskAttentionScore(second, now);
+  return scoreDifference || compareByDueDate(first, second);
 }
 
 function opportunityAttentionScore(
   opportunity: OportunidadResumen,
   opportunityIdsWithTask: Set<string>,
 ) {
-  if (!opportunityIdsWithTask.has(opportunity.id)) return 0
-  if (opportunity.fase === 'validation') return 1
-  if (opportunity.fase === 'engagement') return 2
-  if (opportunity.fase === 'quote') return 3
-  if (opportunity.fase === 'entry') return 4
-  return 5
+  if (!opportunityIdsWithTask.has(opportunity.id)) return 0;
+  if (opportunity.fase === "validation") return 1;
+  if (opportunity.fase === "engagement") return 2;
+  if (opportunity.fase === "quote") return 3;
+  if (opportunity.fase === "entry") return 4;
+  return 5;
 }
 
 function dateTimestamp(value: string | null) {
-  const timestamp = value ? new Date(value).getTime() : Number.POSITIVE_INFINITY
-  return Number.isFinite(timestamp) ? timestamp : Number.POSITIVE_INFINITY
+  const timestamp = value ? new Date(value).getTime() : Number.POSITIVE_INFINITY;
+  return Number.isFinite(timestamp) ? timestamp : Number.POSITIVE_INFINITY;
 }
 
 function compareByDueDate(first: TareaPersistida, second: TareaPersistida) {
-  return dateTimestamp(first.venceEn) - dateTimestamp(second.venceEn)
+  return dateTimestamp(first.venceEn) - dateTimestamp(second.venceEn);
 }
 
 function isSameCalendarDay(value: string | null, now: number) {
-  if (!value) return false
-  const date = new Date(value)
-  const reference = new Date(now)
+  if (!value) return false;
+  const date = new Date(value);
+  const reference = new Date(now);
   return (
     date.getFullYear() === reference.getFullYear() &&
     date.getMonth() === reference.getMonth() &&
     date.getDate() === reference.getDate()
-  )
+  );
 }
 
 function formatActivityDate(value: string) {
-  return new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(
+  return new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(
     new Date(value),
-  )
+  );
 }
 
 function formatTaskDueDate(task: TareaPersistida) {
-  if (!task.venceEn) return 'Sin fecha'
-  const prefix = task.tipo === 'Plazo' ? 'Límite' : 'Fecha'
-  return `${prefix} ${new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' }).format(
+  if (!task.venceEn) return "Sin fecha";
+  const prefix = task.tipo === "Plazo" ? "Límite" : "Fecha";
+  return `${prefix} ${new Intl.DateTimeFormat("es-ES", { dateStyle: "medium" }).format(
     new Date(task.venceEn),
-  )}`
+  )}`;
 }

@@ -1,14 +1,14 @@
-import { Link } from '@tanstack/react-router'
-import { AlertTriangle, Star } from 'lucide-react'
-import { toast } from 'sonner'
+import { Link } from "@tanstack/react-router";
+import { AlertTriangle, Star } from "lucide-react";
+import { toast } from "sonner";
 
-import { useGuardarNota, useNotasRemotas } from '@/features/notas'
-import type { TareaPersistida } from '@/features/tareas'
-import { DraftNote } from '@/shared/ui/internal-note-draft'
-import { NoteAuthor } from '@/shared/ui/note-author'
+import { useGuardarNota, useNotasRemotas } from "@/features/notas";
+import type { TareaPersistida } from "@/features/tareas";
+import { DraftNote } from "@/shared/ui/internal-note-draft";
+import { NoteAuthor } from "@/shared/ui/note-author";
 
 function formatDate(value: string) {
-  return new Date(value).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })
+  return new Date(value).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" });
 }
 
 /** Notas internas de la reunión: usan el sistema general de notas y quedan vinculadas a la tarea. */
@@ -19,42 +19,42 @@ export function MeetingInternalNotes({
   contactIds,
   canWork,
 }: {
-  firmId: string | undefined
-  task: TareaPersistida
-  caseLabel?: string | undefined
-  contactIds: string[]
-  canWork: boolean
+  firmId: string | undefined;
+  task: TareaPersistida;
+  caseLabel?: string | undefined;
+  contactIds: string[];
+  canWork: boolean;
 }) {
-  const notes = useNotasRemotas(firmId)
-  const save = useGuardarNota(firmId)
+  const notes = useNotasRemotas(firmId);
+  const save = useGuardarNota(firmId);
   const linked = (notes.data ?? [])
     .filter((note) => {
-      const details = note.details
+      const details = note.details;
       return (
-        note.status !== 'archived' &&
+        note.status !== "archived" &&
         details &&
-        typeof details === 'object' &&
+        typeof details === "object" &&
         !Array.isArray(details) &&
-        details['taskId'] === task.id
-      )
+        details["taskId"] === task.id
+      );
     })
-    .sort((a, b) => Number(b.highlighted) - Number(a.highlighted))
+    .sort((a, b) => Number(b.highlighted) - Number(a.highlighted));
 
   const addNote = async (note: {
-    title: string
-    content: string
-    highlighted: boolean
-    critical: boolean
+    title: string;
+    content: string;
+    highlighted: boolean;
+    critical: boolean;
   }) => {
-    const primaryContact = contactIds[0]
+    const primaryContact = contactIds[0];
     if (!task.expedienteId && !task.oportunidadId && !primaryContact) {
-      toast.error('Vincula la reunión a un expediente o añade un contacto asistente.')
-      return
+      toast.error("Vincula la reunión a un expediente o añade un contacto asistente.");
+      return;
     }
     try {
       await save.mutateAsync({
-        scope: task.expedienteId ? 'case' : task.oportunidadId ? 'opportunity' : 'person',
-        originId: task.expedienteId ?? task.oportunidadId ?? primaryContact ?? '',
+        scope: task.expedienteId ? "case" : task.oportunidadId ? "opportunity" : "person",
+        originId: task.expedienteId ?? task.oportunidadId ?? primaryContact ?? "",
         originLabel: task.expedienteId ? (caseLabel ?? task.titulo) : task.titulo,
         title: note.title,
         content: note.content,
@@ -62,22 +62,22 @@ export function MeetingInternalNotes({
         highlighted: note.highlighted,
         critical: note.critical,
         requiresAcknowledgement: false,
-        validity: 'permanent',
+        validity: "permanent",
         reviewOn: null,
         expiresOn: null,
-        expiryAction: 'confirm',
+        expiryAction: "confirm",
         triggers: [],
-        visibility: 'team',
+        visibility: "team",
         permittedUserIds: [],
         caseId: task.expedienteId ?? null,
         opportunityId: task.expedienteId ? null : task.oportunidadId,
         extraDetails: { taskId: task.id },
-      })
-      toast.success('Nota interna añadida.')
+      });
+      toast.success("Nota interna añadida.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo guardar la nota.')
+      toast.error(error instanceof Error ? error.message : "No se pudo guardar la nota.");
     }
-  }
+  };
 
   return (
     <section className="space-y-3" data-testid="meeting-internal-notes">
@@ -95,7 +95,7 @@ export function MeetingInternalNotes({
             className="w-full max-w-xs space-y-1.5 rounded-sm border border-amber-300 bg-amber-100 p-4 text-sm text-amber-950 shadow-md"
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="font-serif font-semibold">{note.title || 'Nota interna'}</p>
+              <p className="font-serif font-semibold">{note.title || "Nota interna"}</p>
               <span className="flex gap-1">
                 {note.highlighted ? <Star className="h-4 w-4" aria-label="Destacada" /> : null}
                 {note.critical ? (
@@ -106,7 +106,7 @@ export function MeetingInternalNotes({
             <p className="whitespace-pre-wrap">{note.content}</p>
             <NoteAuthor
               className="border-t border-amber-950/15 pt-2 text-amber-950"
-              name={note.created_by ? (note.actorNames[note.created_by] ?? 'Equipo') : 'Sistema'}
+              name={note.created_by ? (note.actorNames[note.created_by] ?? "Equipo") : "Sistema"}
               date={formatDate(note.created_at)}
             />
           </article>
@@ -120,5 +120,5 @@ export function MeetingInternalNotes({
         Ver todas las notas
       </Link>
     </section>
-  )
+  );
 }

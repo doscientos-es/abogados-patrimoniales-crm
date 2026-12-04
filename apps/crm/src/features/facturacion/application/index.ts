@@ -1,10 +1,10 @@
-export * from './factura-types'
-export * from './factura-ciclo'
-export * from './provisional-onboardings'
+export * from "./factura-types";
+export * from "./factura-ciclo";
+export * from "./provisional-onboardings";
 export {
   useApplyOnboardingReceipt,
   useOnboardingReceipts,
-} from '../infrastructure/onboarding-receipts'
+} from "../infrastructure/onboarding-receipts";
 export {
   formatCurrency,
   formatDate,
@@ -14,4 +14,4 @@ export {
   useGuardarBorradorFactura,
   useRectificarFactura,
   useRegistrarCobroFactura,
-} from '../infrastructure/supabase-facturas'
+} from "../infrastructure/supabase-facturas";

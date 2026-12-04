@@ -1,10 +1,10 @@
-import { Link } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import { Link } from "@tanstack/react-router";
+import { useMemo } from "react";
 
-import { PendingPanel, SectionHeader, StatTile } from '@/components/common'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { PendingPanel, SectionHeader, StatTile } from "@/components/common";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -12,10 +12,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import { useActiveMembership, useAuthSession } from '@/features/auth'
-import { useContactos, type ContactoPersistido } from '@/features/contactos'
-import { useExpedientesPersistentes } from '@/features/expedientes'
+} from "@/components/ui/table";
+import { useActiveMembership, useAuthSession } from "@/features/auth";
+import { useContactos, type ContactoPersistido } from "@/features/contactos";
+import { useExpedientesPersistentes } from "@/features/expedientes";
 import {
   ESTADO_FACTURA_LABEL,
   etiquetaEstadoEconomicoProvisional,
@@ -37,77 +37,77 @@ import {
   useRectificarFactura,
   useRegistrarCobroFactura,
   type FacturaPersistida,
-} from '@/features/facturacion/application'
+} from "@/features/facturacion/application";
 import {
   BorradorFacturaDialog,
   EmitirFacturaDialog,
   FacturaPreviewDialog,
   MotivoFacturaDialog,
   RegistrarCobroDialog,
-} from '@/features/facturacion/ui/factura-dialogs'
-import { OnboardingReceipts } from '@/features/facturacion/ui/onboarding-receipts'
-import { useOnboardings } from '@/features/onboarding'
+} from "@/features/facturacion/ui/factura-dialogs";
+import { OnboardingReceipts } from "@/features/facturacion/ui/onboarding-receipts";
+import { useOnboardings } from "@/features/onboarding";
 
-const EMPTY_FACTURAS: FacturaPersistida[] = []
+const EMPTY_FACTURAS: FacturaPersistida[] = [];
 
 const nombreContacto = (contacto: ContactoPersistido | undefined) =>
-  contacto?.razonSocial || `${contacto?.nombre ?? ''} ${contacto?.apellidos ?? ''}`.trim()
+  contacto?.razonSocial || `${contacto?.nombre ?? ""} ${contacto?.apellidos ?? ""}`.trim();
 
-const TONO_ESTADO: Record<string, 'secondary' | 'outline' | 'destructive'> = {
-  draft: 'outline',
-  issued: 'secondary',
-  partially_paid: 'secondary',
-  paid: 'secondary',
-  overdue: 'destructive',
-  cancelled: 'outline',
-  written_off: 'destructive',
-}
+const TONO_ESTADO: Record<string, "secondary" | "outline" | "destructive"> = {
+  draft: "outline",
+  issued: "secondary",
+  partially_paid: "secondary",
+  paid: "secondary",
+  overdue: "destructive",
+  cancelled: "outline",
+  written_off: "destructive",
+};
 
 export function FacturacionPage() {
-  const session = useAuthSession()
-  const membership = useActiveMembership(session.user?.id)
-  const firmId = membership.data?.firmId
-  const facturasQuery = useFacturas(firmId)
-  const onboardingsQuery = useOnboardings(firmId)
-  const contactsQuery = useContactos(firmId)
-  const casesQuery = useExpedientesPersistentes(firmId)
-  const guardarBorrador = useGuardarBorradorFactura(firmId)
-  const emitir = useEmitirFactura(firmId)
-  const descartar = useDescartarBorradorFactura(firmId)
-  const registrarCobro = useRegistrarCobroFactura(firmId)
-  const rectificar = useRectificarFactura(firmId)
+  const session = useAuthSession();
+  const membership = useActiveMembership(session.user?.id);
+  const firmId = membership.data?.firmId;
+  const facturasQuery = useFacturas(firmId);
+  const onboardingsQuery = useOnboardings(firmId);
+  const contactsQuery = useContactos(firmId);
+  const casesQuery = useExpedientesPersistentes(firmId);
+  const guardarBorrador = useGuardarBorradorFactura(firmId);
+  const emitir = useEmitirFactura(firmId);
+  const descartar = useDescartarBorradorFactura(firmId);
+  const registrarCobro = useRegistrarCobroFactura(firmId);
+  const rectificar = useRectificarFactura(firmId);
 
-  const facturas = facturasQuery.data ?? EMPTY_FACTURAS
+  const facturas = facturasQuery.data ?? EMPTY_FACTURAS;
   const provisionales = useMemo(
     () => resumenEconomicoProvisional(onboardingsQuery.data ?? []),
     [onboardingsQuery.data],
-  )
+  );
   const contactosPorId = useMemo(
     () => new Map((contactsQuery.data ?? []).map((contacto) => [contacto.id, contacto])),
     [contactsQuery.data],
-  )
+  );
   const expedientes = useMemo(
     () => (casesQuery.data ?? []).filter((expediente) => !expediente.fechaCierre),
     [casesQuery.data],
-  )
+  );
   const expedientesFacturables = useMemo(
     () => expedientes.filter((expediente) => expediente.contactoPrincipalId),
     [expedientes],
-  )
-  const resumen = useMemo(() => resumenFacturacion(facturas, new Date().getFullYear()), [facturas])
-  const rectificadas = useMemo(() => facturasRectificadas(facturas), [facturas])
+  );
+  const resumen = useMemo(() => resumenFacturacion(facturas, new Date().getFullYear()), [facturas]);
+  const rectificadas = useMemo(() => facturasRectificadas(facturas), [facturas]);
   const nombreCliente = (contactoId: string) =>
-    nombreContacto(contactosPorId.get(contactoId)) || 'Cliente pendiente'
+    nombreContacto(contactosPorId.get(contactoId)) || "Cliente pendiente";
 
-  if (session.status === 'loading' || membership.isPending)
-    return <PendingPanel title="Cargando facturación" description="Consultando el despacho…" />
-  if (session.status !== 'signed-in' || !firmId)
+  if (session.status === "loading" || membership.isPending)
+    return <PendingPanel title="Cargando facturación" description="Consultando el despacho…" />;
+  if (session.status !== "signed-in" || !firmId)
     return (
       <PendingPanel
         title="Facturación no disponible"
         description="Necesitas una sesión y una membresía activa."
       />
-    )
+    );
 
   return (
     <div className="mx-auto max-w-[1400px]">
@@ -171,30 +171,30 @@ export function FacturacionPage() {
         <StatTile
           compact
           label="Emitido en el año"
-          value={formatCurrency(resumen.emitido, 'EUR')}
+          value={formatCurrency(resumen.emitido, "EUR")}
         />
         <StatTile
           compact
           label="Cobrado"
-          value={formatCurrency(resumen.cobrado, 'EUR')}
+          value={formatCurrency(resumen.cobrado, "EUR")}
           tono="exito"
         />
         <StatTile
           label="Pendiente de cobro"
-          value={formatCurrency(resumen.pendiente, 'EUR')}
-          tono={resumen.pendiente ? 'aviso' : 'neutro'}
+          value={formatCurrency(resumen.pendiente, "EUR")}
+          tono={resumen.pendiente ? "aviso" : "neutro"}
           compact
         />
         <StatTile
           label="Borradores"
           value={String(resumen.borradores)}
-          tono={resumen.borradores ? 'aviso' : 'neutro'}
+          tono={resumen.borradores ? "aviso" : "neutro"}
           compact
         />
         <StatTile
           label="Proformas pendientes"
           value={String(provisionales.proformasPendientes.length)}
-          tono={provisionales.proformasPendientes.length ? 'aviso' : 'neutro'}
+          tono={provisionales.proformasPendientes.length ? "aviso" : "neutro"}
           compact
         />
       </div>
@@ -233,8 +233,8 @@ export function FacturacionPage() {
                   <TableCell>{item.asunto}</TableCell>
                   <TableCell>
                     {item.importePresupuesto === null
-                      ? '—'
-                      : formatCurrency(item.importePresupuesto, 'EUR')}
+                      ? "—"
+                      : formatCurrency(item.importePresupuesto, "EUR")}
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     {formatDate(item.fechaEstado)}
@@ -242,7 +242,7 @@ export function FacturacionPage() {
                   <TableCell>
                     <Badge
                       variant={
-                        item.estadoEconomico === 'payment_confirmed' ? 'secondary' : 'outline'
+                        item.estadoEconomico === "payment_confirmed" ? "secondary" : "outline"
                       }
                     >
                       {etiquetaEstadoEconomicoProvisional(item.estadoEconomico)}
@@ -287,7 +287,7 @@ export function FacturacionPage() {
                 <TableRow key={factura.id}>
                   <TableCell className="font-medium">
                     {factura.referencia}
-                    {factura.tipo === 'credit_note' ? (
+                    {factura.tipo === "credit_note" ? (
                       <span className="text-muted-foreground ml-1 text-xs">
                         {TIPO_FACTURA_LABEL[factura.tipo]}
                       </span>
@@ -318,7 +318,7 @@ export function FacturacionPage() {
                     {formatDate(factura.emision)}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={TONO_ESTADO[factura.estado] ?? 'outline'}>
+                    <Badge variant={TONO_ESTADO[factura.estado] ?? "outline"}>
                       {ESTADO_FACTURA_LABEL[factura.estado]}
                     </Badge>
                   </TableCell>
@@ -433,20 +433,20 @@ export function FacturacionPage() {
         </CardContent>
       </Card>
     </div>
-  )
+  );
 }
 
 function exportInvoicesCsv(facturas: FacturaPersistida[]) {
   const headers = [
-    'Factura',
-    'Cliente',
-    'Expediente',
-    'Concepto',
-    'Total',
-    'Pendiente',
-    'Emisión',
-    'Estado',
-  ]
+    "Factura",
+    "Cliente",
+    "Expediente",
+    "Concepto",
+    "Total",
+    "Pendiente",
+    "Emisión",
+    "Estado",
+  ];
   const rows = facturas.map((factura) => [
     factura.referencia,
     factura.cliente,
@@ -454,16 +454,16 @@ function exportInvoicesCsv(facturas: FacturaPersistida[]) {
     factura.concepto,
     String(factura.importeTotal),
     String(factura.importePendiente),
-    factura.emision ?? '',
+    factura.emision ?? "",
     ESTADO_FACTURA_LABEL[factura.estado],
-  ])
+  ]);
   const csv = [headers, ...rows]
-    .map((row) => row.map((value) => `"${value.replaceAll('"', '""')}"`).join(';'))
-    .join('\n')
-  const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `facturas-${new Date().toISOString().slice(0, 10)}.csv`
-  link.click()
-  URL.revokeObjectURL(url)
+    .map((row) => row.map((value) => `"${value.replaceAll('"', '""')}"`).join(";"))
+    .join("\n");
+  const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `facturas-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
 }

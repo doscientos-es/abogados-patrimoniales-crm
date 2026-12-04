@@ -1,9 +1,9 @@
-import { useMutation } from '@tanstack/react-query'
-import { MailPlus, Trash2, UserRoundCog } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
+import { useMutation } from "@tanstack/react-query";
+import { MailPlus, Trash2, UserRoundCog } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
 
-import { UserAvatar } from '@/components/common'
+import { UserAvatar } from "@/components/common";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -12,41 +12,41 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { MEMBER_ROLE_LABELS } from '@/features/auth/application/member-role-labels'
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { MEMBER_ROLE_LABELS } from "@/features/auth/application/member-role-labels";
 import {
   getSupabaseBrowserClient,
   type MemberRole,
   type MemberStatus,
-} from '@/shared/infrastructure/supabase'
+} from "@/shared/infrastructure/supabase";
 
-type Member = { userId: string; role: MemberRole; status: MemberStatus; displayName: string }
-type Change = { userId: string; role: MemberRole; status: 'active' | 'disabled' }
+type Member = { userId: string; role: MemberRole; status: MemberStatus; displayName: string };
+type Change = { userId: string; role: MemberRole; status: "active" | "disabled" };
 
-const ASSIGNABLE_ROLES: MemberRole[] = ['lawyer', 'paralegal']
+const ASSIGNABLE_ROLES: MemberRole[] = ["lawyer", "paralegal"];
 
 async function edgeErrorCode(error: unknown): Promise<string | null> {
-  if (!(error instanceof Error) || !('context' in error) || !(error.context instanceof Response))
-    return null
+  if (!(error instanceof Error) || !("context" in error) || !(error.context instanceof Response))
+    return null;
   try {
-    const body: unknown = await error.context.json()
-    return body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
+    const body: unknown = await error.context.json();
+    return body && typeof body === "object" && "error" in body && typeof body.error === "string"
       ? body.error
-      : null
+      : null;
   } catch {
-    return null
+    return null;
   }
 }
 
@@ -57,114 +57,114 @@ export function TeamAccess({
   members,
   onChanged,
 }: {
-  firmId: string
-  actorRole: MemberRole
-  actorUserId: string
-  members: Member[]
-  onChanged: () => void
+  firmId: string;
+  actorRole: MemberRole;
+  actorUserId: string;
+  members: Member[];
+  onChanged: () => void;
 }) {
-  const [email, setEmail] = useState('')
-  const [name, setName] = useState('')
-  const [open, setOpen] = useState(false)
-  const [role, setRole] = useState<MemberRole>('lawyer')
-  const [memberToDelete, setMemberToDelete] = useState<Member | null>(null)
-  const [assignmentCount, setAssignmentCount] = useState<number | null>(null)
-  const canManage = actorRole === 'owner' || actorRole === 'admin'
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [open, setOpen] = useState(false);
+  const [role, setRole] = useState<MemberRole>("lawyer");
+  const [memberToDelete, setMemberToDelete] = useState<Member | null>(null);
+  const [assignmentCount, setAssignmentCount] = useState<number | null>(null);
+  const canManage = actorRole === "owner" || actorRole === "admin";
   const invite = useMutation({
     mutationFn: async () => {
-      const client = getSupabaseBrowserClient()
-      if (!client) throw new Error('Supabase no está configurado en este entorno.')
-      const { error } = await client.functions.invoke('invite-firm-member', {
+      const client = getSupabaseBrowserClient();
+      if (!client) throw new Error("Supabase no está configurado en este entorno.");
+      const { error } = await client.functions.invoke("invite-firm-member", {
         body: { name, email, firmId, role },
-      })
+      });
       if (error) {
-        const code = await edgeErrorCode(error)
+        const code = await edgeErrorCode(error);
         throw new Error(
-          code === 'email_failed'
-            ? 'No se ha podido enviar el correo de invitación. Comprueba el correo o inténtalo más tarde.'
-            : code === 'membership_failed'
-              ? 'El correo se ha solicitado, pero no se ha podido crear el acceso. Contacta con soporte antes de usar el enlace.'
-              : 'No se ha podido enviar la invitación. Comprueba los datos y tus permisos.',
-        )
+          code === "email_failed"
+            ? "No se ha podido enviar el correo de invitación. Comprueba el correo o inténtalo más tarde."
+            : code === "membership_failed"
+              ? "El correo se ha solicitado, pero no se ha podido crear el acceso. Contacta con soporte antes de usar el enlace."
+              : "No se ha podido enviar la invitación. Comprueba los datos y tus permisos.",
+        );
       }
     },
     onSuccess: () => {
-      setName('')
-      setEmail('')
-      setOpen(false)
-      onChanged()
-      toast.success('Invitación enviada por correo.')
+      setName("");
+      setEmail("");
+      setOpen(false);
+      onChanged();
+      toast.success("Invitación enviada por correo.");
     },
     onError: (error) => toast.error(error.message),
-  })
+  });
   const changeMember = useMutation({
     mutationFn: async (change: Change) => {
-      const client = getSupabaseBrowserClient()
-      if (!client) throw new Error('Supabase no está configurado en este entorno.')
-      const { error } = await client.rpc('crm_update_firm_member', {
+      const client = getSupabaseBrowserClient();
+      if (!client) throw new Error("Supabase no está configurado en este entorno.");
+      const { error } = await client.rpc("crm_update_firm_member", {
         target_firm_id: firmId,
         target_user_id: change.userId,
         new_role: change.role,
         new_status: change.status,
-      })
-      if (error) throw error
+      });
+      if (error) throw error;
     },
     onSuccess: () => {
-      onChanged()
-      toast.success('Acceso actualizado.')
+      onChanged();
+      toast.success("Acceso actualizado.");
     },
-    onError: () => toast.error('No se ha podido actualizar el acceso. Revisa tus permisos.'),
-  })
+    onError: () => toast.error("No se ha podido actualizar el acceso. Revisa tus permisos."),
+  });
   const previewRemoval = useMutation({
     mutationFn: async (member: Member) => {
-      const client = getSupabaseBrowserClient()
-      if (!client) throw new Error('Supabase no está configurado en este entorno.')
-      const { data, error } = await client.rpc('crm_get_firm_member_assignment_count', {
+      const client = getSupabaseBrowserClient();
+      if (!client) throw new Error("Supabase no está configurado en este entorno.");
+      const { data, error } = await client.rpc("crm_get_firm_member_assignment_count", {
         target_firm_id: firmId,
         target_user_id: member.userId,
-      })
-      if (error) throw error
-      return { member, assignmentCount: data }
+      });
+      if (error) throw error;
+      return { member, assignmentCount: data };
     },
     onSuccess: ({ member, assignmentCount: count }) => {
-      setMemberToDelete(member)
-      setAssignmentCount(count)
+      setMemberToDelete(member);
+      setAssignmentCount(count);
     },
-    onError: () => toast.error('No se ha podido preparar la eliminación del acceso.'),
-  })
+    onError: () => toast.error("No se ha podido preparar la eliminación del acceso."),
+  });
   const removeMember = useMutation({
     mutationFn: async (member: Member) => {
-      const client = getSupabaseBrowserClient()
-      if (!client) throw new Error('Supabase no está configurado en este entorno.')
-      const { data, error } = await client.functions.invoke('delete-disabled-firm-member', {
+      const client = getSupabaseBrowserClient();
+      if (!client) throw new Error("Supabase no está configurado en este entorno.");
+      const { data, error } = await client.functions.invoke("delete-disabled-firm-member", {
         body: { firmId, userId: member.userId },
-      })
+      });
       if (error) {
-        const code = await edgeErrorCode(error)
+        const code = await edgeErrorCode(error);
         throw new Error(
-          code === 'member_unavailable'
-            ? 'No se puede eliminar: comprueba que el usuario esté desactivado y no pertenezca a otro despacho.'
-            : 'No se ha podido completar la eliminación. Inténtalo de nuevo; si persiste, contacta con soporte.',
-        )
+          code === "member_unavailable"
+            ? "No se puede eliminar: comprueba que el usuario esté desactivado y no pertenezca a otro despacho."
+            : "No se ha podido completar la eliminación. Inténtalo de nuevo; si persiste, contacta con soporte.",
+        );
       }
-      return typeof data?.releasedAssignments === 'number' ? data.releasedAssignments : 0
+      return typeof data?.releasedAssignments === "number" ? data.releasedAssignments : 0;
     },
     onSuccess: (releasedAssignments) => {
-      setMemberToDelete(null)
-      setAssignmentCount(null)
-      onChanged()
+      setMemberToDelete(null);
+      setAssignmentCount(null);
+      onChanged();
       toast.success(
         releasedAssignments
           ? `Usuario eliminado definitivamente. ${releasedAssignments} asignaciones quedaron sin responsable.`
-          : 'Usuario eliminado definitivamente.',
-      )
+          : "Usuario eliminado definitivamente.",
+      );
     },
     onError: (error) => toast.error(error.message),
-  })
+  });
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (canManage && name.trim().length >= 2) invite.mutate()
-  }
+    event.preventDefault();
+    if (canManage && name.trim().length >= 2) invite.mutate();
+  };
 
   return (
     <Card className="border-border/80 shadow-sm">
@@ -195,15 +195,15 @@ export function TeamAccess({
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{member.displayName}</p>
                 <Badge variant="secondary">
-                  {member.status === 'active'
-                    ? 'Activo'
-                    : member.status === 'disabled'
-                      ? 'Desactivado'
-                      : 'Pendiente'}
+                  {member.status === "active"
+                    ? "Activo"
+                    : member.status === "disabled"
+                      ? "Desactivado"
+                      : "Pendiente"}
                 </Badge>
               </div>
             </div>
-            {canManage && member.role !== 'owner' && member.userId !== actorUserId ? (
+            {canManage && member.role !== "owner" && member.userId !== actorUserId ? (
               <div className="flex items-center gap-2">
                 <select
                   aria-label={`Rol de ${member.displayName}`}
@@ -213,17 +213,17 @@ export function TeamAccess({
                     changeMember.isPending ||
                     previewRemoval.isPending ||
                     removeMember.isPending ||
-                    (actorRole === 'admin' && member.role === 'admin')
+                    (actorRole === "admin" && member.role === "admin")
                   }
                   onChange={(event) =>
                     changeMember.mutate({
                       userId: member.userId,
                       role: event.target.value as MemberRole,
-                      status: member.status === 'disabled' ? 'disabled' : 'active',
+                      status: member.status === "disabled" ? "disabled" : "active",
                     })
                   }
                 >
-                  {member.role === 'admin' ? (
+                  {member.role === "admin" ? (
                     <option value="admin">{MEMBER_ROLE_LABELS.admin}</option>
                   ) : null}
                   {ASSIGNABLE_ROLES.map((item) => (
@@ -239,19 +239,19 @@ export function TeamAccess({
                     changeMember.isPending ||
                     previewRemoval.isPending ||
                     removeMember.isPending ||
-                    (actorRole === 'admin' && member.role === 'admin' && member.status !== 'active')
+                    (actorRole === "admin" && member.role === "admin" && member.status !== "active")
                   }
                   onClick={() =>
                     changeMember.mutate({
                       userId: member.userId,
                       role: member.role,
-                      status: member.status === 'active' ? 'disabled' : 'active',
+                      status: member.status === "active" ? "disabled" : "active",
                     })
                   }
                 >
-                  {member.status === 'active' ? 'Desactivar' : 'Activar'}
+                  {member.status === "active" ? "Desactivar" : "Activar"}
                 </Button>
-                {member.status === 'disabled' ? (
+                {member.status === "disabled" ? (
                   <Button
                     size="sm"
                     variant="destructive"
@@ -322,7 +322,7 @@ export function TeamAccess({
                 Cancelar
               </Button>
               <Button disabled={invite.isPending} type="submit">
-                {invite.isPending ? 'Enviando…' : 'Enviar invitación'}
+                {invite.isPending ? "Enviando…" : "Enviar invitación"}
               </Button>
             </div>
           </form>
@@ -332,8 +332,8 @@ export function TeamAccess({
         open={Boolean(memberToDelete)}
         onOpenChange={(isOpen) => {
           if (!isOpen && !removeMember.isPending) {
-            setMemberToDelete(null)
-            setAssignmentCount(null)
+            setMemberToDelete(null);
+            setAssignmentCount(null);
           }
         }}
       >
@@ -345,7 +345,7 @@ export function TeamAccess({
                 ? assignmentCount
                   ? `“${memberToDelete.displayName}” tiene ${assignmentCount} registros asignados. Se quedarán sin responsable y se eliminarán su cuenta y acceso. Se conservará su historial de actividad.`
                   : `Se eliminarán la cuenta y el acceso de “${memberToDelete.displayName}”. Se conservará su historial de actividad.`
-                : ''}
+                : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -355,15 +355,15 @@ export function TeamAccess({
               variant="destructive"
               disabled={!memberToDelete || removeMember.isPending}
               onClick={() => {
-                if (memberToDelete) removeMember.mutate(memberToDelete)
+                if (memberToDelete) removeMember.mutate(memberToDelete);
               }}
             >
               <Trash2 className="h-4 w-4" />
-              {removeMember.isPending ? 'Eliminando…' : 'Eliminar usuario'}
+              {removeMember.isPending ? "Eliminando…" : "Eliminar usuario"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </Card>
-  )
+  );
 }

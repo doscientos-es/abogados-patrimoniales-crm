@@ -1,22 +1,22 @@
-import { Search } from 'lucide-react'
+import { Search } from "lucide-react";
 
-import { Input } from '@/components/ui/input'
+import { Input } from "@/components/ui/input";
 
 import {
   folderOptions,
   type DocumentSort,
   type FolderNode,
-} from '../application/case-documents-list'
+} from "../application/case-documents-list";
 
 const selectClass =
-  'border-input bg-background h-9 rounded-md border px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  "border-input bg-background h-9 rounded-md border px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export type DocumentFilters = {
-  query: string
-  category: string
-  folder: string
-  sort: DocumentSort
-}
+  query: string;
+  category: string;
+  folder: string;
+  sort: DocumentSort;
+};
 
 /** Search, category, folder and sort controls of the case Documents tab. */
 export function CaseDocumentsToolbar({
@@ -25,10 +25,10 @@ export function CaseDocumentsToolbar({
   categories,
   folders,
 }: {
-  filters: DocumentFilters
-  onChange: (change: Partial<DocumentFilters>) => void
-  categories: string[]
-  folders: FolderNode[]
+  filters: DocumentFilters;
+  onChange: (change: Partial<DocumentFilters>) => void;
+  categories: string[];
+  folders: FolderNode[];
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -83,5 +83,5 @@ export function CaseDocumentsToolbar({
         <option value="category">Categoría</option>
       </select>
     </div>
-  )
+  );
 }

@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import {
   ArrowDown,
   ArrowUp,
@@ -9,24 +9,24 @@ import {
   Plus,
   Search,
   Trash2,
-} from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { useAuthSession } from '@/features/auth'
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuthSession } from "@/features/auth";
 import {
   buscarTareaRevisionAbierta,
   useActualizarDetallesOportunidad,
@@ -34,8 +34,8 @@ import {
   useMiembrosDespacho,
   useQuoteBlocks,
   useQuoteServices,
-} from '@/features/crm'
-import type { OportunidadPersistida } from '@/features/crm/application/opportunity-types'
+} from "@/features/crm";
+import type { OportunidadPersistida } from "@/features/crm/application/opportunity-types";
 import {
   anularRevisionSinDecision,
   conEditor,
@@ -60,38 +60,43 @@ import {
   type EditorPresupuesto,
   type LineaPresupuesto,
   type VersionPresupuesto,
-} from '@/features/crm/application/quote-editor'
-import { documentoHtml, imprimir } from '@/features/crm/ui/quote-document'
+} from "@/features/crm/application/quote-editor";
+import { documentoHtml, imprimir } from "@/features/crm/ui/quote-document";
 import {
   CatalogDialog,
   InstruccionesAbogado,
   LegadoBox,
   RequestReviewDialog,
-} from '@/features/crm/ui/quote-editor-dialogs'
-import { QuoteInternalNotes } from '@/features/crm/ui/quote-internal-notes'
-import { QuoteReviewPanel } from '@/features/crm/ui/quote-review-panel'
-import { estadoTareaRevision, useCrearTarea, useTareaPorId, useTareasLead } from '@/features/tareas'
-import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
+} from "@/features/crm/ui/quote-editor-dialogs";
+import { QuoteInternalNotes } from "@/features/crm/ui/quote-internal-notes";
+import { QuoteReviewPanel } from "@/features/crm/ui/quote-review-panel";
+import {
+  estadoTareaRevision,
+  useCrearTarea,
+  useTareaPorId,
+  useTareasLead,
+} from "@/features/tareas";
+import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase";
 
 export const ESTADO_LABEL = {
-  borrador: 'Borrador',
-  en_revision: 'En revisión',
-  devuelto: 'Devuelto con observaciones',
-  finalizado: 'Finalizado (sin revisar)',
-  validado: 'Validado · preparado para enviar',
-  enviado: 'Enviado al cliente',
-  aceptado: 'Aceptado',
-} as const
+  borrador: "Borrador",
+  en_revision: "En revisión",
+  devuelto: "Devuelto con observaciones",
+  finalizado: "Finalizado (sin revisar)",
+  validado: "Validado · preparado para enviar",
+  enviado: "Enviado al cliente",
+  aceptado: "Aceptado",
+} as const;
 
-type ClientePresupuesto = { nombre: string; email: string; nif?: string }
-const hoy = () => new Date().toISOString().slice(0, 10)
+type ClientePresupuesto = { nombre: string; email: string; nif?: string };
+const hoy = () => new Date().toISOString().slice(0, 10);
 const record = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value)
+  value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
-    : {}
-const selectClass = 'border-input bg-background h-9 w-full rounded-md border px-2 text-sm'
+    : {};
+const selectClass = "border-input bg-background h-9 w-full rounded-md border px-2 text-sm";
 const errorText = (error: unknown, fallback: string) =>
-  error instanceof Error ? error.message : fallback
+  error instanceof Error ? error.message : fallback;
 
 export function QuoteEditor({
   firmId,
@@ -101,69 +106,69 @@ export function QuoteEditor({
   autoCrear = false,
   onAutoCrearHecho,
 }: {
-  firmId: string
-  opportunity: OportunidadPersistida
-  cliente: ClientePresupuesto
-  canEdit: boolean
+  firmId: string;
+  opportunity: OportunidadPersistida;
+  cliente: ClientePresupuesto;
+  canEdit: boolean;
   /** Comes from Cualificación · Preparar presupuesto: create the draft without the empty screen. */
-  autoCrear?: boolean
-  onAutoCrearHecho?: () => void
+  autoCrear?: boolean;
+  onAutoCrearHecho?: () => void;
 }) {
-  const session = useAuthSession()
-  const userId = session.status === 'signed-in' ? session.user.id : null
-  const save = useActualizarDetallesOportunidad(firmId)
-  const advance = useAvanzarLeadPorHito(firmId)
-  const createTask = useCrearTarea(firmId)
-  const members = useMiembrosDespacho(firmId)
-  const tasks = useTareasLead(firmId, opportunity.id)
-  const servicesQuery = useQuoteServices(firmId)
-  const blocksQuery = useQuoteBlocks(firmId)
+  const session = useAuthSession();
+  const userId = session.status === "signed-in" ? session.user.id : null;
+  const save = useActualizarDetallesOportunidad(firmId);
+  const advance = useAvanzarLeadPorHito(firmId);
+  const createTask = useCrearTarea(firmId);
+  const members = useMiembrosDespacho(firmId);
+  const tasks = useTareasLead(firmId, opportunity.id);
+  const servicesQuery = useQuoteServices(firmId);
+  const blocksQuery = useQuoteBlocks(firmId);
   const firm = useQuery({
-    queryKey: ['crm', 'firm-name', firmId],
+    queryKey: ["crm", "firm-name", firmId],
     queryFn: async () => {
-      const client = getSupabaseBrowserClient()
-      if (!client) throw new Error('No se pudo cargar el despacho.')
+      const client = getSupabaseBrowserClient();
+      if (!client) throw new Error("No se pudo cargar el despacho.");
       const { data, error } = await client
-        .from('crm_firms')
-        .select('name')
-        .eq('id', firmId)
-        .maybeSingle()
-      if (error) throw error
-      return data?.name ?? ''
+        .from("crm_firms")
+        .select("name")
+        .eq("id", firmId)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.name ?? "";
     },
-  })
+  });
   const firmDetails = useQuery({
-    queryKey: ['crm', 'quote-firm-details', firmId],
+    queryKey: ["crm", "quote-firm-details", firmId],
     queryFn: async () => {
-      const client = getSupabaseBrowserClient()
-      if (!client) throw new Error('No se pudieron cargar los datos del despacho.')
+      const client = getSupabaseBrowserClient();
+      if (!client) throw new Error("No se pudieron cargar los datos del despacho.");
       const { data, error } = await client
-        .from('crm_firm_settings')
-        .select('legal_name, tax_id, address, professional_registration')
-        .eq('firm_id', firmId)
-        .maybeSingle()
-      if (error) throw error
-      return data
+        .from("crm_firm_settings")
+        .select("legal_name, tax_id, address, professional_registration")
+        .eq("firm_id", firmId)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
     },
-  })
+  });
   const [editor, setEditor] = useState<EditorPresupuesto | null>(() =>
     leerEditor(opportunity.detalles),
-  )
-  const [dirty, setDirty] = useState(false)
-  const [catalogOpen, setCatalogOpen] = useState(false)
-  const [preview, setPreview] = useState(false)
-  const [requesting, setRequesting] = useState(false)
-  const revisionTaskId = editor?.actual.revision?.tareaId || undefined
-  const revisionTask = useTareaPorId(firmId, revisionTaskId)
+  );
+  const [dirty, setDirty] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [requesting, setRequesting] = useState(false);
+  const revisionTaskId = editor?.actual.revision?.tareaId || undefined;
+  const revisionTask = useTareaPorId(firmId, revisionTaskId);
 
   // Reload when the Lead changes elsewhere (e.g. the review task is resolved) unless there are local edits.
   useEffect(() => {
-    if (!dirty) setEditor(leerEditor(opportunity.detalles))
-  }, [dirty, opportunity.detalles, opportunity.version])
+    if (!dirty) setEditor(leerEditor(opportunity.detalles));
+  }, [dirty, opportunity.detalles, opportunity.version]);
 
-  const legacy = datosLegado(record(opportunity.detalles)['presupuesto'])
-  const acceptance = record(record(opportunity.detalles)['aceptacion'])
-  const office = firm.data || 'LEX & DOSCIENTOS'
+  const legacy = datosLegado(record(opportunity.detalles)["presupuesto"]);
+  const acceptance = record(record(opportunity.detalles)["aceptacion"]);
+  const office = firm.data || "LEX & DOSCIENTOS";
   const blocks = (blocksQuery.data ?? []).map((item) => ({
     id: item.id,
     titulo: item.title,
@@ -172,18 +177,18 @@ export function QuoteEditor({
     activo: item.active,
     porDefecto: item.includeByDefault,
     archivado: item.archived,
-  }))
+  }));
 
   const persist = async (next: EditorPresupuesto, extra: Record<string, unknown> = {}) => {
     const saved = await save.mutateAsync({
       id: opportunity.id,
       versionEsperada: opportunity.version,
       detalles: conEditor(opportunity.detalles, next, extra),
-    })
-    setEditor(leerEditor(saved.detalles))
-    setDirty(false)
-    return saved
-  }
+    });
+    setEditor(leerEditor(saved.detalles));
+    setDirty(false);
+    return saved;
+  };
 
   const createDraft = () => {
     const result = nuevoBorrador({
@@ -192,38 +197,38 @@ export function QuoteEditor({
       referenciaLead: opportunity.referencia,
       bloques: blocks,
       hoy: hoy(),
-    })
-    return persist(result.editor, result.extra)
-  }
+    });
+    return persist(result.editor, result.extra);
+  };
 
-  const autoStarted = useRef(false)
-  const [autoState, setAutoState] = useState<'idle' | 'creating' | 'error'>('idle')
+  const autoStarted = useRef(false);
+  const [autoState, setAutoState] = useState<"idle" | "creating" | "error">("idle");
   useEffect(() => {
-    if (!autoCrear || autoStarted.current || blocksQuery.isPending) return
-    autoStarted.current = true
-    onAutoCrearHecho?.()
+    if (!autoCrear || autoStarted.current || blocksQuery.isPending) return;
+    autoStarted.current = true;
+    onAutoCrearHecho?.();
     // An existing draft or budget is only opened, never duplicated.
-    if (editor || leerEditor(opportunity.detalles) || !canEdit) return
-    setAutoState('creating')
+    if (editor || leerEditor(opportunity.detalles) || !canEdit) return;
+    setAutoState("creating");
     createDraft()
-      .then(() => setAutoState('idle'))
+      .then(() => setAutoState("idle"))
       .catch((error: unknown) => {
-        setAutoState('error')
+        setAutoState("error");
         toast.error(
-          `No se pudo crear el borrador automáticamente (${errorText(error, 'error')}). Créalo con el botón «Crear borrador de presupuesto».`,
-        )
-      })
+          `No se pudo crear el borrador automáticamente (${errorText(error, "error")}). Créalo con el botón «Crear borrador de presupuesto».`,
+        );
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoCrear, blocksQuery.isPending])
+  }, [autoCrear, blocksQuery.isPending]);
 
-  if (!editor && autoState === 'creating') {
+  if (!editor && autoState === "creating") {
     return (
       <Card data-testid="quote-auto-creating">
         <CardContent className="text-muted-foreground py-8 text-sm">
           Preparando el borrador de presupuesto…
         </CardContent>
       </Card>
-    )
+    );
   }
 
   if (!editor) {
@@ -238,7 +243,7 @@ export function QuoteEditor({
             </p>
           </CardHeader>
           <CardContent className="space-y-3">
-            {autoState === 'error' ? (
+            {autoState === "error" ? (
               <p
                 role="alert"
                 className="text-destructive border-destructive/40 bg-destructive/5 rounded-md border px-3 py-2 text-sm"
@@ -250,11 +255,11 @@ export function QuoteEditor({
             {legacy.length ? <LegadoBox legado={legacy} /> : null}
             {legadoComprometido(opportunity.detalles) ? (
               <p className="border-primary/40 bg-primary/5 rounded-md border px-3 py-2 text-sm">
-                Ya hay un presupuesto manual enviado o aceptado (versión{' '}
+                Ya hay un presupuesto manual enviado o aceptado (versión{" "}
                 {String(
-                  record(record(opportunity.detalles)['presupuesto'])['versionEnviada'] ??
-                    record(record(opportunity.detalles)['presupuesto'])['version'] ??
-                    '—',
+                  record(record(opportunity.detalles)["presupuesto"])["versionEnviada"] ??
+                    record(record(opportunity.detalles)["presupuesto"])["version"] ??
+                    "—",
                 )}
                 ). Se conservará íntegro, con su importe y evidencia, y el borrador será una versión
                 nueva superior.
@@ -264,10 +269,10 @@ export function QuoteEditor({
               disabled={!canEdit || save.isPending || blocksQuery.isPending}
               onClick={() =>
                 void createDraft()
-                  .then(() => setAutoState('idle'))
-                  .then(() => toast.success('Borrador creado.'))
+                  .then(() => setAutoState("idle"))
+                  .then(() => toast.success("Borrador creado."))
                   .catch((error: unknown) =>
-                    toast.error(errorText(error, 'No se pudo crear el borrador.')),
+                    toast.error(errorText(error, "No se pudo crear el borrador.")),
                   )
               }
             >
@@ -282,134 +287,137 @@ export function QuoteEditor({
           contactId={opportunity.contactoId}
         />
       </div>
-    )
+    );
   }
 
-  const version = editor.actual
+  const version = editor.actual;
   const accepted =
-    typeof acceptance['version'] === 'number' &&
-    acceptance['version'] === version.version &&
-    version.estado === 'enviado'
-  const revision = version.revision
-  const taskState = revision?.tareaId ? estadoTareaRevision(revisionTask) : 'no_disponible'
+    typeof acceptance["version"] === "number" &&
+    acceptance["version"] === version.version &&
+    version.estado === "enviado";
+  const revision = version.revision;
+  const taskState = revision?.tareaId ? estadoTareaRevision(revisionTask) : "no_disponible";
   const taskMissing =
-    revision?.estado === 'pendiente' &&
-    version.estado === 'en_revision' &&
-    taskState === 'no_disponible'
-  const closedWithoutDecision = revision?.estado === 'pendiente' && taskState === 'cerrada'
-  const memberName = (id: string) => members.data?.find((member) => member.id === id)?.nombre ?? id
+    revision?.estado === "pendiente" &&
+    version.estado === "en_revision" &&
+    taskState === "no_disponible";
+  const closedWithoutDecision = revision?.estado === "pendiente" && taskState === "cerrada";
+  const memberName = (id: string) => members.data?.find((member) => member.id === id)?.nombre ?? id;
   const cachedReviewTask = (tasks.data ?? []).find(
     (task) =>
       task.oportunidadId === opportunity.id &&
-      !['Completada', 'Cancelada'].includes(task.estado) &&
+      !["Completada", "Cancelada"].includes(task.estado) &&
       task.descripcion.includes(marcadorRevision(opportunity.id, version.version)),
-  )
-  const client = version.instantanea?.cliente ?? cliente
-  const officeName = version.instantanea?.despacho ?? office
-  const status = accepted ? 'aceptado' : version.estado
-  const canChange = canEdit && editable(version) && !accepted && opportunity.fase !== 'lost'
-  const totals = totales(version.lineas)
-  const hasNif = Boolean(cliente.nif?.trim())
-  const reviewable = ['borrador', 'devuelto', 'finalizado'].includes(version.estado)
+  );
+  const client = version.instantanea?.cliente ?? cliente;
+  const officeName = version.instantanea?.despacho ?? office;
+  const status = accepted ? "aceptado" : version.estado;
+  const canChange = canEdit && editable(version) && !accepted && opportunity.fase !== "lost";
+  const totals = totales(version.lineas);
+  const hasNif = Boolean(cliente.nif?.trim());
+  const reviewable = ["borrador", "devuelto", "finalizado"].includes(version.estado);
   // Payment terms: only real existing data (previous quote field or an included payment block).
   const paymentTerms = (() => {
     const previous = String(
-      record(record(opportunity.detalles)['presupuesto'])['formaPago'] ?? '',
-    ).trim()
-    if (previous) return previous
+      record(record(opportunity.detalles)["presupuesto"])["formaPago"] ?? "",
+    ).trim();
+    if (previous) return previous;
     const block = version.bloques.find(
       (item) => item.incluido && /pago/i.test(item.titulo) && item.texto.trim(),
-    )
-    return block ? block.texto.trim().replace(/\s+/g, ' ') : ''
-  })()
+    );
+    return block ? block.texto.trim().replace(/\s+/g, " ") : "";
+  })();
 
   const update = (change: (current: VersionPresupuesto) => VersionPresupuesto) => {
-    setEditor({ ...editor, actual: change(version) })
-    setDirty(true)
-  }
+    setEditor({ ...editor, actual: change(version) });
+    setDirty(true);
+  };
   const updateLine = (id: string, changes: Partial<LineaPresupuesto>) =>
     update((current) => ({
       ...current,
       lineas: current.lineas.map((line) => (line.id === id ? { ...line, ...changes } : line)),
-    }))
-  const updateBlock = (id: string, changes: Partial<VersionPresupuesto['bloques'][number]>) =>
+    }));
+  const updateBlock = (id: string, changes: Partial<VersionPresupuesto["bloques"][number]>) =>
     update((current) => ({
       ...current,
       bloques: current.bloques.map((block) => (block.id === id ? { ...block, ...changes } : block)),
-    }))
+    }));
   const moveBlock = (index: number, direction: -1 | 1) =>
     update((current) => {
-      const list = [...current.bloques]
-      const target = index + direction
-      if (target < 0 || target >= list.length) return current
-      const sourceBlock = list[index]
-      const targetBlock = list[target]
-      if (!sourceBlock || !targetBlock) return current
-      list[index] = targetBlock
-      list[target] = sourceBlock
-      return { ...current, bloques: list }
-    })
+      const list = [...current.bloques];
+      const target = index + direction;
+      if (target < 0 || target >= list.length) return current;
+      const sourceBlock = list[index];
+      const targetBlock = list[target];
+      if (!sourceBlock || !targetBlock) return current;
+      list[index] = targetBlock;
+      list[target] = sourceBlock;
+      return { ...current, bloques: list };
+    });
 
   const saveDraft = () =>
     persist(editor)
-      .then(() => toast.success('Borrador guardado en el Lead.'))
-      .catch((error: unknown) => toast.error(errorText(error, 'No se pudo guardar.')))
+      .then(() => toast.success("Borrador guardado en el Lead."))
+      .catch((error: unknown) => toast.error(errorText(error, "No se pudo guardar.")));
 
   const cancelPendingReview = () =>
     persist(anularRevisionSinDecision(editor, new Date().toISOString()))
       .then(() => setRequesting(true))
-      .catch((error: unknown) => toast.error(errorText(error, 'No se pudo anular la revisión.')))
+      .catch((error: unknown) => toast.error(errorText(error, "No se pudo anular la revisión.")));
 
   const confirmReview = async ({
     asignadoId,
     fecha,
     observaciones,
   }: {
-    asignadoId: string
-    fecha: string
-    observaciones: string
+    asignadoId: string;
+    fecha: string;
+    observaciones: string;
   }) => {
-    const [currentFirm, currentDetails] = await Promise.all([firm.refetch(), firmDetails.refetch()])
+    const [currentFirm, currentDetails] = await Promise.all([
+      firm.refetch(),
+      firmDetails.refetch(),
+    ]);
     if (currentFirm.isError || currentDetails.isError) {
-      toast.error('No se han podido cargar los datos del despacho. Inténtalo de nuevo.')
-      return
+      toast.error("No se han podido cargar los datos del despacho. Inténtalo de nuevo.");
+      return;
     }
-    const identity = currentDetails.data
+    const identity = currentDetails.data;
     if (!currentFirm.data?.trim() || !datosDespachoCompletos(identity)) {
       toast.error(
-        'Completa el nombre, razón social, NIF, domicilio y colegiación en Configuración antes de solicitar la revisión.',
-      )
-      return
+        "Completa el nombre, razón social, NIF, domicilio y colegiación en Configuración antes de solicitar la revisión.",
+      );
+      return;
     }
-    const now = new Date().toISOString()
-    const marker = marcadorRevision(opportunity.id, version.version)
+    const now = new Date().toISOString();
+    const marker = marcadorRevision(opportunity.id, version.version);
     // Safe retry: ask the SERVER (not the cache) for an open task of this exact version first.
-    let existing: Awaited<ReturnType<typeof buscarTareaRevisionAbierta>>
+    let existing: Awaited<ReturnType<typeof buscarTareaRevisionAbierta>>;
     try {
-      existing = await buscarTareaRevisionAbierta(firmId, opportunity.id, marker)
+      existing = await buscarTareaRevisionAbierta(firmId, opportunity.id, marker);
     } catch (error) {
       toast.error(
-        `No se pudo comprobar si ya existe la tarea de revisión (${errorText(error, 'error')}). No se ha creado ninguna.`,
-      )
-      return
+        `No se pudo comprobar si ya existe la tarea de revisión (${errorText(error, "error")}). No se ha creado ninguna.`,
+      );
+      return;
     }
-    let data: ReturnType<typeof datosRevision>
+    let data: ReturnType<typeof datosRevision>;
     try {
-      data = datosRevision(existing, { asignadoId, fecha }, memberName)
+      data = datosRevision(existing, { asignadoId, fecha }, memberName);
     } catch (error) {
-      toast.error(errorText(error, 'Tarea existente sin responsable.'))
-      return
+      toast.error(errorText(error, "Tarea existente sin responsable."));
+      return;
     }
-    let taskId = data.tareaId
+    let taskId = data.tareaId;
     if (!taskId) {
       try {
         const task = await createTask.mutateAsync({
           expedienteId: null,
           oportunidadId: opportunity.id,
-          tipo: 'Tarea',
+          tipo: "Tarea",
           titulo: `REVISAR / VALIDAR PRESUPUESTO ${version.referencia} · v${version.version}`,
-          descripcion: `${marker}\nRevisión del presupuesto ${version.referencia}, versión ${version.version}. Resolver desde esta tarea con VALIDAR o DEVOLVER CON OBSERVACIONES.${observaciones ? `\n\nObservaciones: ${observaciones}` : ''}`,
-          prioridad: 'Media',
+          descripcion: `${marker}\nRevisión del presupuesto ${version.referencia}, versión ${version.version}. Resolver desde esta tarea con VALIDAR o DEVOLVER CON OBSERVACIONES.${observaciones ? `\n\nObservaciones: ${observaciones}` : ""}`,
+          prioridad: "Media",
           venceEn: fecha ? new Date(`${fecha}T18:00:00`).toISOString() : null,
           recordarEn: null,
           clasePlazo: null,
@@ -421,12 +429,12 @@ export function QuoteEditor({
             fecha: fecha || null,
             observaciones,
           }),
-        })
-        if (!task?.id) throw new Error('El servidor no confirmó la creación de la tarea.')
-        taskId = task.id
+        });
+        if (!task?.id) throw new Error("El servidor no confirmó la creación de la tarea.");
+        taskId = task.id;
       } catch (error) {
-        toast.error(errorText(error, 'No se pudo crear la tarea de revisión.'))
-        return
+        toast.error(errorText(error, "No se pudo crear la tarea de revisión."));
+        return;
       }
     }
     try {
@@ -441,34 +449,34 @@ export function QuoteEditor({
         despacho: currentFirm.data,
         datosDespacho: identity,
         ahora: now,
-      })
+      });
       await persist(next, {
-        estado: 'Pendiente de validación',
+        estado: "Pendiente de validación",
         validadoVersion: null,
         validadoPor: null,
         fechaValidacion: null,
-      })
-      setRequesting(false)
+      });
+      setRequesting(false);
       // Milestone: review requested with a confirmed real task → «Validación».
       advance
-        .mutateAsync({ id: opportunity.id, hito: 'revision_solicitada' })
+        .mutateAsync({ id: opportunity.id, hito: "revision_solicitada" })
         .catch((error: unknown) =>
-          toast.warning(`Revisión solicitada, pero el tablero no avanzó: ${errorText(error, '')}`),
-        )
-      void revisionTask.refetch()
-      void tasks.refetch()
+          toast.warning(`Revisión solicitada, pero el tablero no avanzó: ${errorText(error, "")}`),
+        );
+      void revisionTask.refetch();
+      void tasks.refetch();
       toast.success(
         data.reutiliza
-          ? `Se reutiliza la tarea existente, asignada a ${data.asignadoNombre}${data.difiere ? ' (no al responsable elegido ahora; cámbialo en la tarea si procede)' : ''}.`
+          ? `Se reutiliza la tarea existente, asignada a ${data.asignadoNombre}${data.difiere ? " (no al responsable elegido ahora; cámbialo en la tarea si procede)" : ""}.`
           : `Revisión solicitada a ${data.asignadoNombre}.`,
-      )
+      );
     } catch (error) {
-      void tasks.refetch()
+      void tasks.refetch();
       toast.error(
-        `La tarea existe pero no se pudo vincular al presupuesto (${errorText(error, 'error')}). Vuelve a pulsar Solicitar: se reutilizará la misma tarea y su responsable.`,
-      )
+        `La tarea existe pero no se pudo vincular al presupuesto (${errorText(error, "error")}). Vuelve a pulsar Solicitar: se reutilizará la misma tarea y su responsable.`,
+      );
     }
-  }
+  };
 
   return (
     <div className="space-y-4" data-testid="quote-editor">
@@ -513,17 +521,17 @@ export function QuoteEditor({
           </div>
           <div className="text-right text-sm">
             <p>
-              Cliente: <strong>{cliente.nombre || '—'}</strong>
+              Cliente: <strong>{cliente.nombre || "—"}</strong>
               {cliente.nif?.trim() ? (
                 <>
-                  {' '}
+                  {" "}
                   · NIF: <strong>{cliente.nif}</strong>
                 </>
               ) : null}
             </p>
             <p className="flex items-center justify-end gap-2">
-              Versión {version.version}{' '}
-              <Badge variant={status === 'borrador' ? 'outline' : 'default'}>
+              Versión {version.version}{" "}
+              <Badge variant={status === "borrador" ? "outline" : "default"}>
                 {ESTADO_LABEL[status]}
               </Badge>
             </p>
@@ -580,8 +588,8 @@ export function QuoteEditor({
         <div className="rounded-md border px-4 py-3 text-sm" data-testid="quote-envio">
           <p className="font-semibold">Envío registrado (declarado fuera de LEX)</p>
           <p>
-            {version.envio.fecha.slice(0, 10)} · {version.envio.destinatario} ·{' '}
-            {version.envio.canal} · declarado por {version.envio.declaradoPor ?? '—'}
+            {version.envio.fecha.slice(0, 10)} · {version.envio.destinatario} ·{" "}
+            {version.envio.canal} · declarado por {version.envio.declaradoPor ?? "—"}
           </p>
           <p className="text-muted-foreground">Asunto: {version.envio.asunto}</p>
         </div>
@@ -589,19 +597,19 @@ export function QuoteEditor({
 
       {revision ? (
         <div
-          className={`rounded-md border px-4 py-3 text-sm ${revision.estado === 'devuelta' ? 'border-destructive/40 bg-destructive/5' : ''}`}
+          className={`rounded-md border px-4 py-3 text-sm ${revision.estado === "devuelta" ? "border-destructive/40 bg-destructive/5" : ""}`}
           data-testid="quote-revision"
         >
           <p className="font-semibold">
-            Revisión de la versión {revision.version}:{' '}
-            {revision.estado === 'pendiente'
+            Revisión de la versión {revision.version}:{" "}
+            {revision.estado === "pendiente"
               ? `pendiente · asignada a ${revision.asignadoNombre}`
-              : revision.estado === 'validada'
-                ? `validada por ${revision.resolucion?.porNombre ?? ''}`
-                : revision.estado === 'devuelta'
-                  ? `devuelta por ${revision.resolucion?.porNombre ?? ''}`
-                  : 'obsoleta'}
-            {revision.venceEn ? ` · plazo ${revision.venceEn}` : ''}
+              : revision.estado === "validada"
+                ? `validada por ${revision.resolucion?.porNombre ?? ""}`
+                : revision.estado === "devuelta"
+                  ? `devuelta por ${revision.resolucion?.porNombre ?? ""}`
+                  : "obsoleta"}
+            {revision.venceEn ? ` · plazo ${revision.venceEn}` : ""}
           </p>
           {revision.resolucion?.observaciones ? (
             <p className="mt-1 whitespace-pre-wrap">{revision.resolucion.observaciones}</p>
@@ -623,9 +631,9 @@ export function QuoteEditor({
               ) : null}
             </div>
           ) : null}
-          {taskState === 'error' ? (
+          {taskState === "error" ? (
             <p className="text-destructive mt-1 text-xs">
-              No se pudo comprobar la tarea de revisión.{' '}
+              No se pudo comprobar la tarea de revisión.{" "}
               <button
                 type="button"
                 className="underline"
@@ -653,7 +661,7 @@ export function QuoteEditor({
               ) : null}
             </div>
           ) : null}
-          {revision.tareaId && taskState !== 'no_disponible' ? (
+          {revision.tareaId && taskState !== "no_disponible" ? (
             <Link
               to="/tareas/$taskId"
               params={{ taskId: revision.tareaId }}
@@ -665,15 +673,15 @@ export function QuoteEditor({
           ) : null}
         </div>
       ) : null}
-      {revision?.estado === 'pendiente' &&
-      version.estado === 'en_revision' &&
+      {revision?.estado === "pendiente" &&
+      version.estado === "en_revision" &&
       userId &&
       revisionTask.data &&
       revisionTask.data.asignadoId === userId &&
-      !['Completada', 'Cancelada'].includes(revisionTask.data.estado) ? (
+      !["Completada", "Cancelada"].includes(revisionTask.data.estado) ? (
         <QuoteReviewPanel task={revisionTask.data} firmId={firmId} />
       ) : null}
-      {version.estado === 'validado' ? (
+      {version.estado === "validado" ? (
         <p className="border-primary/40 bg-primary/5 rounded-md border px-4 py-3 text-sm">
           Versión validada. Regístrala desde la pestaña «Enviar al cliente».
         </p>
@@ -743,7 +751,7 @@ export function QuoteEditor({
             <span>
               <span className="text-base font-semibold">Bloques del encargo</span>
               <span className="text-muted-foreground ml-2 text-xs">
-                {version.bloques.filter((block) => block.incluido).length} de{' '}
+                {version.bloques.filter((block) => block.incluido).length} de{" "}
                 {version.bloques.length} incluidos
               </span>
               <span className="text-muted-foreground block text-xs">
@@ -768,7 +776,7 @@ export function QuoteEditor({
                       onChange={(event) =>
                         updateBlock(block.id, { incluido: event.target.checked })
                       }
-                    />{' '}
+                    />{" "}
                     Incluir
                   </label>
                   <Input
@@ -829,7 +837,7 @@ export function QuoteEditor({
                 className={selectClass}
                 value=""
                 onChange={(event) => {
-                  const master = blocks.find((item) => item.id === event.target.value)
+                  const master = blocks.find((item) => item.id === event.target.value);
                   if (master)
                     update((current) => ({
                       ...current,
@@ -843,7 +851,7 @@ export function QuoteEditor({
                           incluido: true,
                         },
                       ],
-                    }))
+                    }));
                 }}
               >
                 <option value="">+ Añadir bloque de la biblioteca…</option>
@@ -870,7 +878,7 @@ export function QuoteEditor({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => update((current) => ({ ...current, condiciones: '' }))}
+                  onClick={() => update((current) => ({ ...current, condiciones: "" }))}
                 >
                   Quitar del documento
                 </Button>
@@ -906,29 +914,29 @@ export function QuoteEditor({
             disabled={save.isPending}
             onClick={() => {
               if (
-                version.estado === 'en_revision' &&
+                version.estado === "en_revision" &&
                 !window.confirm(
-                  'Hay una revisión pendiente. Si editas, se creará una versión nueva y la tarea actual quedará obsoleta (no podrá validar el contenido nuevo). ¿Continuar?',
+                  "Hay una revisión pendiente. Si editas, se creará una versión nueva y la tarea actual quedará obsoleta (no podrá validar el contenido nuevo). ¿Continuar?",
                 )
               )
-                return
+                return;
               const result = editarVersion(
                 opportunity.detalles,
                 editor,
                 hoy(),
                 new Date().toISOString(),
-              )
+              );
               void persist(result.editor, result.extra)
                 .then(() =>
                   toast.success(
                     result.nueva
                       ? `Versión ${result.editor.actual.version} en borrador. La versión ${version.version} se conserva íntegra.`
-                      : 'Borrador editable.',
+                      : "Borrador editable.",
                   ),
                 )
                 .catch((error: unknown) =>
-                  toast.error(errorText(error, 'No se pudo preparar la edición.')),
-                )
+                  toast.error(errorText(error, "No se pudo preparar la edición.")),
+                );
             }}
           >
             <Pencil className="mr-1 h-4 w-4" /> Editar
@@ -939,7 +947,7 @@ export function QuoteEditor({
             className="border-destructive/40 bg-destructive/5 text-destructive w-full rounded-md border px-3 py-2 text-sm"
             data-testid="quote-nif-required"
           >
-            Falta el NIF/DNI del cliente: es obligatorio para conformar el presupuesto.{' '}
+            Falta el NIF/DNI del cliente: es obligatorio para conformar el presupuesto.{" "}
             {opportunity.contactoId ? (
               <Link
                 to="/contactos/$id"
@@ -956,9 +964,9 @@ export function QuoteEditor({
             disabled={save.isPending || dirty || !hasNif}
             title={
               !hasNif
-                ? 'Falta el NIF/DNI del cliente'
+                ? "Falta el NIF/DNI del cliente"
                 : dirty
-                  ? 'Guarda el borrador antes de solicitar la revisión'
+                  ? "Guarda el borrador antes de solicitar la revisión"
                   : undefined
             }
             onClick={() => setRequesting(true)}
@@ -1002,7 +1010,7 @@ export function QuoteEditor({
           existente={
             cachedReviewTask
               ? {
-                  asignadoNombre: memberName(cachedReviewTask.asignadoId ?? ''),
+                  asignadoNombre: memberName(cachedReviewTask.asignadoId ?? ""),
                   venceEn: cachedReviewTask.venceEn,
                 }
               : null
@@ -1019,13 +1027,13 @@ export function QuoteEditor({
           failed={servicesQuery.isError}
           onClose={() => setCatalogOpen(false)}
           onAdd={(lines) => {
-            update((current) => ({ ...current, lineas: [...current.lineas, ...lines] }))
-            setCatalogOpen(false)
+            update((current) => ({ ...current, lineas: [...current.lineas, ...lines] }));
+            setCatalogOpen(false);
           }}
         />
       ) : null}
     </div>
-  )
+  );
 }
 
 function QuoteLine({
@@ -1034,12 +1042,12 @@ function QuoteLine({
   onChange,
   onRemove,
 }: {
-  line: LineaPresupuesto
-  disabled: boolean
-  onChange: (changes: Partial<LineaPresupuesto>) => void
-  onRemove: () => void
+  line: LineaPresupuesto;
+  disabled: boolean;
+  onChange: (changes: Partial<LineaPresupuesto>) => void;
+  onRemove: () => void;
 }) {
-  const lineTotals = totalesLinea(line)
+  const lineTotals = totalesLinea(line);
   return (
     <div className="space-y-2 rounded-md border p-3" data-testid="quote-line">
       <div className="grid gap-2 sm:grid-cols-[8rem_1fr_auto]">
@@ -1091,14 +1099,14 @@ function QuoteLine({
             disabled={disabled}
             defaultValue={formatoPrecio(line.precioCents)}
             onBlur={(event) => {
-              const cents = parseEuros(event.target.value)
+              const cents = parseEuros(event.target.value);
               if (cents === null) {
-                onChange({ precioInvalido: true })
-                toast.error('Importe no válido. Usa por ejemplo 1.800,00')
-                return
+                onChange({ precioInvalido: true });
+                toast.error("Importe no válido. Usa por ejemplo 1.800,00");
+                return;
               }
-              onChange({ precioCents: cents, precioInvalido: false, revisadoPrecioCero: false })
-              event.target.value = formatoPrecio(cents)
+              onChange({ precioCents: cents, precioInvalido: false, revisadoPrecioCero: false });
+              event.target.value = formatoPrecio(cents);
             }}
           />
         </div>
@@ -1108,9 +1116,9 @@ function QuoteLine({
             aria-label="IVA"
             className={selectClass}
             disabled={disabled}
-            value={line.ivaPct === null ? '' : String(line.ivaPct)}
+            value={line.ivaPct === null ? "" : String(line.ivaPct)}
             onChange={(event) =>
-              onChange({ ivaPct: event.target.value === '' ? null : Number(event.target.value) })
+              onChange({ ivaPct: event.target.value === "" ? null : Number(event.target.value) })
             }
           >
             <option value="">Decidir IVA…</option>
@@ -1147,5 +1155,5 @@ function QuoteLine({
         </label>
       ) : null}
     </div>
-  )
+  );
 }

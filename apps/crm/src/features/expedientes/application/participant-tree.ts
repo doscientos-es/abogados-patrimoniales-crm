@@ -3,42 +3,42 @@ import {
   PARTY_SIDES,
   SIDE_LABELS,
   type ParticipantSide,
-} from './participant-sides'
+} from "./participant-sides";
 
 // Proyección pura del árbol de intervinientes por bandos. No lee ni escribe datos.
 
 export type TreeInput = {
-  id: string
-  lado?: ParticipantSide | null | undefined
-  parteRepresentadaId?: string | null | undefined
-  remitidoAId?: string | null | undefined
-  titularId?: string | null | undefined
-  miembroId?: string | null | undefined
-  esPrincipal?: boolean | undefined
-  orden: number
-  creadoEn: string
-}
+  id: string;
+  lado?: ParticipantSide | null | undefined;
+  parteRepresentadaId?: string | null | undefined;
+  remitidoAId?: string | null | undefined;
+  titularId?: string | null | undefined;
+  miembroId?: string | null | undefined;
+  esPrincipal?: boolean | undefined;
+  orden: number;
+  creadoEn: string;
+};
 
 /** Un profesional de la parte (`professional`) o un contacto interno heredado (`contact`). */
-export type TreeChild<T> = { row: T; kind: 'professional' | 'contact'; contacts: T[] }
-export type TreeRoot<T> = { row: T; children: TreeChild<T>[] }
-export type TreeBranch<T> = { side: ParticipantSide; label: string; roots: TreeRoot<T>[] }
+export type TreeChild<T> = { row: T; kind: "professional" | "contact"; contacts: T[] };
+export type TreeRoot<T> = { row: T; children: TreeChild<T>[] };
+export type TreeBranch<T> = { side: ParticipantSide; label: string; roots: TreeRoot<T>[] };
 
 export type ParticipantTree<T> = {
-  branches: TreeBranch<T>[]
+  branches: TreeBranch<T>[];
   /** Vínculos anteriores sin bando: se muestran aparte hasta ubicarlos a mano. */
-  pending: TreeRoot<T>[]
+  pending: TreeRoot<T>[];
   /** Vínculos visibles en las cuatro ramas, con el principal una sola vez. */
-  total: number
-  pendingTotal: number
-}
+  total: number;
+  pendingTotal: number;
+};
 
 /** Desempate determinista: orden → creadoEn → id. */
 export function compareParticipants(a: TreeInput, b: TreeInput): number {
-  return a.orden - b.orden || a.creadoEn.localeCompare(b.creadoEn) || a.id.localeCompare(b.id)
+  return a.orden - b.orden || a.creadoEn.localeCompare(b.creadoEn) || a.id.localeCompare(b.id);
 }
 
-const sorted = <T extends TreeInput>(rows: readonly T[]) => [...rows].sort(compareParticipants)
+const sorted = <T extends TreeInput>(rows: readonly T[]) => [...rows].sort(compareParticipants);
 
 /** Vínculo heredado del contacto principal, anterior al esquema por bandos. */
 export function findPrincipalRow<T extends TreeInput & { contactoId: string | null; rol: string }>(
@@ -54,45 +54,45 @@ export function findPrincipalRow<T extends TreeInput & { contactoId: string | nu
         row.contactoId === principalContactId &&
         /cliente|principal/i.test(row.rol),
     )
-  )
+  );
 }
 
 /** Vínculos visibles bajo una raíz: ella, sus profesionales y sus contactos. */
 export const rootSize = <T>(root: TreeRoot<T>) =>
-  1 + root.children.reduce((sum, child) => sum + 1 + child.contacts.length, 0)
+  1 + root.children.reduce((sum, child) => sum + 1 + child.contacts.length, 0);
 
 export function buildParticipantTree<T extends TreeInput>(
   rows: readonly T[],
   principalRowId: string | null,
 ): ParticipantTree<T> {
-  const byId = new Map(rows.map((row) => [row.id, row]))
-  const contactsOf = (id: string) => sorted(rows.filter((row) => row.titularId === id))
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const contactsOf = (id: string) => sorted(rows.filter((row) => row.titularId === id));
   const sideOf = (row: T): ParticipantSide | null =>
     row.esPrincipal || row.id === principalRowId
-      ? 'ours'
-      : (row.lado ?? (row.miembroId && !row.titularId ? 'general' : null))
+      ? "ours"
+      : (row.lado ?? (row.miembroId && !row.titularId ? "general" : null));
   // Un vínculo con padre o titular que ya no existe vuelve a ser raíz en lugar de desaparecer.
   const isRoot = (row: T) =>
     !(row.titularId && byId.has(row.titularId)) &&
-    !(row.parteRepresentadaId && byId.has(row.parteRepresentadaId))
+    !(row.parteRepresentadaId && byId.has(row.parteRepresentadaId));
   const nodeOf = (row: T): TreeRoot<T> => ({
     row,
     children: [
       ...sorted(rows.filter((r) => r.parteRepresentadaId === row.id)).map(
         (child): TreeChild<T> => ({
           row: child,
-          kind: 'professional',
+          kind: "professional",
           contacts: contactsOf(child.id),
         }),
       ),
-      ...contactsOf(row.id).map((c): TreeChild<T> => ({ row: c, kind: 'contact', contacts: [] })),
+      ...contactsOf(row.id).map((c): TreeChild<T> => ({ row: c, kind: "contact", contacts: [] })),
     ],
-  })
+  });
 
-  const roots = rows.filter(isRoot)
+  const roots = rows.filter(isRoot);
   const principalFirst = (a: T, b: T) =>
     Number(b.id === principalRowId || Boolean(b.esPrincipal)) -
-      Number(a.id === principalRowId || Boolean(a.esPrincipal)) || compareParticipants(a, b)
+      Number(a.id === principalRowId || Boolean(a.esPrincipal)) || compareParticipants(a, b);
   const branches = PARTICIPANT_SIDES.map((side) => ({
     side,
     label: SIDE_LABELS[side],
@@ -100,23 +100,23 @@ export function buildParticipantTree<T extends TreeInput>(
       .filter((row) => sideOf(row) === side)
       .sort(principalFirst)
       .map(nodeOf),
-  }))
-  const pending = sorted(roots.filter((row) => sideOf(row) === null)).map(nodeOf)
+  }));
+  const pending = sorted(roots.filter((row) => sideOf(row) === null)).map(nodeOf);
   return {
     branches,
     pending,
     total: branches.reduce((sum, b) => sum + b.roots.reduce((s, root) => s + rootSize(root), 0), 0),
     pendingTotal: pending.reduce((sum, root) => sum + rootSize(root), 0),
-  }
+  };
 }
 
 /** Vínculo heredado «Causante»: ahora el causante vive en Datos del expediente. */
 export const isLegacyDeceased = (row: TreeInput & { rol: string; tipo?: string | undefined }) =>
-  !row.lado && !row.titularId && /causante/i.test(`${row.rol} ${row.tipo ?? ''}`)
+  !row.lado && !row.titularId && /causante/i.test(`${row.rol} ${row.tipo ?? ""}`);
 
 /** Flechas solo cuando hay un movimiento válido; un grupo de una sola fila no muestra ninguna. */
 export function movability(count: number, index: number) {
-  return { up: count > 1 && index > 0, down: count > 1 && index < count - 1 }
+  return { up: count > 1 && index > 0, down: count > 1 && index < count - 1 };
 }
 
 /** Partes de una rama a las que se puede colgar un profesional. */
@@ -125,9 +125,9 @@ export function partyOptions<T extends TreeInput>(
   side: ParticipantSide,
   excludeId?: string,
 ): T[] {
-  if (!PARTY_SIDES.includes(side)) return []
-  const branch = tree.branches.find((b) => b.side === side)
-  return (branch?.roots ?? []).map((root) => root.row).filter((row) => row.id !== excludeId)
+  if (!PARTY_SIDES.includes(side)) return [];
+  const branch = tree.branches.find((b) => b.side === side);
+  return (branch?.roots ?? []).map((root) => root.row).filter((row) => row.id !== excludeId);
 }
 
 /** Profesionales originales a los que otra parte puede remitir («mismo que…»). */
@@ -139,43 +139,43 @@ export function sharedCandidates<T extends TreeInput & { claveTipo?: string | nu
 ): T[] {
   return tree.branches
     .flatMap((branch) => branch.roots)
-    .flatMap((root) => root.children.filter((c) => c.kind === 'professional').map((c) => c.row))
+    .flatMap((root) => root.children.filter((c) => c.kind === "professional").map((c) => c.row))
     .filter(
       (row) =>
         row.claveTipo === roleKey &&
         !row.remitidoAId &&
         row.id !== excludeId &&
         row.parteRepresentadaId !== parentId,
-    )
+    );
 }
 
 export type RemovalImpact<T> = {
-  children: T[]
-  contacts: T[]
-  linked: T[]
+  children: T[];
+  contacts: T[];
+  linked: T[];
   /** Partes de la misma rama a las que se pueden trasladar los profesionales. */
-  destinations: T[]
-}
+  destinations: T[];
+};
 
 export function removalImpact<T extends TreeInput>(
   rows: readonly T[],
   tree: ParticipantTree<T>,
   target: T,
 ): RemovalImpact<T> {
-  const children = sorted(rows.filter((r) => r.parteRepresentadaId === target.id))
-  const contacts = sorted(rows.filter((r) => r.titularId === target.id))
-  const childIds = new Set(children.map((c) => c.id))
+  const children = sorted(rows.filter((r) => r.parteRepresentadaId === target.id));
+  const contacts = sorted(rows.filter((r) => r.titularId === target.id));
+  const childIds = new Set(children.map((c) => c.id));
   const linked = rows.filter(
     (r) => r.remitidoAId && (r.remitidoAId === target.id || childIds.has(r.remitidoAId)),
-  )
+  );
   const blocked = new Set(
     linked
       .filter((r) => r.remitidoAId && childIds.has(r.remitidoAId))
       .map((r) => r.parteRepresentadaId),
-  )
-  const side = target.lado
+  );
+  const side = target.lado;
   const destinations = side
     ? partyOptions(tree, side, target.id).filter((row) => !blocked.has(row.id))
-    : []
-  return { children, contacts, linked, destinations }
+    : [];
+  return { children, contacts, linked, destinations };
 }
