@@ -383,6 +383,7 @@ export function useAbrirExpedienteDesdeOnboarding(firmId: string | undefined) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['onboardings', firmId] })
       void queryClient.invalidateQueries({ queryKey: ['expedientes', firmId] })
+      void queryClient.invalidateQueries({ queryKey: ['tareas', firmId] })
     },
   })
 }
