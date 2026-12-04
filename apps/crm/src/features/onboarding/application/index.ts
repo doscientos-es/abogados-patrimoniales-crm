@@ -6,6 +6,8 @@ export {
   useCrearOnboarding,
   useEventosOnboarding,
   useOnboardings,
+  useManualVigente,
+  useRegistrarEntregaManual,
   useRegistrarComunicacionOnboarding,
   useTransicionarOnboarding,
   useTraspasoOnboarding,

@@ -44,6 +44,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
+import { renderClientManual } from '@/features/configuracion/application/client-manual'
 import { useContactos, type ContactoPersistido } from '@/features/contactos'
 import {
   useActualizarDetallesOportunidad,
@@ -81,6 +82,8 @@ import {
   useCrearOnboarding,
   useEventosOnboarding,
   useOnboardings,
+  useManualVigente,
+  useRegistrarEntregaManual,
   useRegistrarComunicacionOnboarding,
   useTransicionarOnboarding,
   useTraspasoOnboarding,
@@ -96,7 +99,7 @@ import {
 } from '@/features/onboarding/ui/payment-evidence'
 import { useCrearTarea } from '@/features/tareas'
 import { cn } from '@/lib/utils'
-import type { Json } from '@/shared/infrastructure/supabase'
+import type { ClientManualRow, Json } from '@/shared/infrastructure/supabase'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const contactName = (contacto: ContactoPersistido | undefined) =>
@@ -159,6 +162,7 @@ const onboardingEventLabel = (type: string, payload: Json) => {
     case_opened: 'Expediente abierto',
     handoff_requested: 'Traspaso preparado',
     handoff_signed: 'RECIBÍ firmado',
+    manual_delivery_recorded: 'Entrega del manual registrada',
     email_draft: 'Borrador de email registrado',
     phone_call: 'Llamada registrada',
   }
@@ -181,6 +185,8 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
   const actualizarAccion = useActualizarSiguienteAccion(firmId)
   const transicionar = useTransicionarOnboarding(firmId)
   const traspaso = useTraspasoOnboarding(firmId)
+  const manual = useManualVigente(firmId)
+  const entregarManual = useRegistrarEntregaManual(firmId)
   const comunicar = useRegistrarComunicacionOnboarding(firmId)
   const crearTarea = useCrearTarea(firmId)
   const abrirExpediente = useAbrirExpedienteDesdeOnboarding(firmId)
@@ -245,6 +251,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
     actualizarAccion.isPending ||
     transicionar.isPending ||
     traspaso.isPending ||
+    entregarManual.isPending ||
     abrirExpediente.isPending
 
   return (
@@ -463,6 +470,27 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
               }
               proximaReferencia={proximaReferencia}
               pending={isPending}
+              manualState={
+                manual.isError || eventos.isError
+                  ? 'error'
+                  : manual.isPending || eventos.isPending
+                    ? 'loading'
+                    : 'ready'
+              }
+              manual={manual.data ?? null}
+              onRetryManual={() => {
+                void manual.refetch()
+                void eventos.refetch()
+              }}
+              onRecordManual={(manualVersion, fecha, medio) =>
+                entregarManual.mutateAsync({
+                  onboardingId: item.id,
+                  onboardingVersion: item.version,
+                  manualVersion,
+                  fecha,
+                  medio,
+                })
+              }
               currentUserId={session.user?.id}
               canPrepareHandoff={
                 ['owner', 'admin'].includes(membership.data?.role ?? '') ||
@@ -566,6 +594,10 @@ export function OnboardingCard({
   onCommunication,
   onTask,
   onOpenCase,
+  manualState = 'ready',
+  manual,
+  onRetryManual,
+  onRecordManual,
   currentUserId,
   canPrepareHandoff,
   onPrepareHandoff,
@@ -574,6 +606,10 @@ export function OnboardingCard({
   proximaReferencia = null,
 }: {
   firmId?: string | undefined
+  manualState?: 'loading' | 'error' | 'ready'
+  manual?: ClientManualRow | null
+  onRetryManual?: () => void
+  onRecordManual?: (version: number, fecha: string, medio: string) => Promise<unknown>
   currentUserId?: string | undefined
   canPrepareHandoff?: boolean
   onPrepareHandoff?: (recipientId: string, note: string) => Promise<unknown>
@@ -629,12 +665,26 @@ export function OnboardingCard({
           ? `Inicio previsto: ${date(item.inicioProgramado)}`
           : `Finalizado: ${date(item.inicioRealizado)}`
   const needsHandoff = Boolean(item.pagoConfirmado && !item.expedienteId && !item.recibiFirmadoEn)
+  const manualDelivery = eventos.find((event) => event.tipo === 'manual_delivery_recorded')
+  const deliveryPayload = manualDelivery?.datos
+  const recordedManual =
+    deliveryPayload && typeof deliveryPayload === 'object' && !Array.isArray(deliveryPayload)
+      ? deliveryPayload
+      : null
+  const openPaidCase = Boolean(
+    item.pagoConfirmado &&
+    item.recibiFirmadoEn &&
+    manualState === 'ready' &&
+    (!manual || recordedManual),
+  )
   const nextStep = needsHandoff
     ? item.receptorTraspasoId
       ? 'Firmar RECIBÍ'
       : 'Preparar traspaso'
     : !item.expedienteId && item.recibiFirmadoEn
-      ? 'Abrir expediente'
+      ? manual && !recordedManual
+        ? 'Entregar manual del cliente'
+        : 'Abrir expediente'
       : item.siguienteAccion || PROXIMO_PASO[item.fase]
   return (
     <Card className="fase-tarjeta bg-card overflow-hidden shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
@@ -810,6 +860,51 @@ export function OnboardingCard({
             ) : null}
           </section>
         ) : null}
+        {!item.expedienteId && item.recibiFirmadoEn ? (
+          <section aria-label="Manual del cliente" className="space-y-2 border-t pt-2">
+            {manualState === 'loading' ? (
+              <p role="status" className="text-sm">
+                Comprobando manual…
+              </p>
+            ) : null}
+            {manualState === 'error' ? (
+              <>
+                <p role="alert" className="text-sm">
+                  No se pudo comprobar el manual o su entrega.
+                </p>
+                <Button type="button" variant="outline" onClick={onRetryManual}>
+                  Reintentar
+                </Button>
+              </>
+            ) : null}
+            {manualState === 'ready' && recordedManual ? (
+              <p className="text-sm">
+                Manual v
+                {typeof recordedManual['version'] === 'number' ? recordedManual['version'] : '—'}{' '}
+                entregado
+                {typeof recordedManual['delivered_on'] === 'string'
+                  ? ` el ${date(recordedManual['delivered_on'])}`
+                  : ''}
+                .
+              </p>
+            ) : null}
+            {manualState === 'ready' && manual && !recordedManual && onRecordManual ? (
+              <ClientManualDeliveryDialog
+                manual={manual}
+                item={item}
+                nombreCliente={contactName(contacto)}
+                nombreAbogado={responsableNombre ?? 'Abogado responsable'}
+                pending={pending}
+                onRecord={onRecordManual}
+              />
+            ) : null}
+            {manualState === 'ready' && !manual && !recordedManual ? (
+              <p className="text-muted-foreground text-sm">
+                El despacho no tiene un manual publicado.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
         {item.expedienteId ? (
           <Link
             to="/expedientes/$id"
@@ -819,7 +914,7 @@ export function OnboardingCard({
             <FolderOpen className="h-4 w-4" />
             Ver expediente
           </Link>
-        ) : item.pagoConfirmado && item.recibiFirmadoEn ? (
+        ) : openPaidCase ? (
           <OpenCaseDialog
             item={item}
             pending={pending}
@@ -1302,6 +1397,105 @@ function TaskDialog({
   )
 }
 
+function ClientManualDeliveryDialog({
+  manual,
+  item,
+  nombreCliente,
+  nombreAbogado,
+  pending,
+  onRecord,
+}: {
+  manual: ClientManualRow
+  item: OnboardingPersistido
+  nombreCliente: string
+  nombreAbogado: string
+  pending: boolean
+  onRecord: (version: number, fecha: string, medio: string) => Promise<unknown>
+}) {
+  const values = {
+    cliente: nombreCliente,
+    asunto: item.asunto,
+    referencia: item.referencia,
+    abogado_asignado: nombreAbogado,
+    telefono_despacho: manual.office_phone,
+    email_despacho: manual.office_email,
+  }
+  const title = renderClientManual(manual.title, values)
+  const body = renderClientManual(manual.body, values)
+  const currentDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(
+    new Date(),
+  )
+  const print = () => {
+    const target = window.open('', '_blank')
+    if (!target) {
+      toast.error('Permite ventanas emergentes para preparar el PDF.')
+      return
+    }
+    target.opener = null
+    const doc = target.document
+    doc.title = title
+    doc.documentElement.lang = 'es'
+    const style = doc.createElement('style')
+    style.textContent =
+      '@page{size:A4;margin:20mm}body{max-width:760px;margin:32px auto;padding:16px;font:16px/1.6 system-ui;color:#222}p{white-space:pre-wrap;overflow-wrap:anywhere}@media print{body{margin:0;padding:0}}'
+    const heading = doc.createElement('h1')
+    heading.textContent = title
+    const content = doc.createElement('p')
+    content.textContent = body
+    doc.head.append(style)
+    doc.body.replaceChildren(heading, content)
+    target.focus()
+    target.print()
+  }
+  return (
+    <SmallDialog
+      trigger={
+        <Button type="button" className="w-full">
+          Preparar entrega del manual
+        </Button>
+      }
+      title={`Entregar manual · v${manual.version}`}
+      primary="Registrar entrega"
+      pending={pending}
+      onSubmit={(form) =>
+        onRecord(manual.version, text(form, 'fechaManual'), text(form, 'medioManual'))
+      }
+    >
+      <div className="space-y-2">
+        <p className="text-sm font-semibold">1. Revisa el manual personalizado</p>
+        <details className="bg-muted/50 max-h-56 overflow-y-auto rounded-md border p-2 text-sm">
+          <summary className="cursor-pointer">Ver {title}</summary>
+          <p className="mt-2 break-words whitespace-pre-wrap">{body}</p>
+        </details>
+        <p className="text-sm font-semibold">2. Prepara el PDF y entrégalo por tu cuenta</p>
+        <Button type="button" variant="outline" onClick={print}>
+          Imprimir o guardar como PDF
+        </Button>
+        <p className="text-sm font-semibold">3. Registra cómo y cuándo lo entregaste</p>
+      </div>
+      <Field
+        select
+        required
+        label="Medio de entrega"
+        name="medioManual"
+        options={[
+          ['', 'Selecciona…'],
+          ['email', 'Correo'],
+          ['whatsapp', 'WhatsApp'],
+          ['presencial', 'En mano'],
+        ]}
+      />
+      <Field
+        type="date"
+        required
+        label="Fecha de entrega"
+        name="fechaManual"
+        defaultValue={currentDate}
+      />
+    </SmallDialog>
+  )
+}
+
 function OpenCaseDialog({
   item,
   pending,
@@ -1525,7 +1719,7 @@ function SmallDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>

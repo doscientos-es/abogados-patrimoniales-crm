@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   openCase: vi.fn().mockResolvedValue({ id: 'case-new' }),
   transition: vi.fn(),
   handoff: vi.fn().mockResolvedValue(undefined),
+  manual: null as unknown,
+  recordManual: vi.fn().mockResolvedValue(undefined),
   empty: () => ({ data: [], isLoading: false, isError: false }),
   mutation: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }))
@@ -62,6 +64,8 @@ vi.mock('@/features/onboarding/application', async (importOriginal) => ({
   useAbrirExpedienteDesdeOnboarding: () => ({ isPending: false, mutateAsync: mocks.openCase }),
   useActualizarSiguienteAccion: mocks.mutation,
   useCrearOnboarding: mocks.mutation,
+  useManualVigente: () => ({ ...mocks.empty(), data: mocks.manual, isPending: false }),
+  useRegistrarEntregaManual: () => ({ isPending: false, mutateAsync: mocks.recordManual }),
   useTraspasoOnboarding: () => ({ isPending: false, mutateAsync: mocks.handoff }),
   useRegistrarComunicacionOnboarding: mocks.mutation,
   useTransicionarOnboarding: () => ({ isPending: false, mutateAsync: mocks.transition }),
@@ -89,6 +93,7 @@ const item = {
 }
 
 afterEach(() => {
+  mocks.manual = null
   cleanup()
   mocks.onboardings = []
   mocks.leads = []
@@ -190,6 +195,42 @@ describe('enlace directo a onboarding', () => {
         action: 'sign',
         onboardingId: 'onboarding-1',
         version: 1,
+      }),
+    )
+  })
+
+  it('pide registrar la entrega antes de abrir cuando existe un manual publicado', async () => {
+    mocks.manual = {
+      version: 3,
+      title: 'Bienvenida {referencia}',
+      body: 'Tu asunto: {asunto}',
+      office_phone: '',
+      office_email: '',
+    }
+    mocks.onboardings = [
+      {
+        ...item,
+        expedienteId: null,
+        fase: 'payment',
+        receptorTraspasoId: 'user-1',
+        recibiFirmadoEn: '2026-11-25T18:00:00Z',
+      },
+    ]
+    render(<OnboardingPage abrir="onboarding-1" />)
+    expect(screen.queryByRole('button', { name: 'Abrir expediente' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Preparar entrega del manual' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText('Ver Bienvenida ONB-1')).toBeTruthy()
+    fireEvent.change(dialog.getByLabelText(/Medio de entrega/), { target: { value: 'email' } })
+    fireEvent.change(dialog.getByLabelText(/Fecha de entrega/), { target: { value: '2026-11-26' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Registrar entrega' }))
+    await waitFor(() =>
+      expect(mocks.recordManual).toHaveBeenCalledWith({
+        onboardingId: 'onboarding-1',
+        onboardingVersion: 1,
+        manualVersion: 3,
+        fecha: '2026-11-26',
+        medio: 'email',
       }),
     )
   })

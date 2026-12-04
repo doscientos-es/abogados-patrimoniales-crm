@@ -874,6 +874,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      crm_record_client_manual_delivery: {
+        Args: {
+          target_onboarding_id: string
+          target_expected_version: number
+          manual_version: number
+          delivered_on: string
+          delivery_channel: string
+        }
+        Returns: OnboardingRow
+      }
       crm_publish_client_manual: {
         Args: {
           target_firm_id: string
