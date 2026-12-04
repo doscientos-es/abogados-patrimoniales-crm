@@ -55,6 +55,10 @@ begin
   select * into onboarding from public.crm_confirm_onboarding_receipt(
     onboarding.id, onboarding.version, 100, current_date, 'transfer', ''
   );
+  select * into onboarding from public.crm_request_onboarding_handoff(
+    onboarding.id, onboarding.version, actor, ''
+  );
+  select * into onboarding from public.crm_sign_onboarding_handoff(onboarding.id, onboarding.version);
   select * into opened from public.crm_open_onboarding_case(
     onboarding.id, onboarding.version, 'Test', '', '', 'extrajudicial', 'medium', actor, 'Test', 'Test'
   );

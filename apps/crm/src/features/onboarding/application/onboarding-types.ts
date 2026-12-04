@@ -30,6 +30,8 @@ export type OnboardingPersistido = {
   inicioProgramado: string | null
   inicioRealizado: string | null
   responsableId: string | null
+  receptorTraspasoId?: string | null
+  recibiFirmadoEn?: string | null
   siguienteAccion: string
   modalidad: ModalidadInicio
   version: number

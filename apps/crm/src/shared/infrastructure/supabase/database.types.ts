@@ -881,6 +881,22 @@ export type Database = {
         }
         Returns: undefined
       }
+      crm_request_onboarding_handoff: {
+        Args: {
+          target_onboarding_id: string
+          target_expected_version: number
+          recipient_id: string
+          handoff_note: string
+        }
+        Returns: OnboardingRow
+      }
+      crm_sign_onboarding_handoff: {
+        Args: {
+          target_onboarding_id: string
+          target_expected_version: number
+        }
+        Returns: OnboardingRow
+      }
       crm_open_onboarding_case: {
         Args: {
           target_onboarding_id: string
@@ -2007,6 +2023,9 @@ export type OnboardingRow = {
   formal_start_scheduled_at: string | null
   formal_start_completed_at: string | null
   assigned_to: string | null
+  handoff_recipient_id: string | null
+  handoff_requested_at: string | null
+  handoff_signed_at: string | null
   next_action: string
   engagement_mode: OnboardingEngagementMode
   details: Json
@@ -2019,7 +2038,15 @@ export type OnboardingRow = {
 
 export type OnboardingInsert = Omit<
   OnboardingRow,
-  'id' | 'version' | 'created_by' | 'updated_by' | 'created_at' | 'updated_at'
+  | 'id'
+  | 'version'
+  | 'created_by'
+  | 'updated_by'
+  | 'created_at'
+  | 'updated_at'
+  | 'handoff_recipient_id'
+  | 'handoff_requested_at'
+  | 'handoff_signed_at'
 > & {
   phase_changed_on?: string
   quote_reference?: string | null

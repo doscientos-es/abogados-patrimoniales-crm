@@ -30,6 +30,8 @@ const onboardingFromRow = (row: OnboardingRow): OnboardingPersistido => ({
   inicioProgramado: row.formal_start_scheduled_at,
   inicioRealizado: row.formal_start_completed_at,
   responsableId: row.assigned_to,
+  receptorTraspasoId: row.handoff_recipient_id ?? null,
+  recibiFirmadoEn: row.handoff_signed_at ?? null,
   siguienteAccion: row.next_action,
   modalidad: row.engagement_mode,
   version: row.version,
@@ -262,6 +264,41 @@ export function useRegistrarComunicacionOnboarding(firmId: string | undefined) {
       if (error) throw error
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['onboardings', firmId] }),
+  })
+}
+
+export function useTraspasoOnboarding(firmId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (
+      input: { onboardingId: string; version: number } & (
+        | { action: 'request'; recipientId: string; note: string }
+        | { action: 'sign' }
+      ),
+    ) => {
+      const client = getSupabaseBrowserClient()
+      if (!client || !firmId) throw new Error('No hay un despacho activo.')
+      const args = {
+        target_onboarding_id: input.onboardingId,
+        target_expected_version: input.version,
+      }
+      const result =
+        input.action === 'request'
+          ? await client.rpc('crm_request_onboarding_handoff', {
+              ...args,
+              recipient_id: input.recipientId,
+              handoff_note: input.note,
+            })
+          : await client.rpc('crm_sign_onboarding_handoff', args)
+      if (result.error) throw new Error(result.error.message)
+      return onboardingFromRow(result.data)
+    },
+    onSuccess: (item) => {
+      if (!firmId) return
+      updateCache(queryClient, firmId, item)
+      void queryClient.invalidateQueries({ queryKey: ['onboardings', firmId] })
+      void queryClient.invalidateQueries({ queryKey: ['onboarding-events', firmId] })
+    },
   })
 }
 
