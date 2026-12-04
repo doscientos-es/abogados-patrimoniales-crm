@@ -74,7 +74,7 @@ export function PipelineBoard({
         Arrastra un Lead a una fase anterior o siguiente permitida. Usa la ficha del Lead para
         cerrarlo.
       </p>
-      <div className="auto-cols-72 grid min-w-max grid-flow-col gap-4">
+      <div className="grid min-w-max auto-cols-72 grid-flow-col gap-4">
         {OPPORTUNITY_STAGES.map((stage) => {
           const items = oportunidades.filter((oportunidad) => oportunidad.fase === stage)
           return (

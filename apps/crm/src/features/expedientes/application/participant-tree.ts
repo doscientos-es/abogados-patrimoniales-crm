@@ -66,30 +66,40 @@ export function buildParticipantTree<T extends TreeInput>(
   principalRowId: string | null,
 ): ParticipantTree<T> {
   const byId = new Map(rows.map((row) => [row.id, row]))
-  const contactsOf = (id: string) => sorted(rows.filter((row) => row.titularId === id))
+  const contacts = new Map<string, T[]>()
+  const professionals = new Map<string, T[]>()
+  const roots: T[] = []
   const sideOf = (row: T): ParticipantSide | null =>
     row.esPrincipal || row.id === principalRowId
       ? 'ours'
       : (row.lado ?? (row.miembroId && !row.titularId ? 'general' : null))
-  // Un vínculo con padre o titular que ya no existe vuelve a ser raíz en lugar de desaparecer.
-  const isRoot = (row: T) =>
-    !(row.titularId && byId.has(row.titularId)) &&
-    !(row.parteRepresentadaId && byId.has(row.parteRepresentadaId))
+  for (const row of sorted(rows)) {
+    const parent = row.parteRepresentadaId ?? row.titularId
+    if (!parent || !byId.has(parent)) {
+      roots.push(row)
+      continue
+    }
+    const group = row.parteRepresentadaId ? professionals : contacts
+    const siblings = group.get(parent) ?? []
+    siblings.push(row)
+    group.set(parent, siblings)
+  }
   const nodeOf = (row: T): TreeRoot<T> => ({
     row,
     children: [
-      ...sorted(rows.filter((r) => r.parteRepresentadaId === row.id)).map(
-        (child): TreeChild<T> => ({
-          row: child,
-          kind: 'professional',
-          contacts: contactsOf(child.id),
-        }),
-      ),
-      ...contactsOf(row.id).map((c): TreeChild<T> => ({ row: c, kind: 'contact', contacts: [] })),
+      ...(professionals.get(row.id) ?? []).map((child): TreeChild<T> => ({
+        row: child,
+        kind: 'professional',
+        contacts: contacts.get(child.id) ?? [],
+      })),
+      ...(contacts.get(row.id) ?? []).map((child): TreeChild<T> => ({
+        row: child,
+        kind: 'contact',
+        contacts: [],
+      })),
     ],
   })
 
-  const roots = rows.filter(isRoot)
   const principalFirst = (a: T, b: T) =>
     Number(b.id === principalRowId || Boolean(b.esPrincipal)) -
       Number(a.id === principalRowId || Boolean(a.esPrincipal)) || compareParticipants(a, b)
@@ -112,7 +122,9 @@ export function buildParticipantTree<T extends TreeInput>(
 
 /** Vínculo heredado «Causante»: ahora el causante vive en Datos del expediente. */
 export const isLegacyDeceased = (row: TreeInput & { rol: string; tipo?: string | undefined }) =>
-  !row.lado && !row.titularId && /causante/i.test(`${row.rol} ${row.tipo ?? ''}`)
+  !row.lado &&
+  !row.titularId &&
+  [row.rol, row.tipo].some((role) => role?.trim().toLowerCase() === 'causante')
 
 /** Flechas solo cuando hay un movimiento válido; un grupo de una sola fila no muestra ninguna. */
 export function movability(count: number, index: number) {
@@ -153,6 +165,8 @@ export type RemovalImpact<T> = {
   children: T[]
   contacts: T[]
   linked: T[]
+  /** Contactos que solo se retiran si también se retiran sus profesionales. */
+  contactsOfProfessionals: T[]
   /** Partes de la misma rama a las que se pueden trasladar los profesionales. */
   destinations: T[]
 }
@@ -177,5 +191,9 @@ export function removalImpact<T extends TreeInput>(
   const destinations = side
     ? partyOptions(tree, side, target.id).filter((row) => !blocked.has(row.id))
     : []
-  return { children, contacts, linked, destinations }
+  const retiredProfessionals = new Set([...childIds, ...linked.map((row) => row.id)])
+  const contactsOfProfessionals = sorted(
+    rows.filter((row) => row.titularId && retiredProfessionals.has(row.titularId)),
+  )
+  return { children, contacts, linked, destinations, contactsOfProfessionals }
 }

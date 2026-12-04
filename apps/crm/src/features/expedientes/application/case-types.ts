@@ -120,6 +120,7 @@ export type ActualizarExpedienteInput = Omit<
 > & {
   id: string
   versionEsperada: number
+  causante?: { contactoId: string | null; fecha: string | null }
   estadoGeneral: string
   fase: string
   estadoOperativo: string

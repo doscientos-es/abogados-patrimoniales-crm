@@ -100,3 +100,16 @@ export function useQuitarInstanciaJudicial(firmId: string | undefined) {
     },
   )
 }
+
+export function useMarcarInstanciaActual(firmId: string | undefined) {
+  return useInstanceMutation(
+    firmId,
+    async (client, input: { expedienteId: string; instanciaId: string }) => {
+      const { error } = await client.rpc('crm_set_current_judicial_instance', {
+        target_case_id: input.expedienteId,
+        target_instance_id: input.instanciaId,
+      })
+      if (error) throw error
+    },
+  )
+}

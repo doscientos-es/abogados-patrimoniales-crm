@@ -1,6 +1,5 @@
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -23,6 +22,7 @@ import {
   type GuardarInstanciaInput,
   type InstanciaJudicial,
 } from '@/features/expedientes/application/judicial-instances'
+import { errorMessage } from '@/shared/lib/error-message'
 
 const selectClass =
   'border-input bg-background h-9 w-full rounded-md border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -53,6 +53,7 @@ export function CaseJudicialInstanceDialog({
   const [reference, setReference] = useState('')
   const [nig, setNig] = useState('')
   const [makeCurrent, setMakeCurrent] = useState(false)
+  const [failure, setFailure] = useState('')
 
   useEffect(() => {
     if (!open) return
@@ -62,6 +63,7 @@ export function CaseJudicialInstanceDialog({
     setReference(editing?.referenciaProcedimiento ?? '')
     setNig(editing?.nig ?? '')
     setMakeCurrent(false)
+    setFailure('')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
@@ -71,6 +73,7 @@ export function CaseJudicialInstanceDialog({
   )
   const phases = Array.from(new Set<string>([...JUDICIAL_PHASES, fase]))
   const submit = async () => {
+    setFailure('')
     try {
       await onSubmit({
         juzgadoId: court?.id ?? null,
@@ -81,12 +84,12 @@ export function CaseJudicialInstanceDialog({
       })
       onClose()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo guardar la instancia.')
+      setFailure(errorMessage(error, 'No se pudo guardar la instancia.'))
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog open={open} onOpenChange={(next) => !next && !pending && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{editing ? 'Editar instancia' : 'Añadir instancia'}</DialogTitle>
@@ -126,6 +129,7 @@ export function CaseJudicialInstanceDialog({
                   />
                   <Input
                     id="inst-court"
+                    aria-controls="inst-court-results"
                     className="!pl-10"
                     placeholder="Buscar por denominación, denominación anterior o código"
                     value={query}
@@ -133,15 +137,21 @@ export function CaseJudicialInstanceDialog({
                   />
                 </div>
                 {query.trim() ? (
-                  <div className="max-h-56 overflow-y-auto rounded-md border">
+                  <div
+                    id="inst-court-results"
+                    className="max-h-56 overflow-y-auto rounded-md border"
+                  >
                     {results.map((c) => (
                       <button
                         key={c.id}
                         type="button"
-                        className="hover:bg-muted block w-full border-b px-3 py-2 text-left text-sm last:border-b-0"
+                        className="hover:bg-muted focus-visible:bg-muted focus-visible:outline-ring block w-full border-b px-3 py-2 text-left text-sm last:border-b-0"
                         onClick={() => setCourt(c)}
                       >
                         <span className="font-medium">{c.nombre}</span>
+                        <span className="text-muted-foreground block text-xs">
+                          {[c.partido, c.territorio, c.codigo].filter(Boolean).join(' · ')}
+                        </span>
                         {c.nombreAnterior ? (
                           <span className="text-foreground/70 block text-xs">
                             Antes: {c.nombreAnterior}
@@ -188,12 +198,17 @@ export function CaseJudicialInstanceDialog({
             </label>
           ) : null}
         </div>
+        {failure ? (
+          <p role="alert" className="text-destructive text-sm">
+            {failure}
+          </p>
+        ) : null}
         <DialogFooter className="border-t-0">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" disabled={pending} onClick={onClose}>
             Cancelar
           </Button>
           <Button disabled={pending || !fase.trim()} onClick={() => void submit()}>
-            Guardar
+            {pending ? 'Guardando…' : 'Guardar'}
           </Button>
         </DialogFooter>
       </DialogContent>

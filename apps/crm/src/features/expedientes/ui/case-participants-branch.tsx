@@ -48,21 +48,21 @@ export function ParticipantLine({
 }) {
   return (
     <div className="min-w-0">
-      <p className="truncate text-sm">
+      <p className="text-sm break-words">
         <span className="text-muted-foreground">{row.tipoResuelto}</span>
         <span className="text-muted-foreground"> · </span>
         <span className="font-medium">{nameOf(row)}</span>
         {row.ref ? <span className="text-muted-foreground"> · Ref. {row.ref}</span> : null}
         {principal ? (
-          <Badge variant="secondary" className="ml-2 align-middle text-[10px]">
+          <Badge variant="secondary" className="ml-2 align-middle text-xs">
             Contacto principal
           </Badge>
         ) : null}
       </p>
       {row.descripcion ? (
-        <p className="text-muted-foreground truncate text-xs">{row.descripcion}</p>
+        <p className="text-muted-foreground text-xs break-words">{row.descripcion}</p>
       ) : null}
-      {note ? <p className="text-muted-foreground truncate text-xs">{note}</p> : null}
+      {note ? <p className="text-muted-foreground text-xs break-words">{note}</p> : null}
     </div>
   )
 }
@@ -76,7 +76,10 @@ function RowBox({ children }: { children: ReactNode }) {
 }
 
 const Branchline = () => (
-  <span className="border-border absolute top-4 left-0 w-3 border-t border-dotted" />
+  <span
+    aria-hidden="true"
+    className="border-border absolute top-4 left-0 w-3 border-t border-dotted"
+  />
 )
 
 function ChildRows({ nodes, render }: { nodes: TreeChild<Row>[]; render: RenderProps }) {

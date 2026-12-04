@@ -156,7 +156,7 @@ export function CaseParticipantsTree(props: CaseParticipantsTreeProps) {
 
   /** Convierte el principal virtual en una intervención real (idempotente en servidor). */
   const materialise = async (r: Row): Promise<Row> => {
-    if (!r.virtual) return r
+    if (!r.virtual && (!isPrincipal(r) || r.esPrincipal)) return r
     const id = await props.onEnsurePrincipal({
       expedienteId,
       nombrePrincipal: displayName(r),
@@ -218,7 +218,7 @@ export function CaseParticipantsTree(props: CaseParticipantsTreeProps) {
       return
     }
     if (!values.lado) throw new Error('Selecciona la rama del interviniente.')
-    const virtualParent = Boolean(values.padreId?.startsWith(VIRTUAL_PREFIX))
+    const isPrincipalParent = Boolean(values.padreId && values.padreId === principalRow?.id)
     const target = dialog.mode === 'edit' ? await materialise(dialog.row) : null
     await props.onSaveParticipant({
       expedienteId,
@@ -231,8 +231,8 @@ export function CaseParticipantsTree(props: CaseParticipantsTreeProps) {
       nombre,
       ref: values.ref,
       descripcion: values.descripcion,
-      padreId: virtualParent ? null : (values.padreId ?? null),
-      colgarDelPrincipal: virtualParent,
+      padreId: isPrincipalParent ? null : (values.padreId ?? null),
+      colgarDelPrincipal: isPrincipalParent,
       remitidoAId: values.remitidoAId ?? null,
       nombrePrincipal: clienteNombre,
     })
@@ -274,7 +274,16 @@ export function CaseParticipantsTree(props: CaseParticipantsTreeProps) {
   ) => {
     if (!removing) return
     try {
-      await props.onRemoveParticipant({ expedienteId, participanteId: removing.id, ...choice })
+      const destination = choice.destinoPadreId
+        ? rows.find((row) => row.id === choice.destinoPadreId)
+        : undefined
+      const parent = destination ? await materialise(destination) : null
+      await props.onRemoveParticipant({
+        expedienteId,
+        participanteId: removing.id,
+        ...choice,
+        destinoPadreId: parent?.id ?? choice.destinoPadreId,
+      })
       toast.success('Quitado del expediente. La persona sigue en Contactos.')
       setRemoving(null)
     } catch (error) {
@@ -339,7 +348,7 @@ export function CaseParticipantsTree(props: CaseParticipantsTreeProps) {
             <Briefcase className="size-4" />
           </IconAction>
         ) : null}
-        {ctx.kind === 'root' ? (
+        {ctx.kind !== 'contact' ? (
           <IconAction
             label="Añadir contacto"
             onClick={() => setDialog({ mode: 'contact', titular: r })}

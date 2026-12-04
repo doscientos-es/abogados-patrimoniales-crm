@@ -4,12 +4,21 @@ import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { courtLabel, type CourtOption } from '@/features/configuracion/application/judicial-courts'
 import {
   sortInstances,
   type GuardarInstanciaInput,
   type InstanciaJudicial,
 } from '@/features/expedientes/application/judicial-instances'
+import { errorMessage } from '@/shared/lib/error-message'
 
 import { CaseJudicialInstanceDialog } from './case-judicial-instance-dialog'
 import { IconAction } from './case-participants-groups'
@@ -21,12 +30,14 @@ export function CaseJudicialBlock({
   juzgados,
   pending,
   onSave,
+  onMakeCurrent,
   onRemove,
 }: {
   expedienteId: string
   instancias: InstanciaJudicial[]
   juzgados: CourtOption[]
   pending: boolean
+  onMakeCurrent: (id: string) => Promise<unknown>
   onSave: (input: GuardarInstanciaInput) => Promise<unknown>
   onRemove: (input: {
     expedienteId: string
@@ -46,13 +57,15 @@ export function CaseJudicialBlock({
     try {
       await action()
       toast.success(success)
+      return true
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo completar la acción.')
+      toast.error(errorMessage(error, 'No se pudo completar la acción.'))
+      return false
     }
   }
   const confirmRemove = async () => {
     if (!removing) return
-    await run(
+    const removed = await run(
       () =>
         onRemove({
           expedienteId,
@@ -61,8 +74,7 @@ export function CaseJudicialBlock({
         }),
       'Instancia retirada. Se conserva en el histórico.',
     )
-    setRemoving(null)
-    setReplacement('')
+    if (removed) setRemoving(null)
   }
 
   return (
@@ -72,7 +84,7 @@ export function CaseJudicialBlock({
           Instancias judiciales
           <span className="text-muted-foreground ml-2 text-sm font-normal">{sorted.length}</span>
         </h2>
-        <Button size="sm" onClick={() => setDialog({ editing: null })}>
+        <Button size="sm" disabled={pending} onClick={() => setDialog({ editing: null })}>
           <Plus className="size-4" /> Añadir instancia
         </Button>
       </div>
@@ -95,6 +107,11 @@ export function CaseJudicialBlock({
                     {instance.vigente ? <Badge variant="secondary">Actual</Badge> : null}
                   </p>
                   <p className="text-muted-foreground break-words">{courtLabel(court)}</p>
+                  {court?.nombreAnterior ? (
+                    <p className="text-muted-foreground text-xs break-words">
+                      Antes: {court.nombreAnterior}
+                    </p>
+                  ) : null}
                   {detail.length ? (
                     <p className="text-muted-foreground text-xs">{detail.join(' · ')}</p>
                   ) : null}
@@ -105,19 +122,7 @@ export function CaseJudicialBlock({
                       label="Marcar como actual"
                       disabled={pending}
                       onClick={() =>
-                        void run(
-                          () =>
-                            onSave({
-                              expedienteId,
-                              instanciaId: instance.id,
-                              juzgadoId: instance.juzgadoId,
-                              fase: instance.fase,
-                              referenciaProcedimiento: instance.referenciaProcedimiento,
-                              nig: instance.nig,
-                              hacerVigente: true,
-                            }),
-                          'Instancia actual actualizada.',
-                        )
+                        void run(() => onMakeCurrent(instance.id), 'Instancia actual actualizada.')
                       }
                     >
                       <Star className="size-4" />
@@ -125,11 +130,19 @@ export function CaseJudicialBlock({
                   ) : null}
                   <IconAction
                     label="Editar instancia"
+                    disabled={pending}
                     onClick={() => setDialog({ editing: instance })}
                   >
                     <Pencil className="size-4" />
                   </IconAction>
-                  <IconAction label="Quitar instancia" onClick={() => setRemoving(instance)}>
+                  <IconAction
+                    label="Quitar instancia"
+                    disabled={pending}
+                    onClick={() => {
+                      setReplacement('')
+                      setRemoving(instance)
+                    }}
+                  >
                     <X className="size-4" />
                   </IconAction>
                 </div>
@@ -156,20 +169,29 @@ export function CaseJudicialBlock({
         }}
       />
 
-      {removing ? (
-        <div
-          role="alertdialog"
-          aria-label="Quitar instancia"
-          className="bg-card grid gap-2 rounded-lg border p-3 text-sm"
-        >
-          <p className="font-medium">¿Quitar la instancia «{removing.fase}»?</p>
+      <Dialog
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open && !pending) setRemoving(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>¿Quitar la instancia «{removing?.fase}»?</DialogTitle>
+            <DialogDescription>
+              {needsReplacement
+                ? 'Es la instancia actual. Elige cuál ocupará su lugar.'
+                : 'Dejará de aparecer en el resumen y se conservará en el historial.'}
+            </DialogDescription>
+          </DialogHeader>
           {needsReplacement ? (
-            <label className="grid gap-1">
-              <span>Es la actual. Elige cuál pasa a ser la actual:</span>
+            <label className="grid gap-1 text-sm">
+              Nueva instancia actual
               <select
                 className="border-input bg-background h-9 rounded-md border px-3"
                 value={replacement}
                 onChange={(e) => setReplacement(e.target.value)}
+                disabled={pending}
               >
                 <option value="">Selecciona…</option>
                 {others.map((i) => (
@@ -180,23 +202,21 @@ export function CaseJudicialBlock({
                 ))}
               </select>
             </label>
-          ) : !others.length ? (
-            <p className="text-muted-foreground">Es la última instancia del expediente.</p>
           ) : null}
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setRemoving(null)}>
+          <DialogFooter>
+            <Button variant="outline" disabled={pending} onClick={() => setRemoving(null)}>
               Cancelar
             </Button>
             <Button
-              size="sm"
+              variant="destructive"
               disabled={pending || (needsReplacement && !replacement)}
               onClick={() => void confirmRemove()}
             >
-              Quitar
+              {pending ? 'Quitando…' : 'Quitar instancia'}
             </Button>
-          </div>
-        </div>
-      ) : null}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

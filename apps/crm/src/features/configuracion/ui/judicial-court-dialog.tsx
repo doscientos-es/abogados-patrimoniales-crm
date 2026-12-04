@@ -12,8 +12,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useGuardarJuzgado } from '@/features/configuracion'
 import type { CourtInput, CourtOption } from '@/features/configuracion/application/judicial-courts'
-import { useGuardarJuzgado } from '@/features/configuracion/infrastructure/judicial-courts'
 
 const empty: CourtInput = {
   codigo: '',

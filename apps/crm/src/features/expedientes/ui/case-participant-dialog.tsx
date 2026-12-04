@@ -143,6 +143,7 @@ export function CaseParticipantDialog({
   const [creating, setCreating] = useState(false)
   const [nuevo, setNuevo] = useState(emptyPerson)
   const [ref, setRef] = useState('')
+  const [description, setDescription] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmedPhones, setConfirmedPhones] = useState<string[]>([])
   const phoneCandidates = useContactPhoneCandidates(open && creating ? firmId : undefined)
@@ -184,6 +185,7 @@ export function CaseParticipantDialog({
     setSelected(contactos.find((c) => c.id === initial?.contactoId) ?? null)
     setMiembroId(initial?.miembroId ?? '')
     setRef(initial?.ref ?? '')
+    setDescription(initial?.descripcion ?? '')
     setQuery('')
     setCreating(false)
     setNuevo(emptyPerson)
@@ -245,7 +247,7 @@ export function CaseParticipantDialog({
           contacto: null,
           miembro,
           ref,
-          descripcion: initial?.descripcion ?? '',
+          descripcion: description,
           ...treeValues(),
         })
       } else if (usesShared) {
@@ -254,7 +256,7 @@ export function CaseParticipantDialog({
           contacto: null,
           miembro: null,
           ref,
-          descripcion: initial?.descripcion ?? '',
+          descripcion: description,
           ...treeValues(),
         })
       } else {
@@ -298,7 +300,7 @@ export function CaseParticipantDialog({
           contacto,
           miembro: null,
           ref,
-          descripcion: initial?.descripcion ?? '',
+          descripcion: description,
           ...treeValues(),
         })
       }
@@ -376,7 +378,10 @@ export function CaseParticipantDialog({
               id="p-tipo"
               className={selectClass}
               value={tipo}
-              onChange={(e) => setTipo(e.target.value)}
+              onChange={(e) => {
+                setTipo(e.target.value)
+                setSharedId('')
+              }}
             >
               {options.map((option) => (
                 <option key={option}>{option}</option>
@@ -683,6 +688,18 @@ export function CaseParticipantDialog({
               onChange={(e) => setRef(e.target.value)}
             />
           </div>
+          {tree ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="p-description">Descripción (opcional)</Label>
+              <textarea
+                id="p-description"
+                className="border-input bg-background rounded-md border px-3 py-2 text-sm"
+                rows={2}
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+            </div>
+          ) : null}
         </div>
         <DialogFooter className="border-t-0">
           <Button variant="outline" onClick={() => onOpenChange(false)}>

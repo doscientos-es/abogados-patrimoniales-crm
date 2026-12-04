@@ -74,3 +74,12 @@ En Resumen, mostrar este bloque encima de Intervinientes **solo** cuando `expedi
    - Expediente anterior sin ramas, con causante y contactos subordinados, sigue mostrando todos los vínculos hasta reclasificación explícita. Conversión Lead → expediente no pierde intervinientes ni afecta revisión de conflictos. Causante trasladado aparece solo en Datos; expediente extrajudicial no muestra instancias.
    - Dos instancias, cambiar la actual y recargar; dos cambios simultáneos nunca dejan dos actuales. Buscar por nombre anterior, conservar código de 9/10 dígitos y mostrar un órgano dado de baja en un expediente que ya lo usa. Alta manual fuera de Euskadi y segunda importación sin duplicados.
    - RLS: miembro asignado, miembro no asignado, otro despacho, anónimo y admin de catálogo; impedir enlaces cruzados de contacto/padre/remisión/juzgado. Ampliar [matriz SQL](../supabase/tests/rls_multi_firm_matrix.sql), `participant-groups.test.ts`, `case-detail.test.tsx` y tests del adaptador Lead. Ejecutar `pnpm check` y hacer un recorrido de Resumen y Configuración en navegador con datos ficticios.
+
+## Estado en Nuestro
+
+La primera implementación de `main` cubre el árbol por bandos, los vínculos a profesionales,
+el traslado manual de causantes, las instancias judiciales y el catálogo de Justizia. La segunda
+migración, `20261204170000_case_relations_integrity.sql`, completa la validación de relaciones
+y permite cambiar la instancia actual sin sobrescribir los campos editables. Aplicar las migraciones
+en orden en el Supabase **de Nuestro** antes del despliegue. Ninguna escribe en el Sandbox
+de Igor ni reubica automáticamente vínculos históricos.

@@ -49,9 +49,12 @@ export function CaseParticipantRemovalDialog<T extends Person>({
 
   const hasChildren = impact.children.length > 0
   const canMove = hasChildren && impact.destinations.length > 0
+  const linkedToRetire = strategy === 'move' ? [] : impact.linked
+  const contactsToRetire =
+    strategy === 'move' ? impact.contacts : [...impact.contacts, ...impact.contactsOfProfessionals]
   const blocked =
     (strategy === 'move' && hasChildren && !destination) ||
-    (impact.linked.length > 0 && !retireLinked)
+    (linkedToRetire.length > 0 && !retireLinked)
 
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onCancel()}>
@@ -109,12 +112,12 @@ export function CaseParticipantRemovalDialog<T extends Person>({
             ) : null}
           </fieldset>
         ) : null}
-        {impact.contacts.length ? (
+        {contactsToRetire.length ? (
           <p className="text-muted-foreground text-sm">
-            También se retiran sus contactos asociados: {impact.contacts.map(nameOf).join(', ')}.
+            También se retiran sus contactos asociados: {contactsToRetire.map(nameOf).join(', ')}.
           </p>
         ) : null}
-        {impact.linked.length ? (
+        {linkedToRetire.length ? (
           <label className="border-warning/40 bg-warning/10 flex items-start gap-2 rounded-md border p-2 text-sm">
             <input
               type="checkbox"
@@ -123,7 +126,7 @@ export function CaseParticipantRemovalDialog<T extends Person>({
               onChange={(event) => setRetireLinked(event.target.checked)}
             />
             <span>
-              Hay vínculos remitidos a este profesional ({impact.linked.map(nameOf).join(', ')}).
+              Hay vínculos remitidos a este profesional ({linkedToRetire.map(nameOf).join(', ')}).
               Confirmo que también se retiren.
             </span>
           </label>
@@ -138,7 +141,7 @@ export function CaseParticipantRemovalDialog<T extends Person>({
               onConfirm({
                 estrategiaHijos: strategy,
                 destinoPadreId: strategy === 'move' && hasChildren ? destination : null,
-                retirarRemitidos: retireLinked,
+                retirarRemitidos: linkedToRetire.length > 0 && retireLinked,
               })
             }
           >

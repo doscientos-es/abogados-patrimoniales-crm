@@ -7,16 +7,16 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
-  OFFICIAL_TERRITORIES,
-  searchCourts,
-  type CourtOption,
-} from '@/features/configuracion/application/judicial-courts'
-import {
   JUSTIZIA_SOURCE,
   useCambiarEstadoJuzgado,
   useImportarJuzgadosOficiales,
   useJuzgados,
-} from '@/features/configuracion/infrastructure/judicial-courts'
+} from '@/features/configuracion'
+import {
+  OFFICIAL_TERRITORIES,
+  searchCourts,
+  type CourtOption,
+} from '@/features/configuracion/application/judicial-courts'
 
 import { JudicialCourtDialog } from './judicial-court-dialog'
 

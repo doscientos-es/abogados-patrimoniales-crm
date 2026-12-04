@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react'
 import { PendingPanel } from '@/components/common'
 import { TaskWorkspace } from '@/components/tareas/task-workspace'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
+import { useJuzgados } from '@/features/configuracion'
 import { courtLabel } from '@/features/configuracion/application/judicial-courts'
-import { useJuzgados } from '@/features/configuracion/infrastructure/judicial-courts'
 import { useContactos } from '@/features/contactos'
 import { useMiembrosDespacho } from '@/features/crm'
 import { nombreCompletoContacto } from '@/features/crm/application/contact-autocomplete'
@@ -42,6 +42,7 @@ import {
   useInstanciasJudiciales,
   useGuardarInstanciaJudicial,
   useQuitarInstanciaJudicial,
+  useMarcarInstanciaActual,
 } from '@/features/expedientes'
 import { currentInstance } from '@/features/expedientes/application/judicial-instances'
 import { CaseDetail, type CaseDetailTab } from '@/features/expedientes/ui/case-detail'
@@ -157,6 +158,7 @@ function CaseRoute() {
   const saveDeceased = useGuardarCausante(firmId)
   const saveInstance = useGuardarInstanciaJudicial(firmId)
   const removeInstance = useQuitarInstanciaJudicial(firmId)
+  const makeCurrent = useMarcarInstanciaActual(firmId)
   const updateCase = useActualizarExpediente(firmId)
   const createParticipant = useCrearParticipante(firmId)
   const updateParticipant = useActualizarParticipante(firmId)
@@ -305,10 +307,34 @@ function CaseRoute() {
               expedienteId={expediente.id}
               instancias={caseInstances}
               juzgados={courtOptions}
-              pending={saveInstance.isPending || removeInstance.isPending}
+              pending={saveInstance.isPending || removeInstance.isPending || makeCurrent.isPending}
+              onMakeCurrent={(instanciaId) =>
+                makeCurrent.mutateAsync({ expedienteId: id, instanciaId })
+              }
               onSave={(input) => saveInstance.mutateAsync(input)}
               onRemove={(input) => removeInstance.mutateAsync(input)}
             />
+          ) : showJudicial ? (
+            <div className="space-y-2">
+              <h2 className="text-base font-semibold">Instancias judiciales</h2>
+              {instances.isError || courts.isError ? (
+                <p role="alert" className="text-sm">
+                  No se pudieron cargar las instancias o el catálogo.{' '}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => {
+                      if (instances.isError) void instances.refetch()
+                      if (courts.isError) void courts.refetch()
+                    }}
+                  >
+                    Reintentar
+                  </button>
+                </p>
+              ) : (
+                <output className="text-muted-foreground text-sm">Cargando instancias…</output>
+              )}
+            </div>
           ) : undefined
         }
         participantsBox={
@@ -381,15 +407,9 @@ function CaseRoute() {
             contactos={relationsReady ? (contacts.data ?? []) : undefined}
             pending={updateCase.isPending || saveDeceased.isPending}
             onSave={async (input, causanteChange) => {
-              const updated = await updateCase.mutateAsync(input)
-              if (causanteChange)
-                await saveDeceased.mutateAsync({
-                  expedienteId: updated.id,
-                  versionEsperada: updated.version,
-                  contactoId: causanteChange.contactoId,
-                  fecha: causanteChange.fecha,
-                  origenParticipanteId: null,
-                })
+              await updateCase.mutateAsync(
+                causanteChange ? { ...input, causante: causanteChange } : input,
+              )
             }}
           />
         }

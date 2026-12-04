@@ -256,6 +256,28 @@ export type Database = {
         }
         Returns: CaseRow
       }
+      crm_update_case_with_deceased: {
+        Args: {
+          target_case_id: string
+          target_expected_version: number
+          new_title: string
+          new_area: string
+          new_matter_type: string
+          new_nature: CaseNature
+          new_general_status: string
+          new_phase: string
+          new_operational_status: string
+          new_priority: OpportunityPriority
+          new_assigned_to: string | null
+          new_opened_on: string
+          new_closed_on: string | null
+          new_next_action: string
+          new_current_position: string
+          new_deceased_contact_id: string | null
+          new_deceased_on: string | null
+        }
+        Returns: CaseRow
+      }
       crm_save_case_participant: {
         Args: {
           target_case_id: string
@@ -313,6 +335,10 @@ export type Database = {
           make_current: boolean
         }
         Returns: string
+      }
+      crm_set_current_judicial_instance: {
+        Args: { target_case_id: string; target_instance_id: string }
+        Returns: undefined
       }
       crm_remove_judicial_instance: {
         Args: { target_instance_id: string; replacement_instance_id: string | null }

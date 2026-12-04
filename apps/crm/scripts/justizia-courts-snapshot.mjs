@@ -90,9 +90,9 @@ async function main() {
   const counts = Object.fromEntries(
     Object.values(TERRITORIES).map((t) => [t, courts.filter((c) => c.territory === t).length]),
   )
-  console.log(`Filas: ${courts.length}`, counts)
+  process.stdout.write(`Filas: ${courts.length} ${JSON.stringify(counts)}\n`)
   if (!courts.length || problems.length) {
-    console.error(problems.join('\n') || 'No se encontró ninguna fila.')
+    process.stderr.write(`${problems.join('\n') || 'No se encontró ninguna fila.'}\n`)
     process.exit(1)
   }
   const fetchedOn = new Date().toISOString().slice(0, 10)
@@ -100,7 +100,7 @@ async function main() {
 export const JUSTIZIA_SNAPSHOT = ${JSON.stringify({ sourceUrl: SOURCE_URL, fetchedOn, counts, courts }, null, 2)} as const
 `
   writeFileSync(OUTPUT, body)
-  console.log(`Snapshot escrito en ${OUTPUT}`)
+  process.stdout.write(`Snapshot escrito en ${OUTPUT}\n`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) await main()

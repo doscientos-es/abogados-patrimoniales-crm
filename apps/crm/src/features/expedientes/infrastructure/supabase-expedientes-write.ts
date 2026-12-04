@@ -76,7 +76,7 @@ export function useActualizarExpediente(firmId: string | undefined) {
     mutationFn: async (input: ActualizarExpedienteInput) => {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId) throw new Error('No hay un despacho activo.')
-      const { data, error } = await client.rpc('crm_update_case', {
+      const args = {
         target_case_id: input.id,
         target_expected_version: input.versionEsperada,
         new_title: required(input.titulo, 'El asunto'),
@@ -92,7 +92,14 @@ export function useActualizarExpediente(firmId: string | undefined) {
         new_closed_on: input.fechaCierre,
         new_next_action: input.proximaAccion,
         new_current_position: input.dondeEstamos,
-      })
+      }
+      const { data, error } = input.causante
+        ? await client.rpc('crm_update_case_with_deceased', {
+            ...args,
+            new_deceased_contact_id: input.causante.contactoId,
+            new_deceased_on: input.causante.fecha,
+          })
+        : await client.rpc('crm_update_case', args)
       if (error?.code === '40001')
         throw new Error('Otro usuario modificó el expediente. Recarga antes de guardar.')
       if (error) throw error
