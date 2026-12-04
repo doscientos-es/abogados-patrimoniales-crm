@@ -41,12 +41,16 @@ import {
 
 import { CaseParticipantDialog, type InterventionValues } from './case-participant-dialog'
 
-type Row = Required<Pick<ParticipantePersistido, 'orden' | 'creadoEn'>> &
+export type Row = Required<Pick<ParticipantePersistido, 'orden' | 'creadoEn'>> &
   ParticipantePersistido & { tipoResuelto: string; virtual?: boolean }
 
-const VIRTUAL_PREFIX = 'principal-'
+export const VIRTUAL_PREFIX = 'principal-'
 
-function normalise(p: ParticipantePersistido, principalId: string, roles: readonly string[]): Row {
+export function normalise(
+  p: ParticipantePersistido,
+  principalId: string,
+  roles: readonly string[],
+): Row {
   const configuredRole = roles.find(
     (role) => role.toLocaleLowerCase('es') === p.rol.trim().toLocaleLowerCase('es'),
   )
@@ -462,7 +466,7 @@ export function CaseParticipantsPanel({
   )
 }
 
-function IconAction({
+export function IconAction({
   label,
   onClick,
   disabled,
@@ -488,7 +492,7 @@ function IconAction({
   )
 }
 
-function PersonDataDialog({
+export function PersonDataDialog({
   row,
   contacto,
   miembro,

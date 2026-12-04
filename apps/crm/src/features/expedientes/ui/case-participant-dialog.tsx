@@ -71,6 +71,7 @@ type Option = { id: string; label: string }
 /** Activa el modo árbol: Rama → Cuelga de → Tipo → Implicado → Ref. */
 export type TreeDialogConfig = {
   initialSide: ParticipantSide
+  initialParentId?: string | undefined
   /** «Vincular profesional»: rama y parte fijas. */
   lock?: boolean
   parties: (side: ParticipantSide, excludeId?: string) => Option[]
@@ -169,12 +170,13 @@ export function CaseParticipantDialog({
   useEffect(() => {
     if (!open) return
     setSide(tree ? (initial ? (initial.lado ?? '') : tree.initialSide) : '')
-    setParentId(initial?.padreId ?? '')
+    const startParent = initial?.padreId ?? tree?.initialParentId ?? ''
+    setParentId(startParent)
     setSharedId(initial?.remitidoAId ?? '')
     setTipo(
       initial?.tipo ??
         (tree
-          ? (roleOptionsFor(tree.initialSide, Boolean(initial?.padreId))[0]?.label ?? '')
+          ? (roleOptionsFor(tree.initialSide, Boolean(startParent))[0]?.label ?? '')
           : subordinate
             ? INTERNAL_CONTACT_ROLE
             : (roles.find((role) => role.toLocaleLowerCase('es') === 'cliente') ?? roles[0] ?? '')),
@@ -312,7 +314,9 @@ export function CaseParticipantDialog({
     ? `Contacto de: ${titular}`
     : initial
       ? 'Editar intervención'
-      : 'Añadir interviniente'
+      : tree?.lock
+        ? 'Vincular profesional'
+        : 'Añadir interviniente'
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

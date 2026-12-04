@@ -57,6 +57,10 @@ export function findPrincipalRow<T extends TreeInput & { contactoId: string | nu
   )
 }
 
+/** Vínculos visibles bajo una raíz: ella, sus profesionales y sus contactos. */
+export const rootSize = <T>(root: TreeRoot<T>) =>
+  1 + root.children.reduce((sum, child) => sum + 1 + child.contacts.length, 0)
+
 export function buildParticipantTree<T extends TreeInput>(
   rows: readonly T[],
   principalRowId: string | null,
@@ -84,8 +88,6 @@ export function buildParticipantTree<T extends TreeInput>(
       ...contactsOf(row.id).map((c): TreeChild<T> => ({ row: c, kind: 'contact', contacts: [] })),
     ],
   })
-  const size = (root: TreeRoot<T>) =>
-    1 + root.children.reduce((sum, child) => sum + 1 + child.contacts.length, 0)
 
   const roots = rows.filter(isRoot)
   const principalFirst = (a: T, b: T) =>
@@ -103,10 +105,14 @@ export function buildParticipantTree<T extends TreeInput>(
   return {
     branches,
     pending,
-    total: branches.reduce((sum, b) => sum + b.roots.reduce((s, root) => s + size(root), 0), 0),
-    pendingTotal: pending.reduce((sum, root) => sum + size(root), 0),
+    total: branches.reduce((sum, b) => sum + b.roots.reduce((s, root) => s + rootSize(root), 0), 0),
+    pendingTotal: pending.reduce((sum, root) => sum + rootSize(root), 0),
   }
 }
+
+/** Vínculo heredado «Causante»: ahora el causante vive en Datos del expediente. */
+export const isLegacyDeceased = (row: TreeInput & { rol: string; tipo?: string | undefined }) =>
+  !row.lado && !row.titularId && /causante/i.test(`${row.rol} ${row.tipo ?? ''}`)
 
 /** Flechas solo cuando hay un movimiento válido; un grupo de una sola fila no muestra ninguna. */
 export function movability(count: number, index: number) {
