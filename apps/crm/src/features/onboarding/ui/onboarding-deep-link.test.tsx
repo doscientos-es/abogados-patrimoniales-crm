@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   leads: [] as unknown[],
   openCase: vi.fn().mockResolvedValue({ id: 'case-new' }),
   transition: vi.fn(),
+  handoff: vi.fn().mockResolvedValue(undefined),
   empty: () => ({ data: [], isLoading: false, isError: false }),
   mutation: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }))
@@ -34,12 +35,15 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 vi.mock('@/features/auth', () => ({
   useAuthSession: () => ({ status: 'signed-in', user: { id: 'user-1' } }),
-  useActiveMembership: () => ({ data: { firmId: 'firm-1' }, isPending: false }),
+  useActiveMembership: () => ({ data: { firmId: 'firm-1', role: 'owner' }, isPending: false }),
 }))
 vi.mock('@/features/contactos', () => ({ useContactos: mocks.empty }))
 vi.mock('@/features/crm', () => ({
   useActualizarDetallesOportunidad: mocks.mutation,
-  useMiembrosDespacho: mocks.empty,
+  useMiembrosDespacho: () => ({
+    ...mocks.empty(),
+    data: [{ id: 'user-1', nombre: 'Receptor', rol: 'lawyer' }],
+  }),
   useOportunidades: mocks.empty,
   useOportunidadesCompletas: () => ({ ...mocks.empty(), data: mocks.leads }),
   useRefrescoTablerosEnVivo: vi.fn(),
@@ -58,6 +62,7 @@ vi.mock('@/features/onboarding/application', async (importOriginal) => ({
   useAbrirExpedienteDesdeOnboarding: () => ({ isPending: false, mutateAsync: mocks.openCase }),
   useActualizarSiguienteAccion: mocks.mutation,
   useCrearOnboarding: mocks.mutation,
+  useTraspasoOnboarding: () => ({ isPending: false, mutateAsync: mocks.handoff }),
   useRegistrarComunicacionOnboarding: mocks.mutation,
   useTransicionarOnboarding: () => ({ isPending: false, mutateAsync: mocks.transition }),
 }))
@@ -111,7 +116,15 @@ describe('enlace directo a onboarding', () => {
   })
 
   it('transfiere la materia del lead al abrir el expediente', async () => {
-    mocks.onboardings = [{ ...item, expedienteId: null, fase: 'payment' }]
+    mocks.onboardings = [
+      {
+        ...item,
+        expedienteId: null,
+        fase: 'payment',
+        receptorTraspasoId: 'user-1',
+        recibiFirmadoEn: '2026-11-25T18:00:00Z',
+      },
+    ]
     mocks.leads = [
       {
         id: 'lead-1',
@@ -126,7 +139,7 @@ describe('enlace directo a onboarding', () => {
     )
     await waitFor(() =>
       expect(mocks.openCase).toHaveBeenCalledWith(
-        expect.objectContaining({ area: 'SUCESIONES Y HERENCIAS' }),
+        expect.objectContaining({ area: 'SUCESIONES Y HERENCIAS', responsableId: 'user-1' }),
       ),
     )
   })
@@ -135,7 +148,7 @@ describe('enlace directo a onboarding', () => {
     mocks.onboardings = [{ ...item, expedienteId: null, fase: 'proforma', pagoConfirmado: null }]
     mocks.transition.mockResolvedValue({
       ...item,
-      expedienteId: 'case-1',
+      expedienteId: null,
       pagoConfirmado: '2026-11-25',
     })
     render(<OnboardingPage abrir="onboarding-1" />)
@@ -156,6 +169,28 @@ describe('enlace directo a onboarding', () => {
           cobro: { importe: 250.5, metodo: 'card', referencia: 'OPER-1' },
         }),
       ),
+    )
+  })
+
+  it('solo ofrece firmar RECIBÍ al receptor y no permite abrir antes de firmar', async () => {
+    mocks.onboardings = [
+      { ...item, expedienteId: null, fase: 'payment', receptorTraspasoId: 'otro' },
+    ]
+    const { rerender } = render(<OnboardingPage abrir="onboarding-1" />)
+    expect(screen.queryByRole('button', { name: 'Abrir expediente' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Firmar RECIBÍ' })).toBeNull()
+    mocks.onboardings = [
+      { ...item, expedienteId: null, fase: 'payment', receptorTraspasoId: 'user-1' },
+    ]
+    rerender(<OnboardingPage abrir="onboarding-1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Firmar RECIBÍ' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y asumir el asunto' }))
+    await waitFor(() =>
+      expect(mocks.handoff).toHaveBeenCalledWith({
+        action: 'sign',
+        onboardingId: 'onboarding-1',
+        version: 1,
+      }),
     )
   })
 })

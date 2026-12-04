@@ -8,4 +8,5 @@ export {
   useOnboardings,
   useRegistrarComunicacionOnboarding,
   useTransicionarOnboarding,
+  useTraspasoOnboarding,
 } from '../infrastructure/supabase-onboardings'

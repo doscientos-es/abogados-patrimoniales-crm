@@ -83,6 +83,7 @@ import {
   useOnboardings,
   useRegistrarComunicacionOnboarding,
   useTransicionarOnboarding,
+  useTraspasoOnboarding,
   type EventoOnboardingPersistido,
   type DatosCobroProvisiones,
   type OnboardingPersistido,
@@ -97,7 +98,6 @@ import { useCrearTarea } from '@/features/tareas'
 import { cn } from '@/lib/utils'
 import type { Json } from '@/shared/infrastructure/supabase'
 
-const LEGACY_NEXT_ACTION = 'Programar inicio formal'
 const today = () => new Date().toISOString().slice(0, 10)
 const contactName = (contacto: ContactoPersistido | undefined) =>
   contacto?.razonSocial || `${contacto?.nombre ?? 'Contacto'} ${contacto?.apellidos ?? ''}`.trim()
@@ -157,6 +157,8 @@ const onboardingEventLabel = (type: string, payload: Json) => {
     formal_start_scheduled: 'Inicio formal programado',
     formal_start_completed: 'Inicio formal completado',
     case_opened: 'Expediente abierto',
+    handoff_requested: 'Traspaso preparado',
+    handoff_signed: 'RECIBÍ firmado',
     email_draft: 'Borrador de email registrado',
     phone_call: 'Llamada registrada',
   }
@@ -178,6 +180,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
   const crear = useCrearOnboarding(firmId)
   const actualizarAccion = useActualizarSiguienteAccion(firmId)
   const transicionar = useTransicionarOnboarding(firmId)
+  const traspaso = useTraspasoOnboarding(firmId)
   const comunicar = useRegistrarComunicacionOnboarding(firmId)
   const crearTarea = useCrearTarea(firmId)
   const abrirExpediente = useAbrirExpedienteDesdeOnboarding(firmId)
@@ -241,6 +244,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
     crear.isPending ||
     actualizarAccion.isPending ||
     transicionar.isPending ||
+    traspaso.isPending ||
     abrirExpediente.isPending
 
   return (
@@ -459,6 +463,27 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
               }
               proximaReferencia={proximaReferencia}
               pending={isPending}
+              currentUserId={session.user?.id}
+              canPrepareHandoff={
+                ['owner', 'admin'].includes(membership.data?.role ?? '') ||
+                (membership.data?.role === 'lawyer' && session.user?.id === item.responsableId)
+              }
+              onPrepareHandoff={(recipientId, note) =>
+                traspaso.mutateAsync({
+                  action: 'request',
+                  onboardingId: item.id,
+                  version: item.version,
+                  recipientId,
+                  note,
+                })
+              }
+              onSignHandoff={() =>
+                traspaso.mutateAsync({
+                  action: 'sign',
+                  onboardingId: item.id,
+                  version: item.version,
+                })
+              }
               onAction={(accion, payload) =>
                 transicionar.mutateAsync({ id: item.id, version: item.version, accion, ...payload })
               }
@@ -541,10 +566,18 @@ export function OnboardingCard({
   onCommunication,
   onTask,
   onOpenCase,
+  currentUserId,
+  canPrepareHandoff,
+  onPrepareHandoff,
+  onSignHandoff,
   naturaleza = null,
   proximaReferencia = null,
 }: {
   firmId?: string | undefined
+  currentUserId?: string | undefined
+  canPrepareHandoff?: boolean
+  onPrepareHandoff?: (recipientId: string, note: string) => Promise<unknown>
+  onSignHandoff?: () => Promise<unknown>
   naturaleza?: NaturalezaAsunto | null
   proximaReferencia?: string | null
   item: OnboardingPersistido
@@ -595,10 +628,12 @@ export function OnboardingCard({
         : item.fase === 'formal_start'
           ? `Inicio previsto: ${date(item.inicioProgramado)}`
           : `Finalizado: ${date(item.inicioRealizado)}`
-  // The database still writes «Programar inicio formal» when the payment is confirmed, but the
-  // formal start step was retired: the next step is opening the case.
-  const nextStep =
-    !item.expedienteId && item.fase === 'payment' && item.siguienteAccion === LEGACY_NEXT_ACTION
+  const needsHandoff = Boolean(item.pagoConfirmado && !item.expedienteId && !item.recibiFirmadoEn)
+  const nextStep = needsHandoff
+    ? item.receptorTraspasoId
+      ? 'Firmar RECIBÍ'
+      : 'Preparar traspaso'
+    : !item.expedienteId && item.recibiFirmadoEn
       ? 'Abrir expediente'
       : item.siguienteAccion || PROXIMO_PASO[item.fase]
   return (
@@ -691,36 +726,7 @@ export function OnboardingCard({
                   files,
                 })
               }
-              const updated = (await onAction('payment_confirmed', { fecha, cobro })) as
-                | OnboardingPersistido
-                | undefined
-              if (updated?.pagoConfirmado && !updated.expedienteId) {
-                if (naturalezaDefinitiva(naturaleza)) {
-                  try {
-                    await onOpenCase({
-                      onboardingId: updated.id,
-                      versionEsperada: updated.version,
-                      titulo: updated.asunto,
-                      area: '',
-                      tipoAsunto: '',
-                      naturaleza,
-                      prioridad: 'medium',
-                      responsableId: updated.responsableId,
-                      siguienteAccion: 'Asumir responsabilidad del expediente',
-                      dondeEstamos: 'Pago de la provisión confirmado',
-                    })
-                  } catch (error) {
-                    toast.warning(
-                      `Pago confirmado, pero el expediente no se abrió automáticamente: ${error instanceof Error ? error.message : ''}`,
-                    )
-                  }
-                } else {
-                  toast.warning(
-                    'Pago confirmado. Define la naturaleza del asunto en el Lead para abrir CASEWORK.',
-                  )
-                }
-              }
-              return updated
+              return onAction('payment_confirmed', { fecha, cobro })
             }}
           />
         ) : firmId && item.pagoConfirmado ? (
@@ -734,6 +740,76 @@ export function OnboardingCard({
             />
           </div>
         ) : null}
+        {needsHandoff ? (
+          <section aria-label="Traspaso" className="space-y-2 border-t pt-2">
+            {item.receptorTraspasoId ? (
+              <p className="text-sm">
+                Pendiente del RECIBÍ de{' '}
+                {lawyerNames.get(item.receptorTraspasoId) ?? 'la persona receptora'}.
+              </p>
+            ) : (
+              <p className="text-sm">
+                Selecciona quién asumirá el asunto antes de abrir el expediente.
+              </p>
+            )}
+            {onSignHandoff &&
+            item.receptorTraspasoId &&
+            currentUserId === item.receptorTraspasoId ? (
+              <SmallDialog
+                trigger={
+                  <Button type="button" className="w-full">
+                    Firmar RECIBÍ
+                  </Button>
+                }
+                title="Firmar RECIBÍ"
+                primary="Confirmar y asumir el asunto"
+                pending={pending}
+                onSubmit={onSignHandoff}
+              >
+                <p className="text-sm">
+                  Al confirmar, quedarás como responsable del asunto y podrá abrirse el expediente a
+                  tu nombre.
+                </p>
+              </SmallDialog>
+            ) : null}
+            {canPrepareHandoff && onPrepareHandoff && lawyerNames.size ? (
+              <SmallDialog
+                trigger={
+                  <Button
+                    type="button"
+                    variant={item.receptorTraspasoId ? 'outline' : 'default'}
+                    className="w-full"
+                  >
+                    {item.receptorTraspasoId ? 'Cambiar receptor' : 'Preparar traspaso'}
+                  </Button>
+                }
+                title="Preparar traspaso"
+                primary="Dejar pendiente de RECIBÍ"
+                pending={pending}
+                onSubmit={(form) =>
+                  onPrepareHandoff(text(form, 'receptorTraspaso'), text(form, 'notaTraspaso'))
+                }
+              >
+                <Field
+                  select
+                  required
+                  label="Abogado receptor"
+                  name="receptorTraspaso"
+                  options={[
+                    ['', 'Selecciona…'],
+                    ...[...lawyerNames.entries()].filter(([id]) => id !== item.receptorTraspasoId),
+                  ]}
+                />
+                <Field
+                  optional
+                  label="Nota para el receptor"
+                  name="notaTraspaso"
+                  maxLength={2000}
+                />
+              </SmallDialog>
+            ) : null}
+          </section>
+        ) : null}
         {item.expedienteId ? (
           <Link
             to="/expedientes/$id"
@@ -743,7 +819,7 @@ export function OnboardingCard({
             <FolderOpen className="h-4 w-4" />
             Ver expediente
           </Link>
-        ) : item.fase === 'proforma' ? null : (
+        ) : item.pagoConfirmado && item.recibiFirmadoEn ? (
           <OpenCaseDialog
             item={item}
             pending={pending}
@@ -752,7 +828,7 @@ export function OnboardingCard({
             proximaReferencia={proximaReferencia}
             miembros={lawyerNames}
           />
-        )}
+        ) : null}
         <div
           className="border-border/70 flex items-center justify-between gap-2 border-t pt-2"
           aria-label="Acciones rápidas"
@@ -779,7 +855,7 @@ export function OnboardingCard({
                 </Tooltip>
               </TooltipProvider>
             ) : null}
-            {!item.expedienteId && item.fase === 'proforma' ? (
+            {!item.expedienteId && !item.pagoConfirmado && item.fase === 'proforma' ? (
               <OpenCaseDialog
                 item={item}
                 pending={pending}
@@ -1296,7 +1372,9 @@ function OpenCaseDialog({
             ? { motivoNaturaleza: text(form, 'motivoNaturaleza') }
             : {}),
           prioridad: text(form, 'prioridad') as 'low' | 'medium' | 'high',
-          responsableId: text(form, 'responsable') || null,
+          responsableId: sinProvision
+            ? text(form, 'responsable') || null
+            : (item.receptorTraspasoId ?? null),
           siguienteAccion: '',
           dondeEstamos: sinProvision
             ? `Inicio sin provisión autorizado: ${motivo}${detalle ? ` — ${detalle}` : ''}`
@@ -1344,17 +1422,24 @@ function OpenCaseDialog({
         defaultValue={item.asunto}
         required
       />
-      <Field
-        select
-        label="Abogado responsable"
-        name="responsable"
-        defaultValue={item.responsableId ?? ''}
-        options={[
-          ['', 'Sin asignar'],
-          ...[...miembros.entries()].map(([id, name]) => [id, name] as [string, string]),
-        ]}
-        helper="Lleva el asunto desde el inicio. Si más adelante cambia, usa «Traspasar expediente»."
-      />
+      {sinProvision ? (
+        <Field
+          select
+          label="Abogado responsable"
+          name="responsable"
+          defaultValue={item.responsableId ?? ''}
+          options={[
+            ['', 'Sin asignar'],
+            ...[...miembros.entries()].map(([id, name]) => [id, name] as [string, string]),
+          ]}
+          helper="Lleva el asunto desde el inicio. Si más adelante cambia, usa «Traspasar expediente»."
+        />
+      ) : (
+        <p className="text-sm">
+          Responsable tras el RECIBÍ:{' '}
+          <strong>{miembros.get(item.receptorTraspasoId ?? '') ?? 'Abogado receptor'}</strong>
+        </p>
+      )}
       {naturalezaDefinitiva(naturaleza) ? (
         <p className="text-sm">
           Naturaleza heredada del Lead:{' '}

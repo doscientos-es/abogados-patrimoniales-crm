@@ -56,7 +56,7 @@ export type HitoOnboarding =
 export const HITO_ONBOARDING_LABEL: Record<HitoOnboarding, string> = {
   proforma_pendiente: 'Proforma por enviar',
   esperando_pago: 'Esperando pago',
-  pago_sin_expediente: 'Pago confirmado · falta abrir expediente',
+  pago_sin_expediente: 'Pago cotejado',
   expediente_sin_pago: 'Cobro pendiente · Autorizado sin provisión',
   expediente_abierto: 'Expediente abierto',
 }
