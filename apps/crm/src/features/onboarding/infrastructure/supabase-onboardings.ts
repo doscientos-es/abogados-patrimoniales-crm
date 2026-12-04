@@ -242,6 +242,7 @@ export function useTransicionarOnboarding(firmId: string | undefined) {
       updateCache(queryClient, firmId, item)
       void queryClient.invalidateQueries({ queryKey: ['onboarding-events', firmId] })
       void queryClient.invalidateQueries({ queryKey: ['onboarding-receipts', firmId] })
+      void queryClient.invalidateQueries({ queryKey: ['matter-economy', firmId] })
     },
   })
 }

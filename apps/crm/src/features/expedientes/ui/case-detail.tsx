@@ -63,6 +63,7 @@ import type {
   ActualizarVisibilidadActuacionInput,
 } from '@/features/expedientes/application/case-types'
 import type { FacturaPersistida } from '@/features/facturacion/application/factura-types'
+import { MatterEconomyPanel } from '@/features/facturacion/ui/matter-economy-panel'
 import type { NotaRemota } from '@/features/notas'
 import { PaymentEvidenceList } from '@/features/onboarding/ui/payment-evidence'
 import {
@@ -350,13 +351,18 @@ export function CaseDetail({
           </>
         ) : null}
         {activeTab === 'economic' ? (
-          <EconomicSection
-            invoices={facturas}
-            firmId={firmId}
-            expedienteId={item.id}
-            details={item.detalles}
-            miembros={miembros}
-          />
+          <div className="space-y-4">
+            {firmId ? (
+              <MatterEconomyPanel firmId={firmId} scope="case" id={item.id} showInvoices={false} />
+            ) : null}
+            <EconomicSection
+              invoices={facturas}
+              firmId={firmId}
+              expedienteId={item.id}
+              details={item.detalles}
+              miembros={miembros}
+            />
+          </div>
         ) : null}
         {activeTab === 'communications' ? (
           <CaseCommunications

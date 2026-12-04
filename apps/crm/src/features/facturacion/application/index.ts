@@ -15,3 +15,5 @@ export {
   useRectificarFactura,
   useRegistrarCobroFactura,
 } from '../infrastructure/supabase-facturas'
+export * from './matter-economy'
+export { useMatterEconomy } from '../infrastructure/supabase-matter-economy'

@@ -874,6 +874,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      crm_matter_economy: {
+        Args: { target_kind: string; target_id: string }
+        Returns: Json
+      }
       crm_record_client_manual_delivery: {
         Args: {
           target_onboarding_id: string
