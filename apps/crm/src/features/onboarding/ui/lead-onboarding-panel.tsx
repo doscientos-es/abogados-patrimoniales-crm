@@ -3,9 +3,9 @@ import { Link } from '@tanstack/react-router'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { OportunidadPersistida } from '@/features/crm'
+import { useOnboardingDelLead } from '@/features/onboarding/infrastructure/supabase-onboardings'
 
 import { HITO_ONBOARDING_LABEL, hitoOnboarding } from '../application/onboarding-workflow'
-import { useOnboardingDelLead } from '../infrastructure/supabase-onboardings'
 
 export function LeadOnboardingPanel({
   firmId,
