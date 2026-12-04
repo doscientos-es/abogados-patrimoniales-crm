@@ -47,6 +47,8 @@ export const expedienteFromRow = (row: CaseRow): ExpedientePersistido => ({
   proximaAccion: row.next_action,
   dondeEstamos: row.current_position,
   detalles: row.details,
+  causanteId: row.deceased_contact_id ?? null,
+  fechaFallecimiento: row.deceased_on ?? null,
   version: row.version,
   actualizadoEn: row.updated_at,
 })
@@ -154,7 +156,35 @@ function participantDetails(row: CaseParticipantRow) {
     creadoEn: row.created_at,
     detalles: row.details,
     retirado: Boolean(details['retiradoEn']),
+    // Las columnas del árbol por bandos no existen hasta aplicar la migración.
+    lado: row.side ?? null,
+    claveTipo: row.role_key ?? null,
+    parteRepresentadaId: row.represented_party_id ?? null,
+    remitidoAId: row.shared_with_participant_id ?? null,
+    esPrincipal: row.is_principal ?? false,
   }
+}
+
+/**
+ * Comprueba si el entorno ya tiene el esquema de bandos, causante y juzgados. Mientras no esté
+ * aplicado se mantiene la vista anterior y no se habilitan los formularios nuevos.
+ */
+export function useEsquemaIntervinientes(firmId: string | undefined) {
+  return useQuery({
+    queryKey: ['expedientes', firmId, 'esquema-intervinientes'],
+    enabled: Boolean(firmId),
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const client = getSupabaseBrowserClient()
+      if (!client) return false
+      const [participants, cases, courts] = await Promise.all([
+        client.from('crm_case_participants').select('side').limit(1),
+        client.from('crm_cases').select('deceased_on').limit(1),
+        client.from('crm_judicial_courts').select('id').limit(1),
+      ])
+      return !participants.error && !cases.error && !courts.error
+    },
+  })
 }
 
 const eventoFromRow = (row: CaseEventRow): EventoExpediente => ({

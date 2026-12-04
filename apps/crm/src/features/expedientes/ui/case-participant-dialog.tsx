@@ -27,6 +27,15 @@ import {
   PARTICIPANT_TYPES,
   possibleDuplicates,
 } from '@/features/expedientes/application/participant-groups'
+import {
+  PARTICIPANT_SIDES,
+  PARTY_SIDES,
+  RESPONSABLE_LABEL,
+  ROLE_DEFINITIONS,
+  SIDE_LABELS,
+  roleOptionsFor,
+  type ParticipantSide,
+} from '@/features/expedientes/application/participant-sides'
 
 const selectClass =
   'border-input bg-background h-9 w-full rounded-md border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -37,6 +46,13 @@ export type InterventionValues = {
   miembro: MiembroDespacho | null
   ref: string
   descripcion: string
+  /** Solo en modo árbol por bandos. */
+  lado?: ParticipantSide
+  claveTipo?: string | null
+  /** Parte de la que cuelga; nulo si es una parte o la rama no admite padre. */
+  padreId?: string | null
+  /** Profesional original al que remite («mismo que…»); no se crea otro contacto. */
+  remitidoAId?: string | null
 }
 
 export type InterventionInitial = {
@@ -45,6 +61,22 @@ export type InterventionInitial = {
   miembroId: string | null
   ref: string
   descripcion: string
+  lado?: ParticipantSide | null | undefined
+  padreId?: string | null | undefined
+  remitidoAId?: string | null | undefined
+}
+
+type Option = { id: string; label: string }
+
+/** Activa el modo árbol: Rama → Cuelga de → Tipo → Implicado → Ref. */
+export type TreeDialogConfig = {
+  initialSide: ParticipantSide
+  /** «Vincular profesional»: rama y parte fijas. */
+  lock?: boolean
+  parties: (side: ParticipantSide, excludeId?: string) => Option[]
+  sharedOptions: (roleKey: string, parentId: string | null) => Option[]
+  /** Id de la fila editada, para no ofrecerla como su propio padre o remisión. */
+  editingId?: string | undefined
 }
 
 function relationFor(tipo: string): NuevoContactoInput['relacion'] {
@@ -80,6 +112,7 @@ export function CaseParticipantDialog({
   roles = PARTICIPANT_TYPES,
   excludedContactIds,
   pending,
+  tree,
   onSubmit,
   onCreateContact,
 }: {
@@ -94,10 +127,14 @@ export function CaseParticipantDialog({
   roles?: readonly string[]
   excludedContactIds?: string[]
   pending: boolean
+  tree?: TreeDialogConfig | undefined
   onSubmit: (values: InterventionValues) => Promise<unknown>
   onCreateContact: (input: NuevoContactoInput) => Promise<ContactoPersistido>
 }) {
   const subordinate = Boolean(titular)
+  const [side, setSide] = useState<ParticipantSide | ''>('')
+  const [parentId, setParentId] = useState('')
+  const [sharedId, setSharedId] = useState('')
   const [tipo, setTipo] = useState<string>('Cliente')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<ContactoPersistido | null>(null)
@@ -110,13 +147,37 @@ export function CaseParticipantDialog({
   const phoneCandidates = useContactPhoneCandidates(open && creating ? firmId : undefined)
   const phoneDuplicates = findContactPhoneDuplicates(phoneCandidates.data ?? [], [nuevo.telefono])
 
+  const treeSide = tree ? side : ''
+  const hangsFromParty = Boolean(parentId)
+  const treeTypes = useMemo(() => {
+    if (!tree || !treeSide) return []
+    const labels = roleOptionsFor(treeSide, hangsFromParty).map((role) => role.label)
+    if (treeSide === 'general') labels.push(RESPONSABLE_LABEL)
+    return labels
+  }, [tree, treeSide, hangsFromParty])
+  const parties = useMemo(
+    () => (tree && treeSide ? tree.parties(treeSide, tree.editingId) : []),
+    [tree, treeSide],
+  )
+  const roleKey =
+    ROLE_DEFINITIONS.find(
+      (role) => role.label.toLocaleLowerCase('es') === tipo.toLocaleLowerCase('es'),
+    )?.key ?? null
+  const sharedChoices =
+    tree && roleKey && hangsFromParty ? tree.sharedOptions(roleKey, parentId || null) : []
+
   useEffect(() => {
     if (!open) return
+    setSide(tree ? (initial ? (initial.lado ?? '') : tree.initialSide) : '')
+    setParentId(initial?.padreId ?? '')
+    setSharedId(initial?.remitidoAId ?? '')
     setTipo(
       initial?.tipo ??
-        (subordinate
-          ? INTERNAL_CONTACT_ROLE
-          : (roles.find((role) => role.toLocaleLowerCase('es') === 'cliente') ?? roles[0] ?? '')),
+        (tree
+          ? (roleOptionsFor(tree.initialSide, Boolean(initial?.padreId))[0]?.label ?? '')
+          : subordinate
+            ? INTERNAL_CONTACT_ROLE
+            : (roles.find((role) => role.toLocaleLowerCase('es') === 'cliente') ?? roles[0] ?? '')),
     )
     setSelected(contactos.find((c) => c.id === initial?.contactoId) ?? null)
     setMiembroId(initial?.miembroId ?? '')
@@ -130,8 +191,31 @@ export function CaseParticipantDialog({
 
   const isResponsable = !subordinate && tipo.toLocaleLowerCase('es') === 'responsable'
   const options = Array.from(
-    new Set([...(subordinate ? [INTERNAL_CONTACT_ROLE] : []), ...roles, tipo]),
+    new Set([...(subordinate ? [INTERNAL_CONTACT_ROLE] : []), ...(tree ? treeTypes : roles), tipo]),
   )
+  const usesShared = Boolean(tree && sharedId && hangsFromParty)
+
+  // Cambiar rama o padre limpia las selecciones que dejan de ser compatibles.
+  const changeSide = (next: ParticipantSide | '') => {
+    setSide(next)
+    setParentId('')
+    setSharedId('')
+    if (next) setTipo(roleOptionsFor(next, false)[0]?.label ?? '')
+  }
+  const changeParent = (next: string) => {
+    setParentId(next)
+    setSharedId('')
+    if (side) setTipo(roleOptionsFor(side, Boolean(next))[0]?.label ?? '')
+  }
+  const treeValues = (): Partial<InterventionValues> =>
+    tree && side
+      ? {
+          lado: side,
+          claveTipo: roleKey,
+          padreId: parentId || null,
+          remitidoAId: usesShared ? sharedId : null,
+        }
+      : {}
   const excluded = useMemo(() => new Set(excludedContactIds ?? []), [excludedContactIds])
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -150,6 +234,7 @@ export function CaseParticipantDialog({
     if (busy || pending) return
     setBusy(true)
     try {
+      if (tree && !side) return void toast.error('Selecciona la rama del interviniente.')
       if (isResponsable) {
         const miembro = miembros.find((m) => m.id === miembroId) ?? null
         if (!miembro) return void toast.error('Selecciona un profesional del despacho.')
@@ -159,6 +244,16 @@ export function CaseParticipantDialog({
           miembro,
           ref,
           descripcion: initial?.descripcion ?? '',
+          ...treeValues(),
+        })
+      } else if (usesShared) {
+        await onSubmit({
+          tipo,
+          contacto: null,
+          miembro: null,
+          ref,
+          descripcion: initial?.descripcion ?? '',
+          ...treeValues(),
         })
       } else {
         let contacto = selected
@@ -202,6 +297,7 @@ export function CaseParticipantDialog({
           miembro: null,
           ref,
           descripcion: initial?.descripcion ?? '',
+          ...treeValues(),
         })
       }
       onOpenChange(false)
@@ -230,6 +326,46 @@ export function CaseParticipantDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
+          {tree ? (
+            <>
+              <div className="grid gap-1.5">
+                <Label htmlFor="p-side">Rama</Label>
+                <select
+                  id="p-side"
+                  className={selectClass}
+                  value={side}
+                  disabled={tree.lock}
+                  onChange={(e) => changeSide(e.target.value as ParticipantSide | '')}
+                >
+                  {side ? null : <option value="">Selecciona…</option>}
+                  {PARTICIPANT_SIDES.map((value) => (
+                    <option key={value} value={value}>
+                      {SIDE_LABELS[value]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {side && PARTY_SIDES.includes(side) ? (
+                <div className="grid gap-1.5">
+                  <Label htmlFor="p-parent">Cuelga de</Label>
+                  <select
+                    id="p-parent"
+                    className={selectClass}
+                    value={parentId}
+                    disabled={tree.lock}
+                    onChange={(e) => changeParent(e.target.value)}
+                  >
+                    <option value="">Es una parte</option>
+                    {parties.map((party) => (
+                      <option key={party.id} value={party.id}>
+                        {party.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+            </>
+          ) : null}
           <div className="grid gap-1.5">
             <Label htmlFor="p-tipo">Tipo</Label>
             <select
@@ -244,7 +380,29 @@ export function CaseParticipantDialog({
             </select>
           </div>
 
-          {isResponsable ? (
+          {tree && hangsFromParty && !isResponsable && sharedChoices.length ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="p-shared">¿Es el mismo profesional que otro ya vinculado?</Label>
+              <select
+                id="p-shared"
+                className={selectClass}
+                value={sharedId}
+                onChange={(e) => setSharedId(e.target.value)}
+              >
+                <option value="">No, es otra persona</option>
+                {sharedChoices.map((choice) => (
+                  <option key={choice.id} value={choice.id}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-muted-foreground text-xs">
+                Se vincula la misma persona; no se crea otro contacto.
+              </p>
+            </div>
+          ) : null}
+
+          {usesShared ? null : isResponsable ? (
             <div className="grid gap-1.5">
               <Label htmlFor="p-miembro">Implicado (profesional del despacho)</Label>
               <select
@@ -528,7 +686,13 @@ export function CaseParticipantDialog({
           </Button>
           <Button
             onClick={() => void submit()}
-            disabled={busy || pending || !tipo || (!isResponsable && !selected && !creating)}
+            disabled={
+              busy ||
+              pending ||
+              !tipo ||
+              Boolean(tree && !side) ||
+              (!isResponsable && !usesShared && !selected && !creating)
+            }
           >
             {creating ? 'Crear persona y guardar' : 'Guardar'}
           </Button>

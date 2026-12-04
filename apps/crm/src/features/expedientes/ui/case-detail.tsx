@@ -146,8 +146,17 @@ export function CaseDetail({
   currentUserId,
   onAcknowledgeNote,
   participantsBox,
+  judicialBlock,
+  courtName,
+  causanteNombre,
 }: {
   participantsBox?: ReactNode
+  /** Instancias judiciales; solo se pasa en expedientes judiciales y se muestra sobre Intervinientes. */
+  judicialBlock?: ReactNode
+  /** Órgano de la instancia actual, mostrado en la cabecera. */
+  courtName?: string | undefined
+  /** Nombre del causante; si falta, «Datos del expediente» no muestra la fila. */
+  causanteNombre?: string | undefined
   currentUserId?: string | undefined
   onAcknowledgeNote?: ((noteId: string) => Promise<unknown>) | undefined
   onOpenTask?: ((taskId: string) => void) | undefined
@@ -222,6 +231,7 @@ export function CaseDetail({
         notas={notas}
         currentUserId={currentUserId}
         onAcknowledgeNote={onAcknowledgeNote}
+        courtName={courtName}
         hasActivities={actuaciones.some((activity) => activity.expedienteId === item.id)}
       />
 
@@ -263,6 +273,8 @@ export function CaseDetail({
             documentos={documentos}
             onOpenTask={onOpenTask}
             participantsBox={participantsBox}
+            judicialBlock={judicialBlock}
+            causanteNombre={causanteNombre}
           />
         ) : null}
         {activeTab === 'workstreams' ? (
@@ -404,6 +416,7 @@ function CaseHeader({
   hasActivities,
   currentUserId,
   onAcknowledgeNote,
+  courtName,
 }: {
   expediente: ExpedientePersistido
   lastMovement: string
@@ -411,6 +424,7 @@ function CaseHeader({
   editor: ReactNode
   notas: NotaRemota[]
   hasActivities: boolean
+  courtName?: string | undefined
   currentUserId?: string | undefined
   onAcknowledgeNote?: ((noteId: string) => Promise<unknown>) | undefined
 }) {
@@ -429,6 +443,9 @@ function CaseHeader({
               {expediente.naturaleza} · {expediente.area || 'Sin área'} ·{' '}
               {expediente.tipoAsunto || 'Sin tipo de asunto'}
             </p>
+            {courtName ? (
+              <p className="text-muted-foreground text-sm">Órgano judicial: {courtName}</p>
+            ) : null}
             <p className="text-muted-foreground text-xs">
               {hasActivities
                 ? `Última actuación ${relativeDays(lastMovement)}`
@@ -870,8 +887,12 @@ function CaseSummary({
   documentos,
   onOpenTask,
   participantsBox,
+  judicialBlock,
+  causanteNombre,
 }: {
   participantsBox?: ReactNode
+  judicialBlock?: ReactNode
+  causanteNombre?: string | undefined
   expediente: ExpedientePersistido
   lastMovement: string
   memberName: string | undefined
@@ -943,14 +964,27 @@ function CaseSummary({
             </Card>
           ) : null}
         </div>
-        {participantsBox ? (
-          <section
-            id="intervinientes"
-            aria-label="Intervinientes"
-            className="bg-card scroll-mt-4 rounded-lg border p-3"
-          >
-            {participantsBox}
-          </section>
+        {participantsBox || judicialBlock ? (
+          <div className="grid min-w-0 content-start gap-4">
+            {judicialBlock ? (
+              <section
+                id="instancias-judiciales"
+                aria-label="Instancias judiciales"
+                className="bg-card scroll-mt-4 rounded-lg border p-3"
+              >
+                {judicialBlock}
+              </section>
+            ) : null}
+            {participantsBox ? (
+              <section
+                id="intervinientes"
+                aria-label="Intervinientes"
+                className="bg-card scroll-mt-4 rounded-lg border p-3"
+              >
+                {participantsBox}
+              </section>
+            ) : null}
+          </div>
         ) : null}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -961,6 +995,20 @@ function CaseSummary({
           <CardContent>
             <dl className="grid gap-4 sm:grid-cols-2">
               <Summary label="Cliente" value={clienteNombre} />
+              {causanteNombre !== undefined ? (
+                <Summary
+                  label="Causante"
+                  value={
+                    expediente.causanteId
+                      ? `${causanteNombre}${
+                          expediente.fechaFallecimiento
+                            ? ` · fallecido el ${formatDate(expediente.fechaFallecimiento)}`
+                            : ''
+                        }`
+                      : 'Sin indicar'
+                  }
+                />
+              ) : null}
               <Summary label="Área" value={expediente.area || 'Sin área'} />
               <Summary label="Tipo de asunto" value={expediente.tipoAsunto || 'Sin definir'} />
               <Summary label="Naturaleza" value={expediente.naturaleza} />

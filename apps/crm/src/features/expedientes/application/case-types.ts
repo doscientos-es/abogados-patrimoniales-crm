@@ -1,4 +1,4 @@
-import type { Json } from '@/shared/infrastructure/supabase'
+import type { Json, ParticipantSide } from '@/shared/infrastructure/supabase'
 
 export type PrioridadExpediente = 'Alta' | 'Media' | 'Baja'
 
@@ -21,6 +21,9 @@ export type ExpedientePersistido = {
   proximaAccion: string
   dondeEstamos: string
   detalles: Json
+  /** Persona fallecida (contacto del mismo despacho) y fecha, sin hora. */
+  causanteId: string | null
+  fechaFallecimiento: string | null
   version: number
   actualizadoEn: string
 }
@@ -79,6 +82,12 @@ export type ParticipantePersistido = {
   miembroId?: string | null
   creadoEn?: string
   detalles?: Json | undefined
+  /** Árbol por bandos. Nulos en vínculos anteriores, que aparecen en «Pendientes de ubicar». */
+  lado?: ParticipantSide | null
+  claveTipo?: string | null
+  parteRepresentadaId?: string | null
+  remitidoAId?: string | null
+  esPrincipal?: boolean
 }
 
 export type EventoExpediente = {
@@ -163,6 +172,42 @@ export type CrearParticipanteInput = {
   orden?: number
   titularId?: string | null
   miembroId?: string | null
+}
+
+/** Alta o edición atómica de un interviniente clasificado por bando (RPC en servidor). */
+export type GuardarIntervinienteInput = {
+  expedienteId: string
+  participanteId: string | null
+  lado: ParticipantSide
+  claveTipo: string | null
+  rol: string
+  contactoId: string | null
+  miembroId: string | null
+  nombre: string
+  ref: string
+  descripcion: string
+  padreId: string | null
+  /** El padre es el contacto principal aún virtual: el servidor lo materializa. */
+  colgarDelPrincipal: boolean
+  remitidoAId: string | null
+  nombrePrincipal: string
+}
+
+export type QuitarIntervinienteInput = {
+  expedienteId: string
+  participanteId: string
+  estrategiaHijos: 'retire' | 'move'
+  destinoPadreId: string | null
+  retirarRemitidos: boolean
+}
+
+export type GuardarCausanteInput = {
+  expedienteId: string
+  versionEsperada: number
+  contactoId: string | null
+  fecha: string | null
+  /** Vínculo heredado «Causante» que se traslada a Datos del expediente. */
+  origenParticipanteId: string | null
 }
 
 export type ActualizarParticipanteInput = {
