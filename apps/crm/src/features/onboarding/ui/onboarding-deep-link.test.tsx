@@ -118,6 +118,50 @@ describe('enlace directo a onboarding', () => {
     ).toBe('/onboarding')
   })
 
+  it('muestra los cinco hitos en el tablero y conserva el acceso al histórico', () => {
+    const sinPago = { ...item, expedienteId: null, fase: 'proforma', pagoConfirmado: null }
+    mocks.manual = { version: 3 }
+    mocks.onboardings = [
+      { ...sinPago, referencia: 'ONB-PROFORMA' },
+      { ...sinPago, id: '2', referencia: 'ONB-PAGO', proformaEnviada: '2026-11-24' },
+      { ...item, id: '3', referencia: 'ONB-TRASPASO', expedienteId: null, fase: 'payment' },
+      {
+        ...item,
+        id: '4',
+        referencia: 'ONB-MANUAL',
+        expedienteId: null,
+        fase: 'payment',
+        recibiFirmadoEn: '2026-11-24',
+      },
+      { ...item, id: '5', referencia: 'ONB-EXCEPCION', pagoConfirmado: null },
+      { ...item, id: '6', referencia: 'ONB-COMPLETO' },
+    ]
+    render(<OnboardingPage />)
+    const board = within(screen.getByRole('region', { name: 'Kanban de Onboarding' }))
+    const proforma = within(board.getByRole('region', { name: 'Proforma' }))
+    expect(
+      proforma.getByRole('link', { name: 'Abrir onboarding ONB-PROFORMA' }).getAttribute('href'),
+    ).toBe('/onboarding?abrir=onboarding-1')
+    expect(proforma.getByRole('listitem', { current: 'step' }).textContent).toContain('Proforma')
+    expect(
+      within(board.getByRole('region', { name: 'Pago' })).getByText('Confirmar el pago'),
+    ).toBeTruthy()
+    expect(
+      within(board.getByRole('region', { name: 'Traspaso' })).getByText('Preparar el traspaso'),
+    ).toBeTruthy()
+    expect(
+      within(board.getByRole('region', { name: 'Bienvenida' })).getByText(
+        'Entregar el manual del cliente',
+      ),
+    ).toBeTruthy()
+    expect(
+      within(board.getByRole('region', { name: 'Expediente' })).getByText('Abierto sin provisión'),
+    ).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Abrir onboarding ONB-COMPLETO' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Completados/ }))
+    expect(screen.getByRole('link', { name: 'Abrir onboarding ONB-COMPLETO' })).toBeTruthy()
+  })
+
   it('avisa cuando el onboarding solicitado no existe', () => {
     render(<OnboardingPage abrir="desconocido" />)
     expect(screen.getByRole('status').textContent).toContain('No se ha encontrado')
@@ -153,7 +197,15 @@ describe('enlace directo a onboarding', () => {
   })
 
   it('confirma el pago con importe y medio reales', async () => {
-    mocks.onboardings = [{ ...item, expedienteId: null, fase: 'proforma', pagoConfirmado: null }]
+    mocks.onboardings = [
+      {
+        ...item,
+        expedienteId: null,
+        fase: 'proforma',
+        pagoConfirmado: null,
+        proformaEnviada: '2026-11-24',
+      },
+    ]
     mocks.transition.mockResolvedValue({
       ...item,
       expedienteId: null,
