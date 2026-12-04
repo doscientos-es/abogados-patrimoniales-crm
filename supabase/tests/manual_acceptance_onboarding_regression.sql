@@ -30,6 +30,16 @@ begin
   if exists (select 1 from public.crm_onboardings where opportunity_id=lead)
     then raise exception 'Onboarding must not be created for a failed acceptance'; end if;
 
+  begin
+    perform public.crm_save_opportunity_details(lead,1,accepted #- '{aceptacion,version}','won','Aceptado',null);
+    raise exception 'A missing accepted version was unexpectedly accepted';
+  exception when others then
+    if sqlerrm <> 'A Lead can be accepted only after the sent quote version and client acceptance are recorded'
+      then raise; end if;
+  end;
+  if exists (select 1 from public.crm_onboardings where opportunity_id=lead)
+    then raise exception 'Onboarding must not be created without an accepted version'; end if;
+
   perform public.crm_save_opportunity_details(lead,1,accepted,'won','Aceptado',null);
   select * into strict onboard from public.crm_onboardings where opportunity_id=lead;
   if onboard.firm_id <> firm or onboard.contact_id <> contact or onboard.assigned_to is distinct from actor

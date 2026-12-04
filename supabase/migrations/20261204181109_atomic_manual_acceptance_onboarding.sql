@@ -6,6 +6,12 @@ declare
   anchor text := $anchor$  if transition_stage = 'won' then
     perform public.crm_create_task($anchor$;
   replacement text := $patch$  if transition_stage = 'won' then
+    if nullif(trim(new_details #>> '{aceptacion,fecha}'), '') is null
+      or nullif(next_quote ->> 'versionEnviada', '') is null
+      or new_details #>> '{aceptacion,version}' is distinct from next_quote ->> 'versionEnviada'
+      or next_engagement ->> 'decision' is distinct from 'Aceptado verbalmente' then
+      raise exception 'A Lead can be accepted only after the sent quote version and client acceptance are recorded';
+    end if;
     if not exists (
       select 1 from public.crm_onboardings
         where firm_id = saved_opportunity.firm_id and opportunity_id = saved_opportunity.id
