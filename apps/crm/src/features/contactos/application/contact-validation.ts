@@ -1,7 +1,7 @@
 const DNI_LETTERS = 'TRWAGMYFPDXBNJZSQVHLCKE'
 const CIF_LETTERS = 'JABCDEFGHI'
 
-/** Returns a warning only for recognizable Spanish IDs, not foreign documents. */
+/** Flags likely incomplete Spanish IDs and invalid check characters, without blocking foreign identifiers. */
 export function spanishDocumentWarning(raw: string): string | null {
   const value = raw.toUpperCase().replace(/[\s.-]/g, '')
   if (/^(?:[0-9]{8}|[XYZ][0-9]{7})[A-Z]$/.test(value)) {
@@ -9,6 +9,9 @@ export function spanishDocumentWarning(raw: string): string | null {
     return DNI_LETTERS[Number(digits) % 23] === value.at(-1)
       ? null
       : 'La letra de control del DNI o NIE no es válida.'
+  }
+  if (/^(?:[0-9]{1,8}|[XYZ][0-9]{1,7})$/.test(value)) {
+    return 'El documento parece incompleto. Si es un DNI o NIE, revisa los números y la letra final.'
   }
   if (!/^[ABCDEFGHJKLMNPQRSUVW][0-9]{7}[0-9A-Z]$/.test(value)) return null
   const first = value.charAt(0)
