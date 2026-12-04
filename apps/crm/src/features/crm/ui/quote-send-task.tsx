@@ -1,31 +1,31 @@
-import { Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { toast } from "sonner";
+import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
+import { toast } from 'sonner'
 
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { buscarTareaRevisionAbierta, useActualizarDetallesOportunidad } from "@/features/crm";
-import type { VersionPresupuesto } from "@/features/crm/application/quote-editor";
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { buscarTareaRevisionAbierta, useActualizarDetallesOportunidad } from '@/features/crm'
+import type { VersionPresupuesto } from '@/features/crm/application/quote-editor'
 import {
   asegurarTareaEnvio,
   responsableEnvioPorDefecto,
-} from "@/features/crm/application/quote-send-task";
-import { useCrearTarea } from "@/features/tareas";
-import type { Json } from "@/shared/infrastructure/supabase";
+} from '@/features/crm/application/quote-send-task'
+import { useCrearTarea } from '@/features/tareas'
+import type { Json } from '@/shared/infrastructure/supabase'
 
-const selectClassName = "border-input bg-background h-9 w-full rounded-md border px-3 text-sm";
-type Opp = { id: string; version: number; detalles: Json };
+const selectClassName = 'border-input bg-background h-9 w-full rounded-md border px-3 text-sm'
+type Opp = { id: string; version: number; detalles: Json }
 
 export function useAsegurarTareaEnvio(firmId: string | undefined) {
-  const create = useCrearTarea(firmId);
-  const save = useActualizarDetallesOportunidad(firmId);
+  const create = useCrearTarea(firmId)
+  const save = useActualizarDetallesOportunidad(firmId)
   const run = (input: {
-    oportunidad: Opp;
-    asignadoId: string;
-    asignadoNombre: string;
-    cliente: string;
+    oportunidad: Opp
+    asignadoId: string
+    asignadoNombre: string
+    cliente: string
   }) => {
-    if (!firmId) return Promise.reject(new Error("No hay un despacho activo."));
+    if (!firmId) return Promise.reject(new Error('No hay un despacho activo.'))
     return asegurarTareaEnvio({
       ...input,
       ahora: new Date().toISOString(),
@@ -33,9 +33,9 @@ export function useAsegurarTareaEnvio(firmId: string | undefined) {
       crear: (task) => create.mutateAsync(task),
       guardar: (id, version, detalles) =>
         save.mutateAsync({ id, versionEsperada: version, detalles }),
-    });
-  };
-  return { run, isPending: create.isPending || save.isPending };
+    })
+  }
+  return { run, isPending: create.isPending || save.isPending }
 }
 
 export function CrearTareaEnvioBox({
@@ -45,14 +45,14 @@ export function CrearTareaEnvioBox({
   miembros,
   cliente,
 }: {
-  firmId: string;
-  oportunidad: Opp;
-  version: VersionPresupuesto;
-  miembros: Array<{ id: string; nombre: string }>;
-  cliente: string;
+  firmId: string
+  oportunidad: Opp
+  version: VersionPresupuesto
+  miembros: Array<{ id: string; nombre: string }>
+  cliente: string
 }) {
-  const [assignee, setAssignee] = useState(responsableEnvioPorDefecto(version, miembros) ?? "");
-  const task = useAsegurarTareaEnvio(firmId);
+  const [assignee, setAssignee] = useState(responsableEnvioPorDefecto(version, miembros) ?? '')
+  const task = useAsegurarTareaEnvio(firmId)
   return (
     <div
       className="space-y-2 rounded-md border border-dashed px-3 py-2"
@@ -80,21 +80,21 @@ export function CrearTareaEnvioBox({
         variant="outline"
         disabled={!assignee || task.isPending}
         onClick={() => {
-          const name = miembros.find((member) => member.id === assignee)?.nombre ?? "";
+          const name = miembros.find((member) => member.id === assignee)?.nombre ?? ''
           void task
             .run({ oportunidad, asignadoId: assignee, asignadoNombre: name, cliente })
             .then(() => toast.success(`Envío asignado a ${name}.`))
             .catch((error: unknown) =>
               toast.error(
-                error instanceof Error ? error.message : "No se pudo crear la tarea de envío.",
+                error instanceof Error ? error.message : 'No se pudo crear la tarea de envío.',
               ),
-            );
+            )
         }}
       >
         Crear tarea de envío
       </Button>
     </div>
-  );
+  )
 }
 
 export function SendTaskLink({ leadId, version }: { leadId: string; version: number }) {
@@ -110,11 +110,11 @@ export function SendTaskLink({ leadId, version }: { leadId: string; version: num
       <Link
         to="/oportunidades/$id"
         params={{ id: leadId }}
-        search={{ tab: "sent" }}
+        search={{ tab: 'sent' }}
         className="bg-primary text-primary-foreground inline-flex h-9 items-center rounded-md px-3 text-sm font-medium"
       >
         Abrir «Enviar al cliente» →
       </Link>
     </div>
-  );
+  )
 }

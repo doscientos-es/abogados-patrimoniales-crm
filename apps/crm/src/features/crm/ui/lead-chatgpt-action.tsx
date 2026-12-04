@@ -1,8 +1,8 @@
-import { ExternalLink } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
+import { ExternalLink } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { toast } from 'sonner'
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -10,48 +10,48 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useLeadChatgptLink, useSaveLeadChatgptLink, type LeadChatgptScope } from "@/features/crm";
-import { NEW_CHATGPT_URL } from "@/features/crm/application/lead-chatgpt-link";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useLeadChatgptLink, useSaveLeadChatgptLink, type LeadChatgptScope } from '@/features/crm'
+import { NEW_CHATGPT_URL } from '@/features/crm/application/lead-chatgpt-link'
 
 export function LeadChatgptAction({ scope }: { scope: LeadChatgptScope }) {
-  const link = useLeadChatgptLink(scope);
-  const save = useSaveLeadChatgptLink(scope);
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [error, setError] = useState("");
-  const ready = link.isSuccess && !save.isPending;
+  const link = useLeadChatgptLink(scope)
+  const save = useSaveLeadChatgptLink(scope)
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [error, setError] = useState('')
+  const ready = link.isSuccess && !save.isPending
 
   const changeOpen = (next: boolean) => {
-    if (save.isPending) return;
+    if (save.isPending) return
     if (next) {
-      setDraft(link.data ?? "");
-      setError("");
+      setDraft(link.data ?? '')
+      setError('')
     }
-    setOpen(next);
-  };
+    setOpen(next)
+  }
 
   const persist = async (url: string | null) => {
-    setError("");
+    setError('')
     try {
-      await save.mutateAsync(url);
-      setOpen(false);
+      await save.mutateAsync(url)
+      setOpen(false)
       toast.success(
         url === null
-          ? "Chat desvinculado. La conversación no se ha borrado."
-          : "Enlace guardado solo para ti en este Lead.",
-      );
+          ? 'Chat desvinculado. La conversación no se ha borrado.'
+          : 'Enlace guardado solo para ti en este Lead.',
+      )
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo guardar el enlace.");
+      setError(cause instanceof Error ? cause.message : 'No se pudo guardar el enlace.')
     }
-  };
+  }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    void persist(draft);
-  };
+    event.preventDefault()
+    void persist(draft)
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-1.5" aria-label="Tu chat de este Lead">
@@ -96,9 +96,9 @@ export function LeadChatgptAction({ scope }: { scope: LeadChatgptScope }) {
             href={link.data ?? NEW_CHATGPT_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className={buttonVariants({ variant: "outline", size: "sm", className: "w-fit" })}
+            className={buttonVariants({ variant: 'outline', size: 'sm', className: 'w-fit' })}
           >
-            {link.data ? "Abrir conversación" : "Abrir ChatGPT"}
+            {link.data ? 'Abrir conversación' : 'Abrir ChatGPT'}
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
           </a>
           <form
@@ -125,7 +125,7 @@ export function LeadChatgptAction({ scope }: { scope: LeadChatgptScope }) {
                 disabled={save.isPending}
                 aria-invalid={Boolean(error)}
                 aria-describedby={
-                  error ? "lead-chatgpt-help lead-chatgpt-error" : "lead-chatgpt-help"
+                  error ? 'lead-chatgpt-help lead-chatgpt-error' : 'lead-chatgpt-help'
                 }
               />
               {error ? (
@@ -154,12 +154,12 @@ export function LeadChatgptAction({ scope }: { scope: LeadChatgptScope }) {
                 Cancelar
               </Button>
               <Button type="submit" disabled={save.isPending || !draft.trim()}>
-                {save.isPending ? "Guardando…" : "Guardar enlace"}
+                {save.isPending ? 'Guardando…' : 'Guardar enlace'}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
     </div>
-  );
+  )
 }

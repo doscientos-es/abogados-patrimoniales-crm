@@ -1,17 +1,17 @@
-import { LoaderCircle } from "lucide-react";
-import type { ReactNode } from "react";
+import { LoaderCircle } from 'lucide-react'
+import type { ReactNode } from 'react'
 
-import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
+import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
 
 export function UserAvatar({
   name,
   seed = name,
-  size = "md",
+  size = 'md',
 }: {
-  name: string;
-  seed?: string;
-  size?: "sm" | "md" | "lg";
+  name: string
+  seed?: string
+  size?: 'sm' | 'md' | 'lg'
 }) {
   const initials = name
     .trim()
@@ -19,28 +19,28 @@ export function UserAvatar({
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0])
-    .join("")
-    .toUpperCase();
-  let hash = 0;
-  for (const character of seed) hash = (hash * 31 + character.charCodeAt(0)) | 0;
-  const firstHue = Math.abs(hash) % 360;
-  const secondHue = (firstHue + 55 + (Math.abs(hash >> 3) % 80)) % 360;
+    .join('')
+    .toUpperCase()
+  let hash = 0
+  for (const character of seed) hash = (hash * 31 + character.charCodeAt(0)) | 0
+  const firstHue = Math.abs(hash) % 360
+  const secondHue = (firstHue + 55 + (Math.abs(hash >> 3) % 80)) % 360
   return (
     <span
       className={cn(
-        "text-primary-foreground flex shrink-0 items-center justify-center rounded-full font-semibold",
-        size === "sm" && "size-8 text-[11px]",
-        size === "md" && "size-10 text-xs",
-        size === "lg" && "size-11 text-sm",
+        'text-primary-foreground flex shrink-0 items-center justify-center rounded-full font-semibold',
+        size === 'sm' && 'size-8 text-[11px]',
+        size === 'md' && 'size-10 text-xs',
+        size === 'lg' && 'size-11 text-sm',
       )}
       style={{
         background: `linear-gradient(135deg, hsl(${firstHue} 62% 42%), hsl(${secondHue} 68% 58%))`,
       }}
-      aria-label={`Avatar de ${name || "usuario"}`}
+      aria-label={`Avatar de ${name || 'usuario'}`}
     >
-      {initials || "U"}
+      {initials || 'U'}
     </span>
-  );
+  )
 }
 
 export function SectionHeader({
@@ -49,10 +49,10 @@ export function SectionHeader({
   meta,
   logo = false,
 }: {
-  title: string;
-  actions?: ReactNode;
-  meta?: ReactNode;
-  logo?: boolean;
+  title: string
+  actions?: ReactNode
+  meta?: ReactNode
+  logo?: boolean
 }) {
   return (
     <div className="mb-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
@@ -75,49 +75,49 @@ export function SectionHeader({
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">{actions}</div>
       ) : null}
     </div>
-  );
+  )
 }
 
 const statTono: Record<string, string> = {
-  neutro: "text-foreground",
-  info: "text-primary",
-  exito: "text-success",
-  aviso: "text-warning-foreground",
-  riesgo: "text-destructive",
-};
+  neutro: 'text-foreground',
+  info: 'text-primary',
+  exito: 'text-success',
+  aviso: 'text-warning-foreground',
+  riesgo: 'text-destructive',
+}
 
 const statTonoBorder: Record<string, string> = {
-  neutro: "border-l-border",
-  info: "border-l-primary",
-  exito: "border-l-success",
-  aviso: "border-l-warning",
-  riesgo: "border-l-destructive",
-};
+  neutro: 'border-l-border',
+  info: 'border-l-primary',
+  exito: 'border-l-success',
+  aviso: 'border-l-warning',
+  riesgo: 'border-l-destructive',
+}
 
 /** Indicador numérico homogéneo para todas las pantallas. */
 export function StatTile({
   label,
   value,
   hint,
-  tono = "neutro",
+  tono = 'neutro',
   compact = false,
 }: {
-  label: string;
-  value: ReactNode;
-  hint?: ReactNode;
-  tono?: "neutro" | "info" | "exito" | "aviso" | "riesgo";
-  compact?: boolean;
+  label: string
+  value: ReactNode
+  hint?: ReactNode
+  tono?: 'neutro' | 'info' | 'exito' | 'aviso' | 'riesgo'
+  compact?: boolean
 }) {
   return (
     <div
       className={cn(
-        "border-border/60 bg-card rounded-lg border",
+        'border-border/60 bg-card rounded-lg border',
         compact
           ? cn(
-              "flex min-h-20 items-center justify-between gap-3 border-l-2 px-3.5 py-3",
+              'flex min-h-20 items-center justify-between gap-3 border-l-2 px-3.5 py-3',
               statTonoBorder[tono],
             )
-          : "p-4",
+          : 'p-4',
       )}
     >
       <div className="min-w-0">
@@ -126,15 +126,15 @@ export function StatTile({
       </div>
       <p
         className={cn(
-          compact ? "shrink-0 text-right text-xl sm:text-2xl" : "mt-1.5 text-2xl",
-          "font-serif font-semibold tabular-nums",
+          compact ? 'shrink-0 text-right text-xl sm:text-2xl' : 'mt-1.5 text-2xl',
+          'font-serif font-semibold tabular-nums',
           statTono[tono],
         )}
       >
         {value}
       </p>
     </div>
-  );
+  )
 }
 
 export function PendingPanel({
@@ -142,9 +142,9 @@ export function PendingPanel({
   description,
   loading = /^(cargando|preparando)\b/i.test(title),
 }: {
-  title: string;
-  description?: string;
-  loading?: boolean;
+  title: string
+  description?: string
+  loading?: boolean
 }) {
   if (loading) {
     return (
@@ -181,7 +181,7 @@ export function PendingPanel({
           </div>
         </div>
       </section>
-    );
+    )
   }
 
   return (
@@ -191,23 +191,23 @@ export function PendingPanel({
         <p className="text-muted-foreground mx-auto mt-1 max-w-xl text-sm">{description}</p>
       ) : null}
     </div>
-  );
+  )
 }
 
 export function StatusBadge({ value }: { value: string }) {
-  const bloqueado = /bloque/i.test(value);
+  const bloqueado = /bloque/i.test(value)
   return (
     <span
       className={cn(
-        "inline-flex rounded-full border px-2 py-0.5 text-xs font-medium",
+        'inline-flex rounded-full border px-2 py-0.5 text-xs font-medium',
         bloqueado
-          ? "border-destructive/30 bg-destructive/10 text-destructive"
-          : "border-border bg-secondary text-secondary-foreground",
+          ? 'border-destructive/30 bg-destructive/10 text-destructive'
+          : 'border-border bg-secondary text-secondary-foreground',
       )}
     >
       {value}
     </span>
-  );
+  )
 }
 
 export function ViewSwitch({
@@ -215,9 +215,9 @@ export function ViewSwitch({
   onChange,
   options,
 }: {
-  value: string;
-  onChange: (value: string) => void;
-  options: { id: string; label: string }[];
+  value: string
+  onChange: (value: string) => void
+  options: { id: string; label: string }[]
 }) {
   return (
     <div className="border-border bg-card inline-flex rounded-md border p-0.5">
@@ -228,15 +228,15 @@ export function ViewSwitch({
           aria-pressed={value === option.id}
           onClick={() => onChange(option.id)}
           className={cn(
-            "rounded px-3 py-1.5 text-xs font-medium transition-colors",
+            'rounded px-3 py-1.5 text-xs font-medium transition-colors',
             value === option.id
-              ? "bg-muted text-foreground"
-              : "text-muted-foreground hover:text-foreground",
+              ? 'bg-muted text-foreground'
+              : 'text-muted-foreground hover:text-foreground',
           )}
         >
           {option.label}
         </button>
       ))}
     </div>
-  );
+  )
 }

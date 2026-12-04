@@ -1,1 +1,1 @@
-export { buscarLocalidades } from "../infrastructure/postal-municipalities";
+export { buscarLocalidades } from '../infrastructure/postal-municipalities'

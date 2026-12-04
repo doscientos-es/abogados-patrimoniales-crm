@@ -1,14 +1,14 @@
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { TaskDetail } from "@/features/tareas/ui/task-detail";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { TaskDetail } from '@/features/tareas/ui/task-detail'
 
 export function TaskDetailDialog({
   taskId,
   onOpenChange,
   onOpenTask,
 }: {
-  taskId: string | null;
-  onOpenChange: (open: boolean) => void;
-  onOpenTask: (taskId: string) => void;
+  taskId: string | null
+  onOpenChange: (open: boolean) => void
+  onOpenTask: (taskId: string) => void
 }) {
   return (
     <Dialog open={Boolean(taskId)} onOpenChange={onOpenChange}>
@@ -20,5 +20,5 @@ export function TaskDetailDialog({
         {taskId ? <TaskDetail taskId={taskId} embedded onOpenTask={onOpenTask} /> : null}
       </DialogContent>
     </Dialog>
-  );
+  )
 }

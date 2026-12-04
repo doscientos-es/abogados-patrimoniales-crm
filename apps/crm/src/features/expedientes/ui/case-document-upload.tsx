@@ -1,20 +1,20 @@
-import { FolderPlus, Upload } from "lucide-react";
-import { useRef, useState, type DragEvent, type ReactNode } from "react";
+import { FolderPlus, Upload } from 'lucide-react'
+import { useRef, useState, type DragEvent, type ReactNode } from 'react'
 
-import { Button } from "@/components/ui/button";
-import { useCaseFolders, useCreateCaseFolder } from "@/features/expedientes";
-import { cn } from "@/lib/utils";
-import type { CaseDocumentRow } from "@/shared/infrastructure/supabase";
+import { Button } from '@/components/ui/button'
+import { useCaseFolders, useCreateCaseFolder } from '@/features/expedientes'
+import { cn } from '@/lib/utils'
+import type { CaseDocumentRow } from '@/shared/infrastructure/supabase'
 
-import { CASE_DOCUMENT_MIME } from "../application/case-document-rules";
-import { CONFIDENTIALITY_LABEL, folderOptions } from "../application/case-documents-list";
-import { CaseDocumentUploadList } from "./case-document-upload-list";
-import { CaseFolderCreator } from "./case-folder-creator";
-import { useUploadQueue } from "./use-upload-queue";
+import { CASE_DOCUMENT_MIME } from '../application/case-document-rules'
+import { CONFIDENTIALITY_LABEL, folderOptions } from '../application/case-documents-list'
+import { CaseDocumentUploadList } from './case-document-upload-list'
+import { CaseFolderCreator } from './case-folder-creator'
+import { useUploadQueue } from './use-upload-queue'
 
-const DEFAULT_CATEGORIES = ["General", "Escritos", "Resoluciones", "Poderes", "Contratos"];
+const DEFAULT_CATEGORIES = ['General', 'Escritos', 'Resoluciones', 'Poderes', 'Contratos']
 const selectClass =
-  "border-input bg-background h-8 rounded-md border px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  'border-input bg-background h-8 rounded-md border px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 /**
  * Upload from the case Documents tab: drop files anywhere on the tab or pick them, choose the
@@ -26,57 +26,57 @@ export function CaseDocumentUpload({
   categories,
   children,
 }: {
-  firmId: string | undefined;
-  caseId: string;
-  categories: string[];
-  children: ReactNode;
+  firmId: string | undefined
+  caseId: string
+  categories: string[]
+  children: ReactNode
 }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
-  const [category, setCategory] = useState("General");
+  const input = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
+  const [category, setCategory] = useState('General')
   const [confidentiality, setConfidentiality] =
-    useState<CaseDocumentRow["confidentiality"]>("normal");
-  const [folderId, setFolderId] = useState("");
-  const [creatingFolder, setCreatingFolder] = useState(false);
-  const folders = useCaseFolders(firmId, caseId);
-  const createFolder = useCreateCaseFolder(firmId, caseId);
-  const folderChoices = folderOptions(folders.data ?? []);
-  const categoryChoices = [...new Set([...DEFAULT_CATEGORIES, ...categories])];
-  const queue = useUploadQueue(firmId, caseId, { category, confidentiality, folderId });
-  const { busy, add } = queue;
+    useState<CaseDocumentRow['confidentiality']>('normal')
+  const [folderId, setFolderId] = useState('')
+  const [creatingFolder, setCreatingFolder] = useState(false)
+  const folders = useCaseFolders(firmId, caseId)
+  const createFolder = useCreateCaseFolder(firmId, caseId)
+  const folderChoices = folderOptions(folders.data ?? [])
+  const categoryChoices = [...new Set([...DEFAULT_CATEGORIES, ...categories])]
+  const queue = useUploadQueue(firmId, caseId, { category, confidentiality, folderId })
+  const { busy, add } = queue
 
   const onDrop = (event: DragEvent) => {
-    event.preventDefault();
-    setOver(false);
-    if (event.dataTransfer.files.length) void add(event.dataTransfer.files);
-  };
+    event.preventDefault()
+    setOver(false)
+    if (event.dataTransfer.files.length) void add(event.dataTransfer.files)
+  }
 
   return (
     <div
       className="space-y-3"
       onDragOver={(event) => {
-        if (event.dataTransfer.types.includes("Files")) {
-          event.preventDefault();
-          setOver(true);
+        if (event.dataTransfer.types.includes('Files')) {
+          event.preventDefault()
+          setOver(true)
         }
       }}
       onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false)
       }}
       onDrop={onDrop}
     >
       <div
         className={cn(
-          "flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3 transition-colors",
-          over ? "border-primary bg-primary/5" : "border-border",
+          'flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3 transition-colors',
+          over ? 'border-primary bg-primary/5' : 'border-border',
         )}
       >
         <Upload className="text-muted-foreground size-5 shrink-0" aria-hidden="true" />
         <div className="min-w-48 flex-1 text-sm">
           <p className="font-medium">
             {over
-              ? "Suelta los archivos para subirlos"
-              : "Arrastra aquí los documentos del expediente"}
+              ? 'Suelta los archivos para subirlos'
+              : 'Arrastra aquí los documentos del expediente'}
           </p>
           <p className="text-muted-foreground text-xs">
             PDF, DOCX, XLSX, JPG o PNG · hasta 25 MB cada uno
@@ -131,10 +131,10 @@ export function CaseDocumentUpload({
           multiple
           hidden
           aria-label="Seleccionar documentos para subir"
-          accept={CASE_DOCUMENT_MIME.join(",")}
+          accept={CASE_DOCUMENT_MIME.join(',')}
           onChange={(event) => {
-            if (event.target.files) void add(event.target.files);
-            event.target.value = "";
+            if (event.target.files) void add(event.target.files)
+            event.target.value = ''
           }}
         />
         <Button size="sm" disabled={busy || !firmId} onClick={() => input.current?.click()}>
@@ -153,5 +153,5 @@ export function CaseDocumentUpload({
       <CaseDocumentUploadList items={queue.items} onRetry={queue.retry} onRemove={queue.remove} />
       {children}
     </div>
-  );
+  )
 }

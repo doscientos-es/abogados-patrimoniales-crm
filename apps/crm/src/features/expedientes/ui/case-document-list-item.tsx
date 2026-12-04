@@ -1,5 +1,5 @@
-import { IconButton } from "@doscientos/ui";
-import { Link } from "@tanstack/react-router";
+import { IconButton } from '@doscientos/ui'
+import { Link } from '@tanstack/react-router'
 import {
   ChevronDown,
   ChevronRight,
@@ -8,27 +8,27 @@ import {
   FileText,
   Folder,
   LoaderCircle,
-} from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+} from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
 
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { openCaseDocument, useDocumentVersions } from "@/features/expedientes";
+import { Badge } from '@/components/ui/badge'
+import { buttonVariants } from '@/components/ui/button'
+import { openCaseDocument, useDocumentVersions } from '@/features/expedientes'
 import {
   CONFIDENTIALITY_LABEL,
   CONTENT_STATUS_LABEL,
   formatFileSize,
-} from "@/features/expedientes/application/case-documents-list";
-import type { CaseDocumentRow } from "@/shared/infrastructure/supabase";
-import { errorMessage } from "@/shared/lib/error-message";
+} from '@/features/expedientes/application/case-documents-list'
+import type { CaseDocumentRow } from '@/shared/infrastructure/supabase'
+import { errorMessage } from '@/shared/lib/error-message'
 
-const dateTime = new Intl.DateTimeFormat("es-ES", { dateStyle: "short", timeStyle: "short" });
+const dateTime = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' })
 
 function openFile(document: CaseDocumentRow) {
   openCaseDocument({ storagePath: document.storage_path }).catch((error: unknown) =>
-    toast.error(errorMessage(error, "No se pudo abrir el documento.")),
-  );
+    toast.error(errorMessage(error, 'No se pudo abrir el documento.')),
+  )
 }
 
 /** One document of the case: summary line, quick actions and its version history on demand. */
@@ -41,18 +41,18 @@ export function CaseDocumentListItem({
   uploadingId,
   onPickVersion,
 }: {
-  document: CaseDocumentRow;
-  displayName: string;
-  folderPath: string;
-  firmId: string | undefined;
-  expedienteId: string;
-  uploadingId: string | null;
-  onPickVersion: (document: CaseDocumentRow) => void;
+  document: CaseDocumentRow
+  displayName: string
+  folderPath: string
+  firmId: string | undefined
+  expedienteId: string
+  uploadingId: string | null
+  onPickVersion: (document: CaseDocumentRow) => void
 }) {
-  const [showVersions, setShowVersions] = useState(false);
-  const versions = useDocumentVersions(firmId, document.logical_document_id, showVersions);
-  const hasHistory = document.version > 1;
-  const uploading = uploadingId === document.id;
+  const [showVersions, setShowVersions] = useState(false)
+  const versions = useDocumentVersions(firmId, document.logical_document_id, showVersions)
+  const hasHistory = document.version > 1
+  const uploading = uploadingId === document.id
 
   return (
     <div className="py-3">
@@ -72,22 +72,22 @@ export function CaseDocumentListItem({
               </span>
             ) : null}
             <span>
-              {document.category} · v{document.version} · {formatFileSize(document.size_bytes)} ·{" "}
+              {document.category} · v{document.version} · {formatFileSize(document.size_bytes)} ·{' '}
               {dateTime.format(new Date(document.updated_at))}
             </span>
           </p>
         </div>
-        {document.content_status !== "validated" ? (
-          <Badge variant={document.content_status === "rejected" ? "destructive" : "secondary"}>
+        {document.content_status !== 'validated' ? (
+          <Badge variant={document.content_status === 'rejected' ? 'destructive' : 'secondary'}>
             {CONTENT_STATUS_LABEL[document.content_status]}
           </Badge>
         ) : null}
-        <Badge variant={document.confidentiality === "normal" ? "outline" : "default"}>
+        <Badge variant={document.confidentiality === 'normal' ? 'outline' : 'default'}>
           {CONFIDENTIALITY_LABEL[document.confidentiality]}
         </Badge>
         {hasHistory ? (
           <IconButton
-            label={showVersions ? "Ocultar versiones" : `Ver las ${document.version} versiones`}
+            label={showVersions ? 'Ocultar versiones' : `Ver las ${document.version} versiones`}
             variant="ghost"
             onClick={() => setShowVersions((current) => !current)}
           >
@@ -104,7 +104,7 @@ export function CaseDocumentListItem({
         <IconButton
           label={
             uploading
-              ? "Subiendo nueva versión…"
+              ? 'Subiendo nueva versión…'
               : `Subir nueva versión (actual: v${document.version})`
           }
           variant="ghost"
@@ -120,7 +120,7 @@ export function CaseDocumentListItem({
         <Link
           to="/documentos"
           search={{ case: expedienteId, doc: document.id }}
-          className={buttonVariants({ variant: "ghost", size: "sm" })}
+          className={buttonVariants({ variant: 'ghost', size: 'sm' })}
         >
           Detalle
         </Link>
@@ -136,10 +136,10 @@ export function CaseDocumentListItem({
           ) : null}
           {versions.data?.map((version) => (
             <li key={version.id} className="flex flex-wrap items-center gap-2 text-xs">
-              <Badge variant={version.is_current ? "default" : "outline"}>v{version.version}</Badge>
+              <Badge variant={version.is_current ? 'default' : 'outline'}>v{version.version}</Badge>
               <span className="min-w-0 flex-1 truncate">{version.original_name}</span>
               <span className="text-muted-foreground">
-                {formatFileSize(version.size_bytes)} ·{" "}
+                {formatFileSize(version.size_bytes)} ·{' '}
                 {dateTime.format(new Date(version.created_at))}
               </span>
               {version.is_current ? <span className="text-muted-foreground">vigente</span> : null}
@@ -155,5 +155,5 @@ export function CaseDocumentListItem({
         </ol>
       ) : null}
     </div>
-  );
+  )
 }

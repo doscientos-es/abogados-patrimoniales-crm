@@ -10,10 +10,10 @@ import {
   AlertDialogPortal,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@doscientos/ui";
-import type { ComponentProps } from "react";
+} from '@doscientos/ui'
+import type { ComponentProps } from 'react'
 
-import { cn } from "@/lib/utils";
+import { cn } from '@/lib/utils'
 
 export {
   AlertDialog,
@@ -25,7 +25,7 @@ export {
   AlertDialogPortal,
   AlertDialogTitle,
   AlertDialogTrigger,
-};
+}
 
 export function AlertDialogContent({
   className,
@@ -34,9 +34,9 @@ export function AlertDialogContent({
   return (
     <DoscientosAlertDialogContent
       {...props}
-      className={cn("max-h-[calc(100dvh-2rem)] overflow-y-auto", className)}
+      className={cn('max-h-[calc(100dvh-2rem)] overflow-y-auto', className)}
     />
-  );
+  )
 }
 
 export function AlertDialogFooter({
@@ -44,6 +44,6 @@ export function AlertDialogFooter({
   ...props
 }: ComponentProps<typeof DoscientosAlertDialogFooter>) {
   return (
-    <DoscientosAlertDialogFooter {...props} className={cn("sticky bottom-0 z-10", className)} />
-  );
+    <DoscientosAlertDialogFooter {...props} className={cn('sticky bottom-0 z-10', className)} />
+  )
 }

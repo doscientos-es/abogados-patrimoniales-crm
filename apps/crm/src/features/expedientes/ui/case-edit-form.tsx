@@ -1,35 +1,35 @@
-import { CalendarDays, LoaderCircle } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
-import { toast } from "sonner";
+import { CalendarDays, LoaderCircle } from 'lucide-react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { toast } from 'sonner'
 
-import { Button } from "@/components/ui/button";
-import { DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import type { ContactoPersistido } from "@/features/contactos";
-import type { MiembroDespacho } from "@/features/crm";
-import { nombreCompletoContacto } from "@/features/crm/application/contact-autocomplete";
-import { CASE_CONTROL_COLUMNS } from "@/features/expedientes/application/case-control";
+import { Button } from '@/components/ui/button'
+import { DialogFooter } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import type { ContactoPersistido } from '@/features/contactos'
+import type { MiembroDespacho } from '@/features/crm'
+import { nombreCompletoContacto } from '@/features/crm/application/contact-autocomplete'
+import { CASE_CONTROL_COLUMNS } from '@/features/expedientes/application/case-control'
 import type {
   ActualizarExpedienteInput,
   ExpedientePersistido,
-} from "@/features/expedientes/application/case-types";
+} from '@/features/expedientes/application/case-types'
 
 const GENERAL_STATUS_OPTIONS = [
-  ["active", "Activo"],
-  ["En pausa", "En pausa"],
-  ["Cerrado", "Cerrado"],
-];
+  ['active', 'Activo'],
+  ['En pausa', 'En pausa'],
+  ['Cerrado', 'Cerrado'],
+]
 const OPERATIONAL_STATUS_OPTIONS = [
-  ["pending", "Debemos actuar nosotros"],
-  ["En espera de tercero", "En espera de tercero"],
-  ["En ejecución", "En ejecución"],
-];
+  ['pending', 'Debemos actuar nosotros'],
+  ['En espera de tercero', 'En espera de tercero'],
+  ['En ejecución', 'En ejecución'],
+]
 const selectClassName =
-  "border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  'border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-export type CausanteChange = { contactoId: string | null; fecha: string | null };
+export type CausanteChange = { contactoId: string | null; fecha: string | null }
 
 export function CaseEditForm({
   expediente,
@@ -39,48 +39,48 @@ export function CaseEditForm({
   pending,
   onSave,
 }: {
-  expediente: ExpedientePersistido;
-  miembros: MiembroDespacho[];
-  practiceAreas?: string[];
+  expediente: ExpedientePersistido
+  miembros: MiembroDespacho[]
+  practiceAreas?: string[]
   /** Contactos del despacho para elegir causante; sin ellos no se muestran los campos. */
-  contactos?: ContactoPersistido[] | undefined;
-  pending: boolean;
+  contactos?: ContactoPersistido[] | undefined
+  pending: boolean
   /** `causante` solo llega si cambió respecto al guardado. */
-  onSave: (input: ActualizarExpedienteInput, causante?: CausanteChange) => Promise<void>;
+  onSave: (input: ActualizarExpedienteInput, causante?: CausanteChange) => Promise<void>
 }) {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const causanteId = formText(data, "causante") || null;
-    const fallecimiento = formText(data, "fallecimiento") || null;
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const causanteId = formText(data, 'causante') || null
+    const fallecimiento = formText(data, 'fallecimiento') || null
     const causanteChanged =
       Boolean(contactos) &&
-      (causanteId !== expediente.causanteId || fallecimiento !== expediente.fechaFallecimiento);
+      (causanteId !== expediente.causanteId || fallecimiento !== expediente.fechaFallecimiento)
     const input: ActualizarExpedienteInput = {
       id: expediente.id,
       versionEsperada: expediente.version,
-      titulo: formText(data, "titulo"),
-      area: formText(data, "area"),
-      tipoAsunto: formText(data, "tipo"),
-      naturaleza: formText(data, "naturaleza") as ExpedientePersistido["naturaleza"],
-      prioridad: formText(data, "prioridad") as ExpedientePersistido["prioridad"],
-      asignadoId: formText(data, "asignado") || null,
-      fechaApertura: formText(data, "apertura"),
-      fechaCierre: formText(data, "cierre") || null,
-      proximaAccion: formText(data, "proximaAccion"),
-      dondeEstamos: formText(data, "dondeEstamos"),
-      estadoGeneral: formText(data, "estado"),
-      fase: formText(data, "fase"),
-      estadoOperativo: formText(data, "operativo"),
-    };
-    try {
-      if (causanteChanged) await onSave(input, { contactoId: causanteId, fecha: fallecimiento });
-      else await onSave(input);
-      toast.success("Expediente actualizado.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo guardar.");
+      titulo: formText(data, 'titulo'),
+      area: formText(data, 'area'),
+      tipoAsunto: formText(data, 'tipo'),
+      naturaleza: formText(data, 'naturaleza') as ExpedientePersistido['naturaleza'],
+      prioridad: formText(data, 'prioridad') as ExpedientePersistido['prioridad'],
+      asignadoId: formText(data, 'asignado') || null,
+      fechaApertura: formText(data, 'apertura'),
+      fechaCierre: formText(data, 'cierre') || null,
+      proximaAccion: formText(data, 'proximaAccion'),
+      dondeEstamos: formText(data, 'dondeEstamos'),
+      estadoGeneral: formText(data, 'estado'),
+      fase: formText(data, 'fase'),
+      estadoOperativo: formText(data, 'operativo'),
     }
-  };
+    try {
+      if (causanteChanged) await onSave(input, { contactoId: causanteId, fecha: fallecimiento })
+      else await onSave(input)
+      toast.success('Expediente actualizado.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo guardar.')
+    }
+  }
   return (
     <form
       className="space-y-6 px-6 py-6"
@@ -107,7 +107,7 @@ export function CaseEditForm({
             label="Área de práctica"
             value={expediente.area}
             options={withCurrentOption(expediente.area, [
-              ["", "Selecciona una materia…"],
+              ['', 'Selecciona una materia…'],
               ...practiceAreas.map((area) => [area, area]),
             ])}
             helper="Materia jurídica principal del asunto."
@@ -124,8 +124,8 @@ export function CaseEditForm({
             label="Naturaleza *"
             value={expediente.naturaleza}
             options={[
-              ["Extrajudicial", "Extrajudicial"],
-              ["Judicial", "Judicial"],
+              ['Extrajudicial', 'Extrajudicial'],
+              ['Judicial', 'Judicial'],
             ]}
             helper="Distingue la vía principal de tramitación."
           />
@@ -134,9 +134,9 @@ export function CaseEditForm({
             label="Prioridad"
             value={expediente.prioridad}
             options={[
-              ["Alta", "Alta — requiere atención prioritaria"],
-              ["Media", "Media — seguimiento normal"],
-              ["Baja", "Baja — sin urgencia"],
+              ['Alta', 'Alta — requiere atención prioritaria'],
+              ['Media', 'Media — seguimiento normal'],
+              ['Baja', 'Baja — sin urgencia'],
             ]}
             helper="Orientará la atención del equipo en las listas de trabajo."
           />
@@ -184,9 +184,9 @@ export function CaseEditForm({
           <SelectField
             name="asignado"
             label="Responsable"
-            value={expediente.asignadoId ?? ""}
+            value={expediente.asignadoId ?? ''}
             options={[
-              ["", "Sin asignar"],
+              ['', 'Sin asignar'],
               ...miembros.map((miembro) => [miembro.id, miembro.nombre]),
             ]}
             helper="Persona encargada de coordinar el seguimiento del expediente."
@@ -230,7 +230,7 @@ export function CaseEditForm({
             name="cierre"
             label="Fecha de cierre"
             type="date"
-            defaultValue={expediente.fechaCierre ?? ""}
+            defaultValue={expediente.fechaCierre ?? ''}
             helper="Déjala vacía mientras el expediente siga abierto."
             icon={<CalendarDays className="h-4 w-4" aria-hidden="true" />}
           />
@@ -247,12 +247,12 @@ export function CaseEditForm({
               <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> Guardando…
             </>
           ) : (
-            "Guardar cambios"
+            'Guardar cambios'
           )}
         </Button>
       </DialogFooter>
     </form>
-  );
+  )
 }
 
 /** Causante: contacto del despacho y fecha de fallecimiento (sin hora). */
@@ -261,19 +261,19 @@ function DeceasedFields({
   causanteId,
   fecha,
 }: {
-  contactos: ContactoPersistido[];
-  causanteId: string | null;
-  fecha: string | null;
+  contactos: ContactoPersistido[]
+  causanteId: string | null
+  fecha: string | null
 }) {
-  const [selected, setSelected] = useState(causanteId ?? "");
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLocaleLowerCase("es");
+  const [selected, setSelected] = useState(causanteId ?? '')
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLocaleLowerCase('es')
   const options = contactos
     .filter(
       (c) =>
-        c.id === selected || (q && nombreCompletoContacto(c).toLocaleLowerCase("es").includes(q)),
+        c.id === selected || (q && nombreCompletoContacto(c).toLocaleLowerCase('es').includes(q)),
     )
-    .slice(0, 20);
+    .slice(0, 20)
   return (
     <fieldset className="space-y-4 border-t pt-5">
       <legend className="text-sm font-semibold">Causante</legend>
@@ -308,18 +308,18 @@ function DeceasedFields({
           name="fallecimiento"
           label="Fecha de fallecimiento"
           type="date"
-          defaultValue={fecha ?? ""}
+          defaultValue={fecha ?? ''}
           helper="Déjala vacía si no se conoce."
           icon={<CalendarDays className="h-4 w-4" aria-hidden="true" />}
         />
       </div>
     </fieldset>
-  );
+  )
 }
 
 function formText(data: FormData, name: string) {
-  const value = data.get(name);
-  return typeof value === "string" ? value : "";
+  const value = data.get(name)
+  return typeof value === 'string' ? value : ''
 }
 
 function SelectField({
@@ -329,13 +329,13 @@ function SelectField({
   options,
   helper,
 }: {
-  name: string;
-  label: string;
-  value: string;
-  options: string[][];
-  helper: string;
+  name: string
+  label: string
+  value: string
+  options: string[][]
+  helper: string
 }) {
-  const helpId = `case-edit-${name}-help`;
+  const helpId = `case-edit-${name}-help`
   return (
     <div className="space-y-1.5">
       <Label htmlFor={`case-edit-${name}`}>{label}</Label>
@@ -356,7 +356,7 @@ function SelectField({
         {helper}
       </p>
     </div>
-  );
+  )
 }
 
 function Field({
@@ -367,27 +367,27 @@ function Field({
   icon,
   ...inputProps
 }: {
-  name: string;
-  label: string;
-  helper: string;
-  className?: string;
-  icon?: ReactNode;
-  type?: string;
-  defaultValue?: string;
-  placeholder?: string;
-  maxLength?: number;
-  required?: boolean;
+  name: string
+  label: string
+  helper: string
+  className?: string
+  icon?: ReactNode
+  type?: string
+  defaultValue?: string
+  placeholder?: string
+  maxLength?: number
+  required?: boolean
 }) {
-  const helpId = `case-edit-${name}-help`;
+  const helpId = `case-edit-${name}-help`
   return (
-    <div className={`space-y-1.5 ${className ?? ""}`}>
+    <div className={`space-y-1.5 ${className ?? ''}`}>
       <Label htmlFor={`case-edit-${name}`}>{label}</Label>
       <div className="relative">
         <Input
           id={`case-edit-${name}`}
           name={name}
           aria-describedby={helpId}
-          {...(icon ? { className: "pr-10" } : {})}
+          {...(icon ? { className: 'pr-10' } : {})}
           {...inputProps}
         />
         {icon ? (
@@ -400,7 +400,7 @@ function Field({
         {helper}
       </p>
     </div>
-  );
+  )
 }
 
 function TextareaField({
@@ -410,16 +410,16 @@ function TextareaField({
   className,
   ...textareaProps
 }: {
-  name: string;
-  label: string;
-  helper: string;
-  className?: string;
-  defaultValue?: string;
-  placeholder?: string;
+  name: string
+  label: string
+  helper: string
+  className?: string
+  defaultValue?: string
+  placeholder?: string
 }) {
-  const helpId = `case-edit-${name}-help`;
+  const helpId = `case-edit-${name}-help`
   return (
-    <div className={`space-y-1.5 ${className ?? ""}`}>
+    <div className={`space-y-1.5 ${className ?? ''}`}>
       <Label htmlFor={`case-edit-${name}`}>{label}</Label>
       <Textarea
         id={`case-edit-${name}`}
@@ -433,11 +433,11 @@ function TextareaField({
         {helper}
       </p>
     </div>
-  );
+  )
 }
 
 function withCurrentOption(value: string, options: string[][]) {
   return options.some(([optionValue]) => optionValue === value)
     ? options
-    : [[value, value], ...options];
+    : [[value, value], ...options]
 }

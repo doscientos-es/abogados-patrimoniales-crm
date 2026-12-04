@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ getSession: vi.fn(), getUser: vi.fn(), updateUser: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getSession: vi.fn(), getUser: vi.fn(), updateUser: vi.fn() }))
 
-vi.mock("@/shared/infrastructure/supabase", () => ({
+vi.mock('@/shared/infrastructure/supabase', () => ({
   getSupabaseBrowserClient: () => ({
     auth: {
       getSession: mocks.getSession,
@@ -11,57 +11,57 @@ vi.mock("@/shared/infrastructure/supabase", () => ({
     },
   }),
   isSupabaseConfigured: true,
-}));
+}))
 
-import { getCurrentAuthenticatedUser, updateSupabasePassword } from "./session";
+import { getCurrentAuthenticatedUser, updateSupabasePassword } from './session'
 
-describe("getCurrentAuthenticatedUser", () => {
+describe('getCurrentAuthenticatedUser', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.clearAllMocks()
     mocks.getSession.mockResolvedValue({
-      data: { session: { access_token: "test" } },
+      data: { session: { access_token: 'test' } },
       error: null,
-    });
-  });
+    })
+  })
 
-  it("verifies the stored session with Supabase Auth before granting access", async () => {
+  it('verifies the stored session with Supabase Auth before granting access', async () => {
     mocks.getUser.mockResolvedValue({
-      data: { user: { id: "user-1", email: "abogada@example.com" } },
+      data: { user: { id: 'user-1', email: 'abogada@example.com' } },
       error: null,
-    });
+    })
 
     await expect(getCurrentAuthenticatedUser()).resolves.toEqual({
-      id: "user-1",
-      email: "abogada@example.com",
+      id: 'user-1',
+      email: 'abogada@example.com',
       displayName: null,
-    });
-    expect(mocks.getUser).toHaveBeenCalledOnce();
-  });
+    })
+    expect(mocks.getUser).toHaveBeenCalledOnce()
+  })
 
-  it("rejects an invalid stored token so AccessGate returns to the login form", async () => {
-    const error = new Error("Auth session missing");
-    mocks.getUser.mockResolvedValue({ data: { user: null }, error });
+  it('rejects an invalid stored token so AccessGate returns to the login form', async () => {
+    const error = new Error('Auth session missing')
+    mocks.getUser.mockResolvedValue({ data: { user: null }, error })
 
-    await expect(getCurrentAuthenticatedUser()).rejects.toThrow("Auth session missing");
-  });
+    await expect(getCurrentAuthenticatedUser()).rejects.toThrow('Auth session missing')
+  })
 
-  it("rejects a password update when the recovery session is no longer valid", async () => {
-    mocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  it('rejects a password update when the recovery session is no longer valid', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: null }, error: null })
 
-    await expect(updateSupabasePassword("nueva-clave")).rejects.toThrow(
-      "La sesión de recuperación ha caducado o ya se ha utilizado.",
-    );
-    expect(mocks.updateUser).not.toHaveBeenCalled();
-  });
+    await expect(updateSupabasePassword('nueva-clave')).rejects.toThrow(
+      'La sesión de recuperación ha caducado o ya se ha utilizado.',
+    )
+    expect(mocks.updateUser).not.toHaveBeenCalled()
+  })
 
-  it("updates the password when a recovery session is available", async () => {
+  it('updates the password when a recovery session is available', async () => {
     mocks.getSession.mockResolvedValue({
-      data: { session: { access_token: "test" } },
+      data: { session: { access_token: 'test' } },
       error: null,
-    });
-    mocks.updateUser.mockResolvedValue({ error: null });
+    })
+    mocks.updateUser.mockResolvedValue({ error: null })
 
-    await expect(updateSupabasePassword("nueva-clave")).resolves.toBeUndefined();
-    expect(mocks.updateUser).toHaveBeenCalledWith({ password: "nueva-clave" });
-  });
-});
+    await expect(updateSupabasePassword('nueva-clave')).resolves.toBeUndefined()
+    expect(mocks.updateUser).toHaveBeenCalledWith({ password: 'nueva-clave' })
+  })
+})

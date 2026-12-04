@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
+import { useState, type FormEvent } from 'react'
+import { toast } from 'sonner'
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   formatCurrency,
   formatDate,
@@ -11,24 +11,24 @@ import {
   useApplyOnboardingReceipt,
   useOnboardingReceipts,
   type FacturaPersistida,
-} from "@/features/facturacion/application";
-import type { OnboardingPersistido } from "@/features/onboarding/application/onboarding-types";
-import type { OnboardingReceiptRow } from "@/shared/infrastructure/supabase";
+} from '@/features/facturacion/application'
+import type { OnboardingPersistido } from '@/features/onboarding/application/onboarding-types'
+import type { OnboardingReceiptRow } from '@/shared/infrastructure/supabase'
 
 export function OnboardingReceipts({
   firmId,
   onboardings,
   invoices,
 }: {
-  firmId: string;
-  onboardings: OnboardingPersistido[];
-  invoices: FacturaPersistida[];
+  firmId: string
+  onboardings: OnboardingPersistido[]
+  invoices: FacturaPersistida[]
 }) {
-  const receipts = useOnboardingReceipts(firmId);
-  const apply = useApplyOnboardingReceipt(firmId);
+  const receipts = useOnboardingReceipts(firmId)
+  const apply = useApplyOnboardingReceipt(firmId)
   const appliedPaymentIds = new Set(
     receipts.data?.flatMap((item) => (item.invoice_payment_id ? [item.invoice_payment_id] : [])),
-  );
+  )
   return (
     <Card className="mb-4">
       <CardContent className="space-y-3 pt-6">
@@ -40,7 +40,7 @@ export function OnboardingReceipts({
         {receipts.isError ? <p role="alert">No se pudieron cargar las provisiones.</p> : null}
         {receipts.isLoading ? <p>Cargando provisiones…</p> : null}
         {receipts.data?.map((receipt) => {
-          const onboarding = onboardings.find((item) => item.id === receipt.onboarding_id);
+          const onboarding = onboardings.find((item) => item.id === receipt.onboarding_id)
           return (
             <ReceiptRow
               key={receipt.id}
@@ -53,7 +53,7 @@ export function OnboardingReceipts({
                 apply.mutateAsync({ receiptId: receipt.id, invoiceId, paymentId })
               }
             />
-          );
+          )
         })}
         {receipts.data &&
           onboardings
@@ -75,7 +75,7 @@ export function OnboardingReceipts({
         ) : null}
       </CardContent>
     </Card>
-  );
+  )
 }
 
 function ReceiptRow({
@@ -86,24 +86,24 @@ function ReceiptRow({
   pending,
   onApply,
 }: {
-  receipt: OnboardingReceiptRow;
-  onboarding: OnboardingPersistido | undefined;
-  invoices: FacturaPersistida[];
-  appliedPaymentIds: Set<string>;
-  pending: boolean;
-  onApply: (invoiceId: string, paymentId: string | null) => Promise<unknown>;
+  receipt: OnboardingReceiptRow
+  onboarding: OnboardingPersistido | undefined
+  invoices: FacturaPersistida[]
+  appliedPaymentIds: Set<string>
+  pending: boolean
+  onApply: (invoiceId: string, paymentId: string | null) => Promise<unknown>
 }) {
-  const [invoiceId, setInvoiceId] = useState("");
-  const [paymentId, setPaymentId] = useState("");
+  const [invoiceId, setInvoiceId] = useState('')
+  const [paymentId, setPaymentId] = useState('')
   const eligible = invoices.filter(
     (invoice) =>
       onboarding?.expedienteId &&
       invoice.asuntoId === onboarding.expedienteId &&
       invoice.contactoId === onboarding.contactoId &&
-      invoice.moneda === "EUR" &&
-      invoice.tipo === "standard",
-  );
-  const invoice = eligible.find((item) => item.id === invoiceId);
+      invoice.moneda === 'EUR' &&
+      invoice.tipo === 'standard',
+  )
+  const invoice = eligible.find((item) => item.id === invoiceId)
   const matches =
     invoice?.cobros.filter(
       (payment) =>
@@ -111,46 +111,46 @@ function ReceiptRow({
         payment.fecha === receipt.received_on &&
         payment.metodo === receipt.payment_method &&
         !appliedPaymentIds.has(payment.id),
-    ) ?? [];
+    ) ?? []
   const mayCreate =
-    invoice && puedeRegistrarCobro(invoice) && invoice.importePendiente >= receipt.amount;
+    invoice && puedeRegistrarCobro(invoice) && invoice.importePendiente >= receipt.amount
   const submit = async (event: FormEvent) => {
-    event.preventDefault();
+    event.preventDefault()
     if (
       !invoice ||
       !paymentId ||
-      (paymentId === "new" && !mayCreate) ||
-      (paymentId !== "new" && !matches.some((item) => item.id === paymentId))
+      (paymentId === 'new' && !mayCreate) ||
+      (paymentId !== 'new' && !matches.some((item) => item.id === paymentId))
     )
-      return;
+      return
     try {
-      await onApply(invoice.id, paymentId === "new" ? null : paymentId);
-      toast.success("Provisión aplicada a la factura.");
+      await onApply(invoice.id, paymentId === 'new' ? null : paymentId)
+      toast.success('Provisión aplicada a la factura.')
     } catch (error) {
       const message =
         error &&
-        typeof error === "object" &&
-        "message" in error &&
-        typeof error.message === "string"
+        typeof error === 'object' &&
+        'message' in error &&
+        typeof error.message === 'string'
           ? error.message
-          : "Revisa el cobro y vuelve a intentarlo.";
-      toast.error(`No se pudo aplicar la provisión: ${message}`);
+          : 'Revisa el cobro y vuelve a intentarlo.'
+      toast.error(`No se pudo aplicar la provisión: ${message}`)
     }
-  };
+  }
   return (
     <div className="space-y-2 rounded-md border p-3 text-sm">
       <p>
-        <strong>{onboarding?.referencia ?? "Onboarding no disponible"}</strong> ·{" "}
-        {formatCurrency(receipt.amount, "EUR")} · {formatDate(receipt.received_on)} ·{" "}
+        <strong>{onboarding?.referencia ?? 'Onboarding no disponible'}</strong> ·{' '}
+        {formatCurrency(receipt.amount, 'EUR')} · {formatDate(receipt.received_on)} ·{' '}
         {METODO_COBRO_LABEL[receipt.payment_method]}
       </p>
       {receipt.external_reference ? <p>Referencia: {receipt.external_reference}</p> : null}
       {receipt.invoice_payment_id ? (
         <p>
-          Aplicada a{" "}
+          Aplicada a{' '}
           {invoices.find((item) =>
             item.cobros.some((payment) => payment.id === receipt.invoice_payment_id),
-          )?.referencia ?? "una factura"}
+          )?.referencia ?? 'una factura'}
           .
         </p>
       ) : (
@@ -166,8 +166,8 @@ function ReceiptRow({
               className="border-input bg-background block h-9 w-full rounded-md border px-2"
               value={invoiceId}
               onChange={(event) => {
-                setInvoiceId(event.target.value);
-                setPaymentId("");
+                setInvoiceId(event.target.value)
+                setPaymentId('')
               }}
               required
             >
@@ -214,5 +214,5 @@ function ReceiptRow({
         </form>
       )}
     </div>
-  );
+  )
 }

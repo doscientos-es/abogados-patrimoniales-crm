@@ -1,11 +1,11 @@
-import { IconButton } from "@doscientos/ui";
-import { Link } from "@tanstack/react-router";
-import { Paperclip, Printer } from "lucide-react";
-import { useRef, useState } from "react";
-import { toast } from "sonner";
+import { IconButton } from '@doscientos/ui'
+import { Link } from '@tanstack/react-router'
+import { Paperclip, Printer } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { toast } from 'sonner'
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -13,68 +13,68 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { uploadCaseDocument } from "@/features/expedientes";
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { uploadCaseDocument } from '@/features/expedientes'
 
-import { ORIGINAL_STATUS_LABEL, type OriginalStatus } from "../physical-originals";
+import { ORIGINAL_STATUS_LABEL, type OriginalStatus } from '../physical-originals'
 import {
   linkOriginalDocument,
   setOriginalStatus,
   type PhysicalOriginal,
-} from "../physical-originals-data";
-import { printAuLabel } from "./au-label";
+} from '../physical-originals-data'
+import { printAuLabel } from './au-label'
 
 export function PhysicalOriginalRow({
   original,
   firmId,
   onChanged,
 }: {
-  original: PhysicalOriginal;
-  firmId: string;
-  onChanged: () => unknown;
+  original: PhysicalOriginal
+  firmId: string
+  onChanged: () => unknown
 }) {
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [pendingStatus, setPendingStatus] = useState<OriginalStatus | null>(null);
-  const [note, setNote] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [pendingStatus, setPendingStatus] = useState<OriginalStatus | null>(null)
+  const [note, setNote] = useState('')
 
   const attach = async (file: File) => {
-    setBusy(true);
+    setBusy(true)
     try {
-      const named = new File([file], `${original.reference} - ${file.name}`, { type: file.type });
+      const named = new File([file], `${original.reference} - ${file.name}`, { type: file.type })
       const document = await uploadCaseDocument({
         firmId,
         caseId: original.case_id,
         file: named,
-        category: "Archivo único",
-      });
-      await linkOriginalDocument(original.id, document.documentId);
-      toast.success(`PDF vinculado a ${original.reference}.`);
-      await onChanged();
+        category: 'Archivo único',
+      })
+      await linkOriginalDocument(original.id, document.documentId)
+      toast.success(`PDF vinculado a ${original.reference}.`)
+      await onChanged()
     } catch (error) {
-      toast.error(`No se pudo vincular: ${(error as Error).message}`);
+      toast.error(`No se pudo vincular: ${(error as Error).message}`)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   const confirmStatus = async () => {
-    if (!pendingStatus) return;
-    setBusy(true);
+    if (!pendingStatus) return
+    setBusy(true)
     try {
-      await setOriginalStatus(original.id, pendingStatus, note.trim(), "");
-      toast.success(`${original.reference}: ${ORIGINAL_STATUS_LABEL[pendingStatus]}.`);
-      setPendingStatus(null);
-      setNote("");
-      await onChanged();
+      await setOriginalStatus(original.id, pendingStatus, note.trim(), '')
+      toast.success(`${original.reference}: ${ORIGINAL_STATUS_LABEL[pendingStatus]}.`)
+      setPendingStatus(null)
+      setNote('')
+      await onChanged()
     } catch (error) {
-      toast.error(`No se pudo cambiar el estado: ${(error as Error).message}`);
+      toast.error(`No se pudo cambiar el estado: ${(error as Error).message}`)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
@@ -92,8 +92,8 @@ export function PhysicalOriginalRow({
         value={original.status}
         disabled={busy}
         onChange={(event) => {
-          const next = event.target.value as OriginalStatus;
-          if (next !== original.status) setPendingStatus(next);
+          const next = event.target.value as OriginalStatus
+          if (next !== original.status) setPendingStatus(next)
         }}
       >
         {Object.entries(ORIGINAL_STATUS_LABEL).map(([key, label]) => (
@@ -113,9 +113,9 @@ export function PhysicalOriginalRow({
             hidden
             aria-label={`Adjuntar escaneo de ${original.reference}`}
             onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void attach(file);
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void attach(file)
             }}
           />
           <Button
@@ -142,7 +142,7 @@ export function PhysicalOriginalRow({
         <DialogContent size="sm">
           <DialogHeader>
             <DialogTitle>
-              {original.reference} → {pendingStatus ? ORIGINAL_STATUS_LABEL[pendingStatus] : ""}
+              {original.reference} → {pendingStatus ? ORIGINAL_STATUS_LABEL[pendingStatus] : ''}
             </DialogTitle>
             <DialogDescription>
               El número nunca se libera ni se borra. Queda registrado en el historial.
@@ -166,5 +166,5 @@ export function PhysicalOriginalRow({
         </DialogContent>
       </Dialog>
     </li>
-  );
+  )
 }

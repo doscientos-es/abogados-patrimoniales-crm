@@ -1,4 +1,4 @@
-import { PopoverContent, PopoverTrigger } from "@doscientos/ui";
+import { PopoverContent, PopoverTrigger } from '@doscientos/ui'
 import {
   ArrowLeft,
   Eye,
@@ -8,15 +8,15 @@ import {
   LogIn,
   LogOut,
   ShieldCheck,
-} from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
-import { toast } from "sonner";
+} from 'lucide-react'
+import { type FormEvent, type ReactNode, useState } from 'react'
+import { toast } from 'sonner'
 
-import { UserAvatar } from "@/components/common";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { UserAvatar } from '@/components/common'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 
 import {
   signInWithPassword,
@@ -24,104 +24,104 @@ import {
   updatePassword,
   requestPasswordReset,
   useAuthSession,
-} from "../application/auth-session";
-import { useActiveMembership } from "../application/membership";
+} from '../application/auth-session'
+import { useActiveMembership } from '../application/membership'
 
-type PasswordFlow = "invite" | "recovery";
+type PasswordFlow = 'invite' | 'recovery'
 
 function getPasswordFlowFromHash(): PasswordFlow | null {
-  if (typeof window === "undefined") return null;
-  const type = new URLSearchParams(window.location.hash.slice(1)).get("type");
-  return type === "invite" || type === "recovery" ? type : null;
+  if (typeof window === 'undefined') return null
+  const type = new URLSearchParams(window.location.hash.slice(1)).get('type')
+  return type === 'invite' || type === 'recovery' ? type : null
 }
 
 function passwordUpdateErrorMessage(error: unknown, flow: PasswordFlow): string {
   const fallback =
-    flow === "invite"
-      ? "No se ha podido crear la contraseña. Solicita un nuevo enlace."
-      : "No se ha podido restablecer la contraseña. Solicita un nuevo enlace.";
-  if (!(error instanceof Error)) return fallback;
+    flow === 'invite'
+      ? 'No se ha podido crear la contraseña. Solicita un nuevo enlace.'
+      : 'No se ha podido restablecer la contraseña. Solicita un nuevo enlace.'
+  if (!(error instanceof Error)) return fallback
 
-  const message = error.message.toLowerCase();
+  const message = error.message.toLowerCase()
   if (/session|token|jwt|expired|unauthorized/.test(message))
-    return "El enlace ha caducado o ya se ha utilizado. Solicita uno nuevo.";
+    return 'El enlace ha caducado o ya se ha utilizado. Solicita uno nuevo.'
   if (/different from the old|same password/.test(message))
-    return "La nueva contraseña debe ser distinta de la anterior.";
+    return 'La nueva contraseña debe ser distinta de la anterior.'
   if (/password.*(length|character|weak)|weak password/.test(message))
-    return "La contraseña no cumple los requisitos de seguridad.";
-  return fallback;
+    return 'La contraseña no cumple los requisitos de seguridad.'
+  return fallback
 }
 
 export function AccessGate({ children }: { children: ReactNode }) {
-  const session = useAuthSession();
-  const membership = useActiveMembership(session.user?.id);
-  const [passwordFlow, setPasswordFlow] = useState<PasswordFlow | null>(getPasswordFlowFromHash);
-  const [completingPasswordFlow, setCompletingPasswordFlow] = useState(false);
+  const session = useAuthSession()
+  const membership = useActiveMembership(session.user?.id)
+  const [passwordFlow, setPasswordFlow] = useState<PasswordFlow | null>(getPasswordFlowFromHash)
+  const [completingPasswordFlow, setCompletingPasswordFlow] = useState(false)
 
-  if (session.status === "unconfigured") return <ConfigurationRequired />;
-  if (session.status === "loading")
+  if (session.status === 'unconfigured') return <ConfigurationRequired />
+  if (session.status === 'loading')
     return (
       <Centered>
         <LoaderCircle className="h-5 w-5 animate-spin" />
       </Centered>
-    );
-  if (session.status === "signed-out") return <SignInForm />;
+    )
+  if (session.status === 'signed-out') return <SignInForm />
   if (passwordFlow) {
     if (completingPasswordFlow)
       return (
         <Centered>
           <LoaderCircle className="h-5 w-5 animate-spin" />
         </Centered>
-      );
+      )
     return (
       <SetAuthPassword
         flow={passwordFlow}
         onComplete={() => {
-          setCompletingPasswordFlow(true);
-          window.history.replaceState({}, document.title, window.location.pathname);
+          setCompletingPasswordFlow(true)
+          window.history.replaceState({}, document.title, window.location.pathname)
           void membership.refetch().finally(() => {
-            setPasswordFlow(null);
-            setCompletingPasswordFlow(false);
-          });
+            setPasswordFlow(null)
+            setCompletingPasswordFlow(false)
+          })
         }}
       />
-    );
+    )
   }
   if (membership.isLoading)
     return (
       <Centered>
         <LoaderCircle className="h-5 w-5 animate-spin" />
       </Centered>
-    );
+    )
   if (membership.isError)
     return (
       <Centered>
         <p>No se ha podido comprobar tu acceso. Inténtalo de nuevo.</p>
       </Centered>
-    );
-  if (!membership.data) return <InvitationRequired />;
-  return <>{children}</>;
+    )
+  if (!membership.data) return <InvitationRequired />
+  return <>{children}</>
 }
 
 export function AccountMenu({ compact = false }: { compact?: boolean } = {}) {
-  const session = useAuthSession();
-  const [sending, setSending] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [password, setPassword] = useState("");
+  const session = useAuthSession()
+  const [sending, setSending] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const [password, setPassword] = useState('')
 
-  if (session.status !== "signed-in") return null;
+  if (session.status !== 'signed-in') return null
 
-  const email = session.user.email ?? "Cuenta sin correo";
-  const displayName = session.user.displayName ?? email.split("@")[0] ?? "Cuenta";
+  const email = session.user.email ?? 'Cuenta sin correo'
+  const displayName = session.user.displayName ?? email.split('@')[0] ?? 'Cuenta'
 
   return (
     <PopoverTrigger>
       <Button
         aria-label="Abrir menú de cuenta"
-        title={compact ? "Abrir menú de cuenta" : undefined}
+        title={compact ? 'Abrir menú de cuenta' : undefined}
         className={cn(
-          "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-10 w-full min-w-0 gap-2 rounded-xl px-2 text-left",
-          compact ? "justify-center" : "justify-start",
+          'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-10 w-full min-w-0 gap-2 rounded-xl px-2 text-left',
+          compact ? 'justify-center' : 'justify-start',
         )}
         variant="ghost"
       >
@@ -149,20 +149,20 @@ export function AccountMenu({ compact = false }: { compact?: boolean } = {}) {
           <form
             className="space-y-2 px-2 py-2"
             onSubmit={(event) => {
-              event.preventDefault();
+              event.preventDefault()
               if (password.length < 8) {
-                toast.error("La contraseña debe tener al menos ocho caracteres.");
-                return;
+                toast.error('La contraseña debe tener al menos ocho caracteres.')
+                return
               }
-              setSending(true);
+              setSending(true)
               void updatePassword(password)
                 .then(() => {
-                  setPassword("");
-                  setShowPassword(false);
-                  toast.success("Contraseña actualizada.");
+                  setPassword('')
+                  setShowPassword(false)
+                  toast.success('Contraseña actualizada.')
                 })
-                .catch(() => toast.error("No se ha podido actualizar la contraseña."))
-                .finally(() => setSending(false));
+                .catch(() => toast.error('No se ha podido actualizar la contraseña.'))
+                .finally(() => setSending(false))
             }}
           >
             <Input
@@ -185,45 +185,45 @@ export function AccountMenu({ compact = false }: { compact?: boolean } = {}) {
           size="sm"
           variant="ghost"
           onClick={() => {
-            setSending(true);
+            setSending(true)
             void signOut()
-              .catch(() => toast.error("No se ha podido cerrar la sesión."))
-              .finally(() => setSending(false));
+              .catch(() => toast.error('No se ha podido cerrar la sesión.'))
+              .finally(() => setSending(false))
           }}
         >
           <LogOut className="h-4 w-4" />
-          {sending ? "Cerrando sesión…" : "Cerrar sesión"}
+          {sending ? 'Cerrando sesión…' : 'Cerrar sesión'}
         </Button>
       </PopoverContent>
     </PopoverTrigger>
-  );
+  )
 }
 
 function SignInForm() {
-  const [mode, setMode] = useState<"signin" | "reset">("signin");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [sending, setSending] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
+  const [mode, setMode] = useState<'signin' | 'reset'>('signin')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [sending, setSending] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSending(true);
+    event.preventDefault()
+    setSending(true)
     const action =
-      mode === "reset"
+      mode === 'reset'
         ? requestPasswordReset(email.trim()).then(() =>
-            toast.success("Te hemos enviado un enlace para restablecer la contraseña."),
+            toast.success('Te hemos enviado un enlace para restablecer la contraseña.'),
           )
-        : signInWithPassword(email.trim(), password);
+        : signInWithPassword(email.trim(), password)
     void action
       .catch(() =>
         toast.error(
-          mode === "reset"
-            ? "No se pudo enviar el enlace. Comprueba el correo."
-            : "Correo o contraseña no válidos.",
+          mode === 'reset'
+            ? 'No se pudo enviar el enlace. Comprueba el correo.'
+            : 'Correo o contraseña no válidos.',
         ),
       )
-      .finally(() => setSending(false));
-  };
+      .finally(() => setSending(false))
+  }
   return (
     <div className="auth-login-page flex min-h-screen items-center justify-center p-4 sm:p-8">
       <div aria-hidden="true" className="auth-login-grid" />
@@ -261,12 +261,12 @@ function SignInForm() {
               <img src="/logo-lex.svg" alt="LEX" className="h-full w-full object-contain" />
             </div>
             <CardTitle className="font-serif text-2xl text-balance">
-              {mode === "reset" ? "Recupera tu acceso" : "Bienvenido a LEX"}
+              {mode === 'reset' ? 'Recupera tu acceso' : 'Bienvenido a LEX'}
             </CardTitle>
             <CardDescription className="mt-2 leading-5 text-pretty">
-              {mode === "reset"
-                ? "Te enviaremos un enlace seguro a tu correo profesional."
-                : "Área privada del despacho. El acceso se habilita únicamente por invitación."}
+              {mode === 'reset'
+                ? 'Te enviaremos un enlace seguro a tu correo profesional.'
+                : 'Área privada del despacho. El acceso se habilita únicamente por invitación.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="max-w-xl p-7 pt-2 sm:p-10 sm:pt-3">
@@ -283,7 +283,7 @@ function SignInForm() {
                   placeholder="nombre@despacho.es"
                 />
               </label>
-              {mode === "signin" ? (
+              {mode === 'signin' ? (
                 <label className="block space-y-1.5" htmlFor="sign-in-password">
                   <span className="text-sm font-medium">Contraseña</span>
                   <PasswordInput
@@ -300,18 +300,18 @@ function SignInForm() {
               <Button className="h-10 w-full" disabled={sending} type="submit">
                 <LogIn className="h-4 w-4" />
                 {sending
-                  ? "Procesando…"
-                  : mode === "reset"
-                    ? "Enviar enlace"
-                    : "Entrar en el despacho"}
+                  ? 'Procesando…'
+                  : mode === 'reset'
+                    ? 'Enviar enlace'
+                    : 'Entrar en el despacho'}
               </Button>
             </form>
             <div className="mt-6 text-center text-sm">
-              {mode === "signin" ? (
+              {mode === 'signin' ? (
                 <button
                   className="text-primary font-medium hover:underline"
                   type="button"
-                  onClick={() => setMode("reset")}
+                  onClick={() => setMode('reset')}
                 >
                   ¿Has olvidado tu contraseña?
                 </button>
@@ -319,7 +319,7 @@ function SignInForm() {
                 <button
                   className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5"
                   type="button"
-                  onClick={() => setMode("signin")}
+                  onClick={() => setMode('signin')}
                 >
                   <ArrowLeft className="h-3.5 w-3.5" /> Volver al acceso
                 </button>
@@ -332,38 +332,38 @@ function SignInForm() {
         </Card>
       </div>
     </div>
-  );
+  )
 }
 
 function SetAuthPassword({ flow, onComplete }: { flow: PasswordFlow; onComplete: () => void }) {
-  const [password, setPassword] = useState("");
-  const [confirmation, setConfirmation] = useState("");
-  const [sending, setSending] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [sending, setSending] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmation, setShowConfirmation] = useState(false)
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+    event.preventDefault()
     if (password.length < 8) {
-      toast.error("La contraseña debe tener al menos ocho caracteres.");
-      return;
+      toast.error('La contraseña debe tener al menos ocho caracteres.')
+      return
     }
     if (password !== confirmation) {
-      toast.error("Las contraseñas no coinciden.");
-      return;
+      toast.error('Las contraseñas no coinciden.')
+      return
     }
-    setSending(true);
+    setSending(true)
     void updatePassword(password)
       .then(() => {
         toast.success(
-          flow === "invite"
-            ? "Contraseña creada. Ya puedes empezar a trabajar en LEX."
-            : "Contraseña restablecida correctamente.",
-        );
-        onComplete();
+          flow === 'invite'
+            ? 'Contraseña creada. Ya puedes empezar a trabajar en LEX.'
+            : 'Contraseña restablecida correctamente.',
+        )
+        onComplete()
       })
       .catch((error: unknown) => toast.error(passwordUpdateErrorMessage(error, flow)))
-      .finally(() => setSending(false));
-  };
+      .finally(() => setSending(false))
+  }
   return (
     <div className="bg-muted/30 flex min-h-screen items-center justify-center p-4 sm:p-8">
       <Card className="w-full max-w-md shadow-xl shadow-slate-900/10">
@@ -372,12 +372,12 @@ function SetAuthPassword({ flow, onComplete }: { flow: PasswordFlow; onComplete:
             <img src="/logo-lex.svg" alt="LEX" className="h-full w-full object-contain" />
           </div>
           <CardTitle className="font-serif text-2xl text-balance">
-            {flow === "invite" ? "Crea tu contraseña" : "Restablece tu contraseña"}
+            {flow === 'invite' ? 'Crea tu contraseña' : 'Restablece tu contraseña'}
           </CardTitle>
           <CardDescription className="mt-2 leading-5 text-pretty">
-            {flow === "invite"
-              ? "Tu invitación está lista. Define una contraseña para acceder al espacio de trabajo del despacho."
-              : "Elige una contraseña nueva para recuperar el acceso a LEX."}
+            {flow === 'invite'
+              ? 'Tu invitación está lista. Define una contraseña para acceder al espacio de trabajo del despacho.'
+              : 'Elige una contraseña nueva para recuperar el acceso a LEX.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="p-7 pt-2 sm:p-9 sm:pt-3">
@@ -409,13 +409,13 @@ function SetAuthPassword({ flow, onComplete }: { flow: PasswordFlow; onComplete:
               />
             </label>
             <Button className="h-10 w-full" disabled={sending} type="submit">
-              {sending ? "Guardando…" : flow === "invite" ? "Entrar en LEX" : "Guardar contraseña"}
+              {sending ? 'Guardando…' : flow === 'invite' ? 'Entrar en LEX' : 'Guardar contraseña'}
             </Button>
           </form>
         </CardContent>
       </Card>
     </div>
-  );
+  )
 }
 
 function PasswordInput({
@@ -428,20 +428,20 @@ function PasswordInput({
   placeholder,
   minLength,
 }: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  onToggle: () => void;
-  visible: boolean;
-  autoComplete: string;
-  placeholder: string;
-  minLength?: number;
+  id: string
+  value: string
+  onChange: (value: string) => void
+  onToggle: () => void
+  visible: boolean
+  autoComplete: string
+  placeholder: string
+  minLength?: number
 }) {
   return (
     <div className="relative">
       <Input
         id={id}
-        type={visible ? "text" : "password"}
+        type={visible ? 'text' : 'password'}
         autoComplete={autoComplete}
         minLength={minLength}
         required
@@ -453,14 +453,14 @@ function PasswordInput({
       <button
         type="button"
         onClick={onToggle}
-        aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
+        aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
         aria-pressed={visible}
         className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
         {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </button>
     </div>
-  );
+  )
 }
 
 function InvitationRequired() {
@@ -475,7 +475,7 @@ function InvitationRequired() {
         </CardHeader>
       </Card>
     </Centered>
-  );
+  )
 }
 
 function ConfigurationRequired() {
@@ -490,7 +490,7 @@ function ConfigurationRequired() {
         </CardHeader>
       </Card>
     </Centered>
-  );
+  )
 }
 
 function Centered({ children }: { children: ReactNode }) {
@@ -498,5 +498,5 @@ function Centered({ children }: { children: ReactNode }) {
     <div className="bg-background text-muted-foreground flex min-h-screen items-center justify-center p-4 text-center text-sm">
       {children}
     </div>
-  );
+  )
 }

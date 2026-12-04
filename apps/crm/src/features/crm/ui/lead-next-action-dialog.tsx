@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
+import { useState, type FormEvent } from 'react'
+import { toast } from 'sonner'
 
-import { PresetPicker } from "@/components/tareas/task-create-dialog";
-import { Button } from "@/components/ui/button";
+import { PresetPicker } from '@/components/tareas/task-create-dialog'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -10,42 +10,42 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { useAuthSession } from "@/features/auth";
-import { useMiembrosDespacho } from "@/features/crm";
-import { useCrearTarea, useMarcarSiguienteAccion, type TareaPersistida } from "@/features/tareas";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { useAuthSession } from '@/features/auth'
+import { useMiembrosDespacho } from '@/features/crm'
+import { useCrearTarea, useMarcarSiguienteAccion, type TareaPersistida } from '@/features/tareas'
 
 const templates = [
   {
-    id: "llamada",
-    title: "Llamar al contacto",
-    description: "Contactar telefónicamente para ampliar la información inicial recibida.",
+    id: 'llamada',
+    title: 'Llamar al contacto',
+    description: 'Contactar telefónicamente para ampliar la información inicial recibida.',
   },
   {
-    id: "cita",
-    title: "Concertar cita",
-    description: "Proponer fecha y hora para la primera reunión con el contacto.",
+    id: 'cita',
+    title: 'Concertar cita',
+    description: 'Proponer fecha y hora para la primera reunión con el contacto.',
   },
   {
-    id: "documentacion",
-    title: "Solicitar documentación",
-    description: "Requerir al contacto la documentación necesaria para valorar el asunto.",
+    id: 'documentacion',
+    title: 'Solicitar documentación',
+    description: 'Requerir al contacto la documentación necesaria para valorar el asunto.',
   },
   {
-    id: "revision",
-    title: "Revisar documentación recibida",
-    description: "Analizar los documentos aportados en el alta de la oportunidad.",
+    id: 'revision',
+    title: 'Revisar documentación recibida',
+    description: 'Analizar los documentos aportados en el alta de la oportunidad.',
   },
   {
-    id: "valoracion",
-    title: "Valoración interna del asunto",
-    description: "Estudiar internamente el encaje, la viabilidad y el enfoque del asunto.",
+    id: 'valoracion',
+    title: 'Valoración interna del asunto',
+    description: 'Estudiar internamente el encaje, la viabilidad y el enfoque del asunto.',
   },
-  { id: "libre", title: "Otra actuación", description: "" },
-];
+  { id: 'libre', title: 'Otra actuación', description: '' },
+]
 
 export function LeadNextActionDialog({
   open,
@@ -54,47 +54,47 @@ export function LeadNextActionDialog({
   reference,
   onFinish,
 }: {
-  open: boolean;
-  firmId: string;
-  opportunityId: string;
-  reference: string;
-  onFinish: () => void;
+  open: boolean
+  firmId: string
+  opportunityId: string
+  reference: string
+  onFinish: () => void
 }) {
-  const session = useAuthSession();
-  const currentUserId = session.user?.id;
-  const members = useMiembrosDespacho(firmId);
-  const createTask = useCrearTarea(firmId);
-  const markNextAction = useMarcarSiguienteAccion(firmId);
-  const [templateId, setTemplateId] = useState("llamada");
-  const [title, setTitle] = useState("Llamar al contacto");
+  const session = useAuthSession()
+  const currentUserId = session.user?.id
+  const members = useMiembrosDespacho(firmId)
+  const createTask = useCrearTarea(firmId)
+  const markNextAction = useMarcarSiguienteAccion(firmId)
+  const [templateId, setTemplateId] = useState('llamada')
+  const [title, setTitle] = useState('Llamar al contacto')
   const [description, setDescription] = useState(
-    "Contactar telefónicamente para ampliar la información inicial recibida.",
-  );
-  const [assigneeId, setAssigneeId] = useState<string | null>(null);
-  const selectedAssigneeId = assigneeId ?? currentUserId ?? "";
-  const [priority, setPriority] = useState<TareaPersistida["prioridad"]>("Media");
-  const [dueDate, setDueDate] = useState("");
-  const [createdTask, setCreatedTask] = useState<TareaPersistida | null>(null);
-  const pending = createTask.isPending || markNextAction.isPending;
-  const locked = pending || Boolean(createdTask);
+    'Contactar telefónicamente para ampliar la información inicial recibida.',
+  )
+  const [assigneeId, setAssigneeId] = useState<string | null>(null)
+  const selectedAssigneeId = assigneeId ?? currentUserId ?? ''
+  const [priority, setPriority] = useState<TareaPersistida['prioridad']>('Media')
+  const [dueDate, setDueDate] = useState('')
+  const [createdTask, setCreatedTask] = useState<TareaPersistida | null>(null)
+  const pending = createTask.isPending || markNextAction.isPending
+  const locked = pending || Boolean(createdTask)
 
   const finish = () => {
-    if (!pending) onFinish();
-  };
+    if (!pending) onFinish()
+  }
 
   const chooseTemplate = (id: string) => {
-    const template = templates.find((item) => item.id === id);
-    if (!template) return;
-    setTemplateId(id);
-    setTitle(id === "libre" ? "" : template.title);
-    setDescription(template.description);
-  };
+    const template = templates.find((item) => item.id === id)
+    if (!template) return
+    setTemplateId(id)
+    setTitle(id === 'libre' ? '' : template.title)
+    setDescription(template.description)
+  }
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+    event.preventDefault()
     if (!title.trim()) {
-      toast.error("Indica en qué consiste la tarea.");
-      return;
+      toast.error('Indica en qué consiste la tarea.')
+      return
     }
     try {
       const task =
@@ -102,7 +102,7 @@ export function LeadNextActionDialog({
         (await createTask.mutateAsync({
           expedienteId: null,
           oportunidadId: opportunityId,
-          tipo: "Tarea",
+          tipo: 'Tarea',
           titulo: title.trim(),
           descripcion: description,
           prioridad: priority,
@@ -111,17 +111,17 @@ export function LeadNextActionDialog({
           clasePlazo: null,
           critico: false,
           asignadoId: selectedAssigneeId || null,
-        }));
-      if (!createdTask) setCreatedTask(task);
-      await markNextAction.mutateAsync({ task, enabled: true });
-      toast.success("Siguiente acción definida y vinculada al Lead.");
-      onFinish();
+        }))
+      if (!createdTask) setCreatedTask(task)
+      await markNextAction.mutateAsync({ task, enabled: true })
+      toast.success('Siguiente acción definida y vinculada al Lead.')
+      onFinish()
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "No se pudo definir la siguiente acción.",
-      );
+        error instanceof Error ? error.message : 'No se pudo definir la siguiente acción.',
+      )
     }
-  };
+  }
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && finish()}>
@@ -203,7 +203,7 @@ export function LeadNextActionDialog({
                 className={selectClassName}
                 value={priority}
                 onChange={(event) =>
-                  setPriority(event.target.value as TareaPersistida["prioridad"])
+                  setPriority(event.target.value as TareaPersistida['prioridad'])
                 }
                 disabled={locked}
               >
@@ -234,17 +234,17 @@ export function LeadNextActionDialog({
             </Button>
             <Button type="submit" disabled={pending || !title.trim()}>
               {pending
-                ? "Guardando…"
+                ? 'Guardando…'
                 : createdTask
-                  ? "Reintentar marcado"
-                  : "Definir siguiente acción"}
+                  ? 'Reintentar marcado'
+                  : 'Definir siguiente acción'}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
 const selectClassName =
-  "border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  'border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'

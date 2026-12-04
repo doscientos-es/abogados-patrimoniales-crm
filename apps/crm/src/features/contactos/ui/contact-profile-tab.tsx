@@ -1,13 +1,13 @@
-import { useState } from "react";
-import { toast } from "sonner";
+import { useState } from 'react'
+import { toast } from 'sonner'
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { useActualizarPerfilContacto, type ContactoPersistido } from "@/features/contactos";
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { useActualizarPerfilContacto, type ContactoPersistido } from '@/features/contactos'
 import {
   ATTENTION_CATEGORIES,
   EMPTY_CONTACT_PROFILE,
@@ -17,11 +17,11 @@ import {
   type ContactProfile,
   type IncidentStatus,
   type SatisfactionLevel,
-} from "@/features/contactos/application/contact-profile";
-import { SatisfactionMeter } from "@/features/contactos/ui/satisfaction-meter";
-import type { MemberRole } from "@/shared/infrastructure/supabase";
+} from '@/features/contactos/application/contact-profile'
+import { SatisfactionMeter } from '@/features/contactos/ui/satisfaction-meter'
+import type { MemberRole } from '@/shared/infrastructure/supabase'
 
-const INCIDENT_STATUSES: IncidentStatus[] = ["Abierta", "En revisión", "Resuelta", "Cerrada"];
+const INCIDENT_STATUSES: IncidentStatus[] = ['Abierta', 'En revisión', 'Resuelta', 'Cerrada']
 
 export function ContactProfileTab({
   firmId,
@@ -29,49 +29,49 @@ export function ContactProfileTab({
   userId,
   role,
 }: {
-  firmId: string;
-  contact: ContactoPersistido;
-  userId: string;
-  role: MemberRole | undefined;
+  firmId: string
+  contact: ContactoPersistido
+  userId: string
+  role: MemberRole | undefined
 }) {
-  const update = useActualizarPerfilContacto(firmId);
-  const [profile, setProfile] = useState<ContactProfile>(contact.profile ?? EMPTY_CONTACT_PROFILE);
-  const [attention, setAttention] = useState<ContactProfile["attention"]>(profile.attention);
-  const [attentionFeedback, setAttentionFeedback] = useState<"idle" | "saving" | "saved">("idle");
-  const [attentionError, setAttentionError] = useState<string | null>(null);
-  const [nextRating, setNextRating] = useState<SatisfactionLevel>(profile.satisfaction);
-  const [ratingNotes, setRatingNotes] = useState("");
-  const [incidentType, setIncidentType] = useState<string>(INCIDENT_TYPES[0] ?? "Otro");
-  const [incidentDescription, setIncidentDescription] = useState("");
-  const canManage = role === "owner" || role === "admin" || role === "lawyer";
+  const update = useActualizarPerfilContacto(firmId)
+  const [profile, setProfile] = useState<ContactProfile>(contact.profile ?? EMPTY_CONTACT_PROFILE)
+  const [attention, setAttention] = useState<ContactProfile['attention']>(profile.attention)
+  const [attentionFeedback, setAttentionFeedback] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [attentionError, setAttentionError] = useState<string | null>(null)
+  const [nextRating, setNextRating] = useState<SatisfactionLevel>(profile.satisfaction)
+  const [ratingNotes, setRatingNotes] = useState('')
+  const [incidentType, setIncidentType] = useState<string>(INCIDENT_TYPES[0] ?? 'Otro')
+  const [incidentDescription, setIncidentDescription] = useState('')
+  const canManage = role === 'owner' || role === 'admin' || role === 'lawyer'
 
   const persist = async (next: ContactProfile, success: string): Promise<boolean> => {
     try {
-      await update.mutateAsync({ contactId: contact.id, version: contact.version, profile: next });
-      setProfile(next);
-      toast.success(success);
-      return true;
+      await update.mutateAsync({ contactId: contact.id, version: contact.version, profile: next })
+      setProfile(next)
+      toast.success(success)
+      return true
     } catch (error) {
-      toast.error(profileErrorMessage(error));
-      return false;
+      toast.error(profileErrorMessage(error))
+      return false
     }
-  };
+  }
 
-  const saveAttention = async (value: ContactProfile["attention"]) => {
-    const next = { ...profile, attention: value };
-    setAttention(value);
-    setAttentionFeedback("saving");
-    setAttentionError(null);
+  const saveAttention = async (value: ContactProfile['attention']) => {
+    const next = { ...profile, attention: value }
+    setAttention(value)
+    setAttentionFeedback('saving')
+    setAttentionError(null)
     try {
-      await update.mutateAsync({ contactId: contact.id, version: contact.version, profile: next });
-      setProfile(next);
-      setAttentionFeedback("saved");
+      await update.mutateAsync({ contactId: contact.id, version: contact.version, profile: next })
+      setProfile(next)
+      setAttentionFeedback('saved')
     } catch (error) {
-      setAttention(profile.attention);
-      setAttentionFeedback("idle");
-      setAttentionError(profileErrorMessage(error));
+      setAttention(profile.attention)
+      setAttentionFeedback('idle')
+      setAttentionError(profileErrorMessage(error))
     }
-  };
+  }
 
   const addRating = () => {
     const record = {
@@ -80,37 +80,37 @@ export function ContactProfileTab({
       level: nextRating,
       notes: ratingNotes.trim(),
       actorId: userId,
-    };
+    }
     void persist(
       {
         ...profile,
         satisfaction: nextRating,
         satisfactionHistory: [record, ...profile.satisfactionHistory],
       },
-      "Valoración registrada en el historial.",
+      'Valoración registrada en el historial.',
     ).then((saved) => {
-      if (saved) setRatingNotes("");
-    });
-  };
+      if (saved) setRatingNotes('')
+    })
+  }
 
   const addIncident = () => {
-    if (!incidentDescription.trim()) return;
+    if (!incidentDescription.trim()) return
     const incident: ContactIncident = {
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
       type: incidentType,
       description: incidentDescription.trim(),
-      status: "Abierta",
-      resolution: "",
-      observations: "",
-    };
+      status: 'Abierta',
+      resolution: '',
+      observations: '',
+    }
     void persist(
       { ...profile, incidents: [incident, ...profile.incidents] },
-      "Incidencia registrada.",
+      'Incidencia registrada.',
     ).then((saved) => {
-      if (saved) setIncidentDescription("");
-    });
-  };
+      if (saved) setIncidentDescription('')
+    })
+  }
 
   const setIncident = (incidentId: string, patch: Partial<ContactIncident>) => {
     void persist(
@@ -120,9 +120,9 @@ export function ContactProfileTab({
           item.id === incidentId ? { ...item, ...patch } : item,
         ),
       },
-      "Incidencia actualizada.",
-    );
-  };
+      'Incidencia actualizada.',
+    )
+  }
 
   return (
     <section className="space-y-4" aria-label="Perfil del contacto">
@@ -133,7 +133,7 @@ export function ContactProfileTab({
         <CardContent className="grid gap-4 sm:grid-cols-3">
           <ProfileValue label="Origen" value={contact.origen} />
           <ProfileValue label="Fecha de alta" value={contact.creado} />
-          <ProfileValue label="Referencia" value={contact.referencia ?? "—"} />
+          <ProfileValue label="Referencia" value={contact.referencia ?? '—'} />
           {contact.recommendedById ? (
             <ProfileValue label="Recomendado por" value="Contacto vinculado en Datos generales" />
           ) : null}
@@ -152,7 +152,7 @@ export function ContactProfileTab({
               value={attention}
               disabled={!canManage || update.isPending}
               onChange={(event) =>
-                void saveAttention(event.target.value as ContactProfile["attention"])
+                void saveAttention(event.target.value as ContactProfile['attention'])
               }
               className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm disabled:opacity-60"
             >
@@ -166,14 +166,14 @@ export function ContactProfileTab({
           {canManage ? (
             <output
               aria-live="polite"
-              className={`min-h-4 text-xs ${attentionError ? "text-destructive" : "text-muted-foreground"}`}
+              className={`min-h-4 text-xs ${attentionError ? 'text-destructive' : 'text-muted-foreground'}`}
             >
               {attentionError ??
-                (attentionFeedback === "saving"
-                  ? "Guardando…"
-                  : attentionFeedback === "saved"
-                    ? "Guardado"
-                    : "")}
+                (attentionFeedback === 'saving'
+                  ? 'Guardando…'
+                  : attentionFeedback === 'saved'
+                    ? 'Guardado'
+                    : '')}
             </output>
           ) : (
             <p className="text-muted-foreground text-xs">
@@ -194,10 +194,10 @@ export function ContactProfileTab({
           <div className="flex flex-wrap items-center gap-3 rounded-md border p-3">
             <SatisfactionMeter value={profile.satisfaction} />
             <span className="text-muted-foreground text-xs">
-              Última valoración:{" "}
+              Última valoración:{' '}
               {profile.satisfactionHistory[0]
                 ? formatDate(profile.satisfactionHistory[0].createdAt)
-                : "Sin valoraciones registradas"}
+                : 'Sin valoraciones registradas'}
             </span>
           </div>
           {canManage ? (
@@ -234,9 +234,9 @@ export function ContactProfileTab({
                 >
                   <SatisfactionMeter value={record.level} />
                   <span className="text-muted-foreground">{formatDate(record.createdAt)}</span>
-                  <span className="flex-1">{record.notes || "—"}</span>
+                  <span className="flex-1">{record.notes || '—'}</span>
                   <span className="text-muted-foreground text-xs">
-                    {record.actorId === userId ? "Tú" : "Equipo"}
+                    {record.actorId === userId ? 'Tú' : 'Equipo'}
                   </span>
                 </div>
               ))
@@ -289,7 +289,7 @@ export function ContactProfileTab({
               <article key={incident.id} className="space-y-3 rounded-md border p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <strong className="text-sm">{incident.type}</strong>
-                  <Badge variant={incident.status === "Abierta" ? "destructive" : "secondary"}>
+                  <Badge variant={incident.status === 'Abierta' ? 'destructive' : 'secondary'}>
                     {incident.status}
                   </Badge>
                   <span className="text-muted-foreground text-xs">
@@ -346,8 +346,8 @@ export function ContactProfileTab({
                                   }
                                 : item,
                             ),
-                          };
-                          void persist(next, "Resolución guardada.");
+                          }
+                          void persist(next, 'Resolución guardada.')
                         }
                       }}
                     />
@@ -385,8 +385,8 @@ export function ContactProfileTab({
                                   }
                                 : item,
                             ),
-                          };
-                          void persist(next, "Observaciones guardadas.");
+                          }
+                          void persist(next, 'Observaciones guardadas.')
                         }
                       }}
                     />
@@ -400,37 +400,37 @@ export function ContactProfileTab({
         </CardContent>
       </Card>
     </section>
-  );
+  )
 }
 
 function ProfileValue({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <p className="text-muted-foreground text-xs">{label}</p>
-      <p className="mt-1 text-sm">{value || "—"}</p>
+      <p className="mt-1 text-sm">{value || '—'}</p>
     </div>
-  );
+  )
 }
 
 function formatDate(value: string) {
-  const date = new Date(value);
+  const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? value
-    : new Intl.DateTimeFormat("es-ES", {
-        dateStyle: "medium",
-        ...(value.includes("T") ? { timeStyle: "short" as const } : {}),
-      }).format(date);
+    : new Intl.DateTimeFormat('es-ES', {
+        dateStyle: 'medium',
+        ...(value.includes('T') ? { timeStyle: 'short' as const } : {}),
+      }).format(date)
 }
 
 function profileErrorMessage(error: unknown) {
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) return error.message
   if (
     error !== null &&
-    typeof error === "object" &&
-    "message" in error &&
-    typeof error.message === "string"
+    typeof error === 'object' &&
+    'message' in error &&
+    typeof error.message === 'string'
   ) {
-    return error.message;
+    return error.message
   }
-  return "No se pudo guardar el perfil.";
+  return 'No se pudo guardar el perfil.'
 }

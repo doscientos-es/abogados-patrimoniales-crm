@@ -1,129 +1,129 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Check, LoaderCircle, TriangleAlert } from "lucide-react";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useQueryClient } from '@tanstack/react-query'
+import { Check, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { getSupabaseBrowserClient, type CaseDocumentRow } from "@/shared/infrastructure/supabase";
-import { LexiaIcon, LexiaMark } from "@/shared/ui/lexia";
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { getSupabaseBrowserClient, type CaseDocumentRow } from '@/shared/infrastructure/supabase'
+import { LexiaIcon, LexiaMark } from '@/shared/ui/lexia'
 
 import {
   buildDisplayName,
   sanitizeSuggestion,
   UNIDENTIFIED,
   type RawAiSuggestion,
-} from "../document-naming";
+} from '../document-naming'
 import {
   documentNamingKey,
   saveDocumentNaming,
   useDocumentNamings,
   useDocumentTypes,
-} from "../document-naming-data";
+} from '../document-naming-data'
 
-const selectClass = "border-input bg-background h-9 w-full rounded-md border px-2 text-sm";
+const selectClass = 'border-input bg-background h-9 w-full rounded-md border px-2 text-sm'
 
 type ClassifyResult = {
-  suggestion?: RawAiSuggestion;
-  usedContent?: boolean;
-  error?: string;
-};
+  suggestion?: RawAiSuggestion
+  usedContent?: boolean
+  error?: string
+}
 
 export function DocumentNamingPanel({
   document,
   firmId,
   stage,
 }: {
-  document: CaseDocumentRow;
-  firmId: string;
-  stage: string | null;
+  document: CaseDocumentRow
+  firmId: string
+  stage: string | null
 }) {
-  const queryClient = useQueryClient();
-  const types = useDocumentTypes(firmId);
-  const namings = useDocumentNamings(firmId);
-  const current = namings.data?.byLogicalId[document.logical_document_id];
-  const available = Boolean(namings.data?.available && types.data?.available);
+  const queryClient = useQueryClient()
+  const types = useDocumentTypes(firmId)
+  const namings = useDocumentNamings(firmId)
+  const current = namings.data?.byLogicalId[document.logical_document_id]
+  const available = Boolean(namings.data?.available && types.data?.available)
   const editable =
-    !document.archived_at && document.is_current && document.content_status === "validated";
-  const [typeId, setTypeId] = useState("");
-  const [description, setDescription] = useState("");
-  const [documentDate, setDocumentDate] = useState("");
-  const [closedPdf, setClosedPdf] = useState(false);
-  const [court, setCourt] = useState("");
-  const [procedureNumber, setProcedureNumber] = useState("");
-  const [parties, setParties] = useState("");
+    !document.archived_at && document.is_current && document.content_status === 'validated'
+  const [typeId, setTypeId] = useState('')
+  const [description, setDescription] = useState('')
+  const [documentDate, setDocumentDate] = useState('')
+  const [closedPdf, setClosedPdf] = useState(false)
+  const [court, setCourt] = useState('')
+  const [procedureNumber, setProcedureNumber] = useState('')
+  const [parties, setParties] = useState('')
   const [aiSuggestion, setAiSuggestion] = useState<ReturnType<typeof sanitizeSuggestion> | null>(
     null,
-  );
-  const [busy, setBusy] = useState<"ai" | "save" | null>(null);
-  const [aiError, setAiError] = useState<string | null>(null);
+  )
+  const [busy, setBusy] = useState<'ai' | 'save' | null>(null)
+  const [aiError, setAiError] = useState<string | null>(null)
 
   useEffect(() => {
-    setTypeId(current?.type_id ?? "");
-    setDescription(current?.description ?? "");
-    setDocumentDate(current?.document_date ?? "");
-    setClosedPdf(current?.closed_pdf ?? false);
-    setCourt(current?.metadata.court ?? "");
-    setProcedureNumber(current?.metadata.procedureNumber ?? "");
-    setParties((current?.metadata.parties ?? []).join("; "));
-    setAiSuggestion(null);
-    setAiError(null);
-  }, [current, document.logical_document_id]);
+    setTypeId(current?.type_id ?? '')
+    setDescription(current?.description ?? '')
+    setDocumentDate(current?.document_date ?? '')
+    setClosedPdf(current?.closed_pdf ?? false)
+    setCourt(current?.metadata.court ?? '')
+    setProcedureNumber(current?.metadata.procedureNumber ?? '')
+    setParties((current?.metadata.parties ?? []).join('; '))
+    setAiSuggestion(null)
+    setAiError(null)
+  }, [current, document.logical_document_id])
 
-  const rows = types.data?.rows ?? [];
-  const options = rows.filter((type) => type.active || type.id === typeId);
-  const selectedType = rows.find((type) => type.id === typeId);
-  const preview = buildDisplayName(selectedType?.name, description, document.original_name);
-  const isPdf = document.mime_type === "application/pdf";
+  const rows = types.data?.rows ?? []
+  const options = rows.filter((type) => type.active || type.id === typeId)
+  const selectedType = rows.find((type) => type.id === typeId)
+  const preview = buildDisplayName(selectedType?.name, description, document.original_name)
+  const isPdf = document.mime_type === 'application/pdf'
 
   const suggest = async () => {
-    const client = getSupabaseBrowserClient();
+    const client = getSupabaseBrowserClient()
     if (!client) {
-      setAiError("LEXIA no está disponible en este entorno.");
-      return;
+      setAiError('LEXIA no está disponible en este entorno.')
+      return
     }
-    setBusy("ai");
-    setAiError(null);
+    setBusy('ai')
+    setAiError(null)
     try {
       const { data, error } = await client.functions.invoke<ClassifyResult>(
-        "classify-case-document",
+        'classify-case-document',
         // Preserve the existing Edge Function contract without a second confirmation.
         { body: { documentId: document.id, allowConfidential: true } },
-      );
-      let message = data?.error ?? "";
+      )
+      let message = data?.error ?? ''
       const context =
-        error && typeof error === "object" && "context" in error ? error.context : null;
+        error && typeof error === 'object' && 'context' in error ? error.context : null
       if (context instanceof Response) {
         try {
-          const payload = (await context.clone().json()) as { error?: unknown };
-          if (typeof payload.error === "string") message = payload.error;
+          const payload = (await context.clone().json()) as { error?: unknown }
+          if (typeof payload.error === 'string') message = payload.error
         } catch {
           // Keep the fallback message when the response body is not JSON.
         }
       }
       if (error || !data?.suggestion) {
-        setAiError(message || error?.message || "No se ha podido analizar el documento.");
-        return;
+        setAiError(message || error?.message || 'No se ha podido analizar el documento.')
+        return
       }
-      const suggestion = sanitizeSuggestion(data.suggestion, rows);
-      setAiSuggestion(suggestion);
-      setTypeId(suggestion.typeId ?? "");
-      setDescription(suggestion.description);
-      if (suggestion.documentDate) setDocumentDate(suggestion.documentDate);
-      if (suggestion.court) setCourt(suggestion.court);
-      if (suggestion.procedureNumber) setProcedureNumber(suggestion.procedureNumber);
-      if (suggestion.parties.length) setParties(suggestion.parties.join("; "));
+      const suggestion = sanitizeSuggestion(data.suggestion, rows)
+      setAiSuggestion(suggestion)
+      setTypeId(suggestion.typeId ?? '')
+      setDescription(suggestion.description)
+      if (suggestion.documentDate) setDocumentDate(suggestion.documentDate)
+      if (suggestion.court) setCourt(suggestion.court)
+      if (suggestion.procedureNumber) setProcedureNumber(suggestion.procedureNumber)
+      if (suggestion.parties.length) setParties(suggestion.parties.join('; '))
     } catch (error) {
-      setAiError(error instanceof Error ? error.message : "No se ha podido analizar el documento.");
+      setAiError(error instanceof Error ? error.message : 'No se ha podido analizar el documento.')
     } finally {
-      setBusy(null);
+      setBusy(null)
     }
-  };
+  }
 
   const confirm = async () => {
-    setBusy("save");
+    setBusy('save')
     try {
       await saveDocumentNaming({
         logical_document_id: document.logical_document_id,
@@ -138,22 +138,22 @@ export function DocumentNamingPanel({
         closed_pdf: isPdf && closedPdf,
         metadata: {
           parties: parties
-            .split(";")
+            .split(';')
             .map((party) => party.trim())
             .filter(Boolean),
           court: court.trim() || null,
           procedureNumber: procedureNumber.trim() || null,
         },
         ai_suggestion: aiSuggestion,
-      });
-      toast.success("Nombre confirmado. El archivo original no se ha modificado.");
-      void queryClient.invalidateQueries({ queryKey: documentNamingKey(firmId) });
+      })
+      toast.success('Nombre confirmado. El archivo original no se ha modificado.')
+      void queryClient.invalidateQueries({ queryKey: documentNamingKey(firmId) })
     } catch {
-      toast.error("No se ha podido guardar el nombre documental.");
+      toast.error('No se ha podido guardar el nombre documental.')
     } finally {
-      setBusy(null);
+      setBusy(null)
     }
-  };
+  }
 
   return (
     <section aria-labelledby="document-naming-title" className="space-y-3 border-t pt-5">
@@ -171,7 +171,7 @@ export function DocumentNamingPanel({
           disabled={!available || !editable || busy !== null}
           onClick={() => void suggest()}
         >
-          {busy === "ai" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <LexiaIcon />}
+          {busy === 'ai' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <LexiaIcon />}
           Analizar con LEXIA
         </Button>
       </div>
@@ -231,7 +231,7 @@ export function DocumentNamingPanel({
               {options.map((type) => (
                 <option key={type.id} value={type.id}>
                   {type.name}
-                  {type.active ? "" : " (desactivado)"}
+                  {type.active ? '' : ' (desactivado)'}
                 </option>
               ))}
             </select>
@@ -290,7 +290,7 @@ export function DocumentNamingPanel({
             />
           </div>
           <p className="text-muted-foreground text-xs sm:col-span-2">
-            Etapa de origen: {current?.origin_stage ?? stage ?? "—"} (se conserva al avanzar el
+            Etapa de origen: {current?.origin_stage ?? stage ?? '—'} (se conserva al avanzar el
             expediente).
           </p>
           {isPdf ? (
@@ -315,16 +315,16 @@ export function DocumentNamingPanel({
               disabled={!editable || busy !== null}
               onClick={() => void confirm()}
             >
-              {busy === "save" ? (
+              {busy === 'save' ? (
                 <LoaderCircle className="h-4 w-4 animate-spin" />
               ) : (
                 <Check className="h-4 w-4" />
               )}
-              {current ? "Guardar corrección" : "Confirmar nombre"}
+              {current ? 'Guardar corrección' : 'Confirmar nombre'}
             </Button>
           </div>
         </div>
       ) : null}
     </section>
-  );
+  )
 }

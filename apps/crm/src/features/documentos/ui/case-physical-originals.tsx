@@ -1,9 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Archive, LoaderCircle, Printer, TriangleAlert } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { useQueryClient } from '@tanstack/react-query'
+import { Archive, LoaderCircle, Printer, TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
 
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -11,57 +11,57 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 
 import {
   caseOriginalsKey,
   reserveOriginal,
   useCaseOriginals,
   type PhysicalOriginal,
-} from "../physical-originals-data";
-import { printAuLabel } from "./au-label";
-import { PhysicalOriginalRow } from "./physical-original-row";
+} from '../physical-originals-data'
+import { printAuLabel } from './au-label'
+import { PhysicalOriginalRow } from './physical-original-row'
 
-export { printAuLabel };
+export { printAuLabel }
 
 /** Archivo único: reserve the AU number first, scan afterwards, then link the PDF. */
 export function CaseOriginals({ firmId, caseId }: { firmId: string; caseId: string }) {
-  const originals = useCaseOriginals(caseId);
-  const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: caseOriginalsKey(caseId) });
-  const [open, setOpen] = useState(false);
-  const [reserved, setReserved] = useState<PhysicalOriginal | null>(null);
-  const [description, setDescription] = useState("");
-  const [storageNote, setStorageNote] = useState("");
-  const [busy, setBusy] = useState(false);
+  const originals = useCaseOriginals(caseId)
+  const queryClient = useQueryClient()
+  const refresh = () => queryClient.invalidateQueries({ queryKey: caseOriginalsKey(caseId) })
+  const [open, setOpen] = useState(false)
+  const [reserved, setReserved] = useState<PhysicalOriginal | null>(null)
+  const [description, setDescription] = useState('')
+  const [storageNote, setStorageNote] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  if (originals.isPending) return null;
-  const listing = originals.data;
+  if (originals.isPending) return null
+  const listing = originals.data
 
   const reserve = async () => {
     if (!description.trim()) {
-      toast.error("Describe brevemente el original.");
-      return;
+      toast.error('Describe brevemente el original.')
+      return
     }
-    setBusy(true);
+    setBusy(true)
     try {
-      setReserved(await reserveOriginal(firmId, caseId, description.trim(), storageNote.trim()));
-      await refresh();
+      setReserved(await reserveOriginal(firmId, caseId, description.trim(), storageNote.trim()))
+      await refresh()
     } catch (error) {
-      toast.error(`No se pudo reservar el número: ${(error as Error).message}`);
+      toast.error(`No se pudo reservar el número: ${(error as Error).message}`)
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   const close = () => {
-    setOpen(false);
-    setReserved(null);
-    setDescription("");
-    setStorageNote("");
-  };
+    setOpen(false)
+    setReserved(null)
+    setDescription('')
+    setStorageNote('')
+  }
 
   return (
     <section aria-labelledby="archivo-unico-title" className="bg-card rounded-lg border p-4">
@@ -104,12 +104,12 @@ export function CaseOriginals({ firmId, caseId }: { firmId: string; caseId: stri
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {reserved ? `Número reservado: ${reserved.reference}` : "Archivar original físico"}
+              {reserved ? `Número reservado: ${reserved.reference}` : 'Archivar original físico'}
             </DialogTitle>
             <DialogDescription>
               {reserved
-                ? "Escribe este número en el margen o en la funda del original (no hace falta etiqueta). Después escanéalo y adjunta el PDF desde la lista."
-                : "Se asigna el siguiente número AU antes de escanear. El número nunca se reutiliza."}
+                ? 'Escribe este número en el margen o en la funda del original (no hace falta etiqueta). Después escanéalo y adjunta el PDF desde la lista.'
+                : 'Se asigna el siguiente número AU antes de escanear. El número nunca se reutiliza.'}
             </DialogDescription>
           </DialogHeader>
           {reserved ? (
@@ -147,7 +147,7 @@ export function CaseOriginals({ firmId, caseId }: { firmId: string; caseId: stri
               </>
             ) : (
               <Button disabled={busy} onClick={() => void reserve()}>
-                {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : null}{" "}
+                {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : null}{' '}
                 Reservar número
               </Button>
             )}
@@ -155,5 +155,5 @@ export function CaseOriginals({ firmId, caseId }: { firmId: string; caseId: stri
         </DialogContent>
       </Dialog>
     </section>
-  );
+  )
 }

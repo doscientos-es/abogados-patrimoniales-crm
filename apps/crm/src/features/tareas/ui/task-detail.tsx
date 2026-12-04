@@ -1,5 +1,5 @@
-import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from "@doscientos/ui";
-import { Link } from "@tanstack/react-router";
+import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from '@doscientos/ui'
+import { Link } from '@tanstack/react-router'
 import {
   ArrowLeft,
   Ban,
@@ -39,17 +39,17 @@ import {
   UserRound,
   X,
   type LucideIcon,
-} from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { toast } from "sonner";
+} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { toast } from 'sonner'
 
-import { PendingPanel } from "@/components/common";
-import { MeetingAttendeesPicker } from "@/components/tareas/meeting-attendees-picker";
-import { TaskCreateDialog } from "@/components/tareas/task-create-dialog";
-import { TaskHoldDialog } from "@/components/tareas/task-hold-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { PendingPanel } from '@/components/common'
+import { MeetingAttendeesPicker } from '@/components/tareas/meeting-attendees-picker'
+import { TaskCreateDialog } from '@/components/tareas/task-create-dialog'
+import { TaskHoldDialog } from '@/components/tareas/task-hold-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -57,20 +57,20 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useActiveMembership, useAuthSession } from "@/features/auth";
-import { useMiembrosDespacho } from "@/features/crm";
-import { isAppointment, meetingHosts } from "@/features/crm/application/first-meeting-cycle";
-import { leerMarcador } from "@/features/crm/application/quote-editor";
-import { leerMarcadorEnvio } from "@/features/crm/application/quote-send-task";
-import { AppointmentLink } from "@/features/crm/ui/appointment-link";
-import { QuoteReviewPanel } from "@/features/crm/ui/quote-review-panel";
-import { SendTaskLink } from "@/features/crm/ui/quote-send-task";
-import { useExpedientesPersistentes, useParticipantesPersistentes } from "@/features/expedientes";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { useActiveMembership, useAuthSession } from '@/features/auth'
+import { useMiembrosDespacho } from '@/features/crm'
+import { isAppointment, meetingHosts } from '@/features/crm/application/first-meeting-cycle'
+import { leerMarcador } from '@/features/crm/application/quote-editor'
+import { leerMarcadorEnvio } from '@/features/crm/application/quote-send-task'
+import { AppointmentLink } from '@/features/crm/ui/appointment-link'
+import { QuoteReviewPanel } from '@/features/crm/ui/quote-review-panel'
+import { SendTaskLink } from '@/features/crm/ui/quote-send-task'
+import { useExpedientesPersistentes, useParticipantesPersistentes } from '@/features/expedientes'
 import {
   useAbrirTarea,
   useActualizarReunionTarea,
@@ -109,33 +109,27 @@ import {
   RELEVANCIA_TAREA_LABELS,
   historialEsperas,
   leerDetalleEspera,
-} from "@/features/tareas";
-import { TaskCommunications } from "@/features/tareas/ui/task-communications";
-import { MeetingCalendarPanel } from "@/features/tareas/ui/task-meeting-calendar";
-import { MeetingInternalNotes } from "@/features/tareas/ui/task-meeting-notes";
+} from '@/features/tareas'
+import { TaskCommunications } from '@/features/tareas/ui/task-communications'
+import { MeetingCalendarPanel } from '@/features/tareas/ui/task-meeting-calendar'
+import { MeetingInternalNotes } from '@/features/tareas/ui/task-meeting-notes'
 
-export const REMINDER_PREFIX = "Recordatorio al responsable: ";
-const TASK_STATES: EstadoTarea[] = [
-  "Pendiente",
-  "En curso",
-  "En espera",
-  "Completada",
-  "Cancelada",
-];
-const selectClass = "border-input bg-background h-9 w-full rounded-md border px-2 text-sm";
+export const REMINDER_PREFIX = 'Recordatorio al responsable: '
+const TASK_STATES: EstadoTarea[] = ['Pendiente', 'En curso', 'En espera', 'Completada', 'Cancelada']
+const selectClass = 'border-input bg-background h-9 w-full rounded-md border px-2 text-sm'
 const inlineFieldClass =
-  "hover:border-input focus-visible:border-input h-8 w-full min-w-0 rounded-md border border-transparent bg-transparent px-2 text-sm shadow-none transition-colors disabled:cursor-default disabled:opacity-100";
+  'hover:border-input focus-visible:border-input h-8 w-full min-w-0 rounded-md border border-transparent bg-transparent px-2 text-sm shadow-none transition-colors disabled:cursor-default disabled:opacity-100'
 
 const STATUS_META: Record<EstadoTarea, { icon: LucideIcon; className: string }> = {
-  Pendiente: { icon: CircleDot, className: "border-border bg-secondary text-secondary-foreground" },
-  "En curso": { icon: Play, className: "border-primary/30 bg-primary/10 text-primary" },
-  "En espera": {
+  Pendiente: { icon: CircleDot, className: 'border-border bg-secondary text-secondary-foreground' },
+  'En curso': { icon: Play, className: 'border-primary/30 bg-primary/10 text-primary' },
+  'En espera': {
     icon: CirclePause,
-    className: "border-warning/30 bg-warning/10 text-warning-foreground",
+    className: 'border-warning/30 bg-warning/10 text-warning-foreground',
   },
-  Completada: { icon: CircleCheck, className: "border-success/30 bg-success/10 text-success" },
-  Cancelada: { icon: Ban, className: "border-destructive/30 bg-destructive/10 text-destructive" },
-};
+  Completada: { icon: CircleCheck, className: 'border-success/30 bg-success/10 text-success' },
+  Cancelada: { icon: Ban, className: 'border-destructive/30 bg-destructive/10 text-destructive' },
+}
 
 const initialsOf = (name: string) =>
   name
@@ -143,7 +137,7 @@ const initialsOf = (name: string) =>
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
-    .join("");
+    .join('')
 
 function Hint({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -153,7 +147,7 @@ function Hint({ label, children }: { label: string; children: ReactNode }) {
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
-  );
+  )
 }
 
 function DetailSection({
@@ -162,10 +156,10 @@ function DetailSection({
   aside,
   children,
 }: {
-  icon: LucideIcon;
-  title: string;
-  aside?: ReactNode;
-  children: ReactNode;
+  icon: LucideIcon
+  title: string
+  aside?: ReactNode
+  children: ReactNode
 }) {
   return (
     <section className="space-y-3">
@@ -178,7 +172,7 @@ function DetailSection({
       </header>
       {children}
     </section>
-  );
+  )
 }
 
 function PropertyRow({
@@ -187,10 +181,10 @@ function PropertyRow({
   htmlFor,
   children,
 }: {
-  icon: LucideIcon;
-  label: string;
-  htmlFor?: string;
-  children: ReactNode;
+  icon: LucideIcon
+  label: string
+  htmlFor?: string
+  children: ReactNode
 }) {
   return (
     <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2">
@@ -203,211 +197,207 @@ function PropertyRow({
       </Label>
       <div className="min-w-0">{children}</div>
     </div>
-  );
+  )
 }
 
 const date = (value: string | null) =>
   value
-    ? new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(
+    ? new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(
         new Date(value),
       )
-    : "Sin fecha";
+    : 'Sin fecha'
 
 const formText = (data: FormData, name: string) => {
-  const value = data.get(name);
-  return typeof value === "string" ? value : "";
-};
+  const value = data.get(name)
+  return typeof value === 'string' ? value : ''
+}
 
 const detailsText = (details: Record<string, unknown>, name: string) =>
-  typeof details[name] === "string" ? details[name] : "";
+  typeof details[name] === 'string' ? details[name] : ''
 
 const detailsIds = (details: Record<string, unknown>, name: string) =>
   Array.isArray(details[name])
-    ? details[name].filter((value): value is string => typeof value === "string")
-    : [];
+    ? details[name].filter((value): value is string => typeof value === 'string')
+    : []
 
 const meetingPreparationItems = (details: Record<string, unknown>) =>
-  Array.isArray(details["preparationItems"])
-    ? details["preparationItems"].filter(
+  Array.isArray(details['preparationItems'])
+    ? details['preparationItems'].filter(
         (
           item,
         ): item is {
-          id: string;
-          text: string;
-          done: boolean;
-          category?: string;
-          createdById?: string;
-          createdByName?: string;
-          createdAt?: string;
+          id: string
+          text: string
+          done: boolean
+          category?: string
+          createdById?: string
+          createdByName?: string
+          createdAt?: string
         } => {
-          if (!item || typeof item !== "object" || Array.isArray(item)) return false;
-          const value = item as Record<string, unknown>;
+          if (!item || typeof item !== 'object' || Array.isArray(item)) return false
+          const value = item as Record<string, unknown>
           return (
-            typeof value["id"] === "string" &&
-            typeof value["text"] === "string" &&
-            typeof value["done"] === "boolean" &&
-            ["category", "createdById", "createdByName", "createdAt"].every(
-              (key) => value[key] === undefined || typeof value[key] === "string",
+            typeof value['id'] === 'string' &&
+            typeof value['text'] === 'string' &&
+            typeof value['done'] === 'boolean' &&
+            ['category', 'createdById', 'createdByName', 'createdAt'].every(
+              (key) => value[key] === undefined || typeof value[key] === 'string',
             )
-          );
+          )
         },
       )
-    : [];
+    : []
 
 const meetingRescheduleHistory = (details: Record<string, unknown>) =>
-  Array.isArray(details["rescheduleHistory"])
-    ? details["rescheduleHistory"].filter(
+  Array.isArray(details['rescheduleHistory'])
+    ? details['rescheduleHistory'].filter(
         (
           item,
         ): item is {
-          requestedAt: string;
-          reason: string;
-          previousStartsAt: string;
-          previousEndsAt: string;
+          requestedAt: string
+          reason: string
+          previousStartsAt: string
+          previousEndsAt: string
         } => {
-          if (!item || typeof item !== "object" || Array.isArray(item)) return false;
-          const value = item as Record<string, unknown>;
+          if (!item || typeof item !== 'object' || Array.isArray(item)) return false
+          const value = item as Record<string, unknown>
           return (
-            typeof value["requestedAt"] === "string" &&
-            typeof value["reason"] === "string" &&
-            typeof value["previousStartsAt"] === "string" &&
-            typeof value["previousEndsAt"] === "string"
-          );
+            typeof value['requestedAt'] === 'string' &&
+            typeof value['reason'] === 'string' &&
+            typeof value['previousStartsAt'] === 'string' &&
+            typeof value['previousEndsAt'] === 'string'
+          )
         },
       )
-    : [];
+    : []
 
 const toDateTimeLocal = (value: string | null) => {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-};
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
 
 export function TaskDetail({
   taskId,
   embedded = false,
   onOpenTask,
 }: {
-  taskId: string;
-  embedded?: boolean;
-  onOpenTask?: (taskId: string) => void;
+  taskId: string
+  embedded?: boolean
+  onOpenTask?: (taskId: string) => void
 }) {
-  const session = useAuthSession();
-  const membership = useActiveMembership(session.user?.id);
-  const firmId = membership.data?.firmId;
-  const tasks = useTareasPersistentes(firmId);
-  const members = useMiembrosDespacho(firmId);
-  const cases = useExpedientesPersistentes(firmId);
-  const messages = useMensajesTarea(firmId, taskId);
-  const dependencies = useDependenciasTarea(firmId, taskId);
-  const documents = useDocumentosTarea(firmId, taskId);
-  const open = useAbrirTarea(firmId);
-  const change = useCambiarEstadoTarea(firmId);
-  const hold = usePonerTareaEnEspera(firmId);
-  const complete = useCompletarTarea(firmId);
-  const cancel = useCancelarTarea(firmId);
-  const reject = useRechazarTarea(firmId);
-  const updateMeeting = useActualizarReunionTarea(firmId);
-  const updateSpecialMeeting = useActualizarReunionEspecial(firmId);
-  const nextAction = useMarcarSiguienteAccion(firmId);
-  const addMessage = useAnadirMensajeTarea(firmId, taskId);
-  const addSubtask = useAnadirSubtareaTarea(firmId);
-  const setSubtaskDone = useMarcarSubtareaTarea(firmId);
-  const addDependency = useCrearDependenciaTarea(firmId);
-  const removeDependency = useEliminarDependenciaTarea(firmId);
-  const firmDependencies = useDependenciasDespacho(firmId);
-  const addNextTask = useAnadirSiguienteTarea(firmId);
-  const convertSubtask = useConvertirSubtareaTarea(firmId);
-  const linkDocument = useVincularDocumentoTarea(firmId, taskId);
-  const unlinkDocument = useDesvincularDocumentoTarea(firmId, taskId);
-  const [holdOpen, setHoldOpen] = useState(false);
-  const [completeOpen, setCompleteOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [rejectOpen, setRejectOpen] = useState(false);
-  const [remindOpen, setRemindOpen] = useState(false);
-  const [reminderOpen, setReminderOpen] = useState(false);
-  const [nextTaskOpen, setNextTaskOpen] = useState(false);
-  const [convertingSubtask, setConvertingSubtask] = useState<SubtareaPersistida | null>(null);
-  const edit = useEditarTarea(firmId);
-  const create = useCrearTarea(firmId);
-  const { mutate: markNotificationsRead } = useMarcarNotificacionesLeidas();
-  const messageCount = messages.data?.length ?? 0;
+  const session = useAuthSession()
+  const membership = useActiveMembership(session.user?.id)
+  const firmId = membership.data?.firmId
+  const tasks = useTareasPersistentes(firmId)
+  const members = useMiembrosDespacho(firmId)
+  const cases = useExpedientesPersistentes(firmId)
+  const messages = useMensajesTarea(firmId, taskId)
+  const dependencies = useDependenciasTarea(firmId, taskId)
+  const documents = useDocumentosTarea(firmId, taskId)
+  const open = useAbrirTarea(firmId)
+  const change = useCambiarEstadoTarea(firmId)
+  const hold = usePonerTareaEnEspera(firmId)
+  const complete = useCompletarTarea(firmId)
+  const cancel = useCancelarTarea(firmId)
+  const reject = useRechazarTarea(firmId)
+  const updateMeeting = useActualizarReunionTarea(firmId)
+  const updateSpecialMeeting = useActualizarReunionEspecial(firmId)
+  const nextAction = useMarcarSiguienteAccion(firmId)
+  const addMessage = useAnadirMensajeTarea(firmId, taskId)
+  const addSubtask = useAnadirSubtareaTarea(firmId)
+  const setSubtaskDone = useMarcarSubtareaTarea(firmId)
+  const addDependency = useCrearDependenciaTarea(firmId)
+  const removeDependency = useEliminarDependenciaTarea(firmId)
+  const firmDependencies = useDependenciasDespacho(firmId)
+  const addNextTask = useAnadirSiguienteTarea(firmId)
+  const convertSubtask = useConvertirSubtareaTarea(firmId)
+  const linkDocument = useVincularDocumentoTarea(firmId, taskId)
+  const unlinkDocument = useDesvincularDocumentoTarea(firmId, taskId)
+  const [holdOpen, setHoldOpen] = useState(false)
+  const [completeOpen, setCompleteOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [rejectOpen, setRejectOpen] = useState(false)
+  const [remindOpen, setRemindOpen] = useState(false)
+  const [reminderOpen, setReminderOpen] = useState(false)
+  const [nextTaskOpen, setNextTaskOpen] = useState(false)
+  const [convertingSubtask, setConvertingSubtask] = useState<SubtareaPersistida | null>(null)
+  const edit = useEditarTarea(firmId)
+  const create = useCrearTarea(firmId)
+  const { mutate: markNotificationsRead } = useMarcarNotificacionesLeidas()
+  const messageCount = messages.data?.length ?? 0
   useEffect(() => {
-    if (session.user?.id) markNotificationsRead(taskId);
-  }, [markNotificationsRead, messageCount, session.user?.id, taskId]);
-  const openedTaskId = useRef<string | null>(null);
+    if (session.user?.id) markNotificationsRead(taskId)
+  }, [markNotificationsRead, messageCount, session.user?.id, taskId])
+  const openedTaskId = useRef<string | null>(null)
   const task = useMemo(
     () => (tasks.data ?? []).find((item) => item.id === taskId) ?? null,
     [taskId, tasks.data],
-  );
-  const participants = useParticipantesPersistentes(firmId, task?.expedienteId ?? "");
-  const caseDocuments = useDocumentosExpedienteTarea(firmId, task?.expedienteId);
+  )
+  const participants = useParticipantesPersistentes(firmId, task?.expedienteId ?? '')
+  const caseDocuments = useDocumentosExpedienteTarea(firmId, task?.expedienteId)
   const memberNames = useMemo(
     () => new Map((members.data ?? []).map((member) => [member.id, member.nombre])),
     [members.data],
-  );
+  )
   const caseNames = useMemo(
     () =>
       new Map((cases.data ?? []).map((item) => [item.id, `${item.referencia} · ${item.titulo}`])),
     [cases.data],
-  );
+  )
   const taskById = useMemo(
     () => new Map((tasks.data ?? []).map((item) => [item.id, item])),
     [tasks.data],
-  );
+  )
   const chain = useMemo(() => {
-    const predecessorOf = new Map<string, string>();
-    const successorOf = new Map<string, string>();
+    const predecessorOf = new Map<string, string>()
+    const successorOf = new Map<string, string>()
     for (const dependency of firmDependencies.data ?? []) {
       if (!predecessorOf.has(dependency.successor_task_id))
-        predecessorOf.set(dependency.successor_task_id, dependency.predecessor_task_id);
-      const current = successorOf.get(dependency.predecessor_task_id);
-      if (!current || taskById.get(current)?.estado === "Cancelada")
-        successorOf.set(dependency.predecessor_task_id, dependency.successor_task_id);
+        predecessorOf.set(dependency.successor_task_id, dependency.predecessor_task_id)
+      const current = successorOf.get(dependency.predecessor_task_id)
+      if (!current || taskById.get(current)?.estado === 'Cancelada')
+        successorOf.set(dependency.predecessor_task_id, dependency.successor_task_id)
     }
-    const ids = [taskId];
-    const seen = new Set(ids);
+    const ids = [taskId]
+    const seen = new Set(ids)
     for (let id = predecessorOf.get(taskId); id && !seen.has(id); id = predecessorOf.get(id)) {
-      seen.add(id);
-      ids.unshift(id);
+      seen.add(id)
+      ids.unshift(id)
     }
     for (let id = successorOf.get(taskId); id && !seen.has(id); id = successorOf.get(id)) {
-      seen.add(id);
-      ids.push(id);
+      seen.add(id)
+      ids.push(id)
     }
-    return ids;
-  }, [firmDependencies.data, taskById, taskId]);
-  const chainPosition = chain.indexOf(taskId) + 1;
+    return ids
+  }, [firmDependencies.data, taskById, taskId])
+  const chainPosition = chain.indexOf(taskId) + 1
   const canManage = Boolean(
     task &&
     (task.creadaPorId === session.user?.id ||
-      ["owner", "admin", "lawyer"].includes(membership.data?.role ?? "")),
-  );
-  const canWork = Boolean(task && (canManage || task.asignadoId === session.user?.id));
-  const parentTask = task?.tareaPadreId ? taskById.get(task.tareaPadreId) : undefined;
-  const appointmentParent = parentTask && isAppointment(parentTask) ? parentTask : undefined;
-  const predecessors = (dependencies.data ?? []).filter(
-    (item) => item.successor_task_id === taskId,
-  );
-  const successors = (dependencies.data ?? []).filter(
-    (item) => item.predecessor_task_id === taskId,
-  );
+      ['owner', 'admin', 'lawyer'].includes(membership.data?.role ?? '')),
+  )
+  const canWork = Boolean(task && (canManage || task.asignadoId === session.user?.id))
+  const parentTask = task?.tareaPadreId ? taskById.get(task.tareaPadreId) : undefined
+  const appointmentParent = parentTask && isAppointment(parentTask) ? parentTask : undefined
+  const predecessors = (dependencies.data ?? []).filter((item) => item.successor_task_id === taskId)
+  const successors = (dependencies.data ?? []).filter((item) => item.predecessor_task_id === taskId)
   const linkedDocumentIds = new Set(
     (documents.data ?? []).map((document) => document.logical_document_id),
-  );
+  )
   const availableDocuments = (caseDocuments.data ?? []).filter(
     (document) => !linkedDocumentIds.has(document.logical_document_id),
-  );
-  const quoteReview = leerMarcador(task?.descripcion ?? "");
-  const quoteSend = leerMarcadorEnvio(task?.descripcion);
+  )
+  const quoteReview = leerMarcador(task?.descripcion ?? '')
+  const quoteSend = leerMarcadorEnvio(task?.descripcion)
 
   useEffect(() => {
     if (task && canWork && !task.abiertaEn && openedTaskId.current !== task.id) {
-      openedTaskId.current = task.id;
-      void open.mutateAsync(task.id).catch(() => undefined);
+      openedTaskId.current = task.id
+      void open.mutateAsync(task.id).catch(() => undefined)
     }
-  }, [canWork, open, task]);
+  }, [canWork, open, task])
 
   if (
     tasks.isError ||
@@ -417,7 +407,7 @@ export function TaskDetail({
   )
     return (
       <PendingPanel title="No se pudo cargar la tarea" description="Reintenta en unos instantes." />
-    );
+    )
   if (
     tasks.isPending ||
     members.isPending ||
@@ -426,61 +416,61 @@ export function TaskDetail({
   )
     return (
       <PendingPanel title="Cargando tarea" description="Recuperando el encargo y su historial…" />
-    );
+    )
   if (!task)
     return (
       <PendingPanel
         title="Tarea no encontrada"
         description="Puede que ya no tengas acceso a este encargo."
       />
-    );
+    )
 
-  const Root = embedded ? "div" : "main";
-  const isOpen = !["Completada", "Cancelada"].includes(task.estado);
-  const appointment = isAppointment(task);
+  const Root = embedded ? 'div' : 'main'
+  const isOpen = !['Completada', 'Cancelada'].includes(task.estado)
+  const appointment = isAppointment(task)
   const run = async (operation: () => Promise<unknown>, success: string) => {
     try {
-      await operation();
-      toast.success(success);
-      return true;
+      await operation()
+      toast.success(success)
+      return true
     } catch (error) {
       const message =
-        error && typeof error === "object" && "message" in error ? String(error.message) : "";
-      toast.error(message || "No se pudo guardar la tarea.");
-      return false;
+        error && typeof error === 'object' && 'message' in error ? String(error.message) : ''
+      toast.error(message || 'No se pudo guardar la tarea.')
+      return false
     }
-  };
+  }
   const submitMessage = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const body = formText(new FormData(form), "message");
+    event.preventDefault()
+    const form = event.currentTarget
+    const body = formText(new FormData(form), 'message')
     void run(async () => {
-      await addMessage.mutateAsync(body);
-      form.reset();
-    }, "Mensaje añadido.");
-  };
+      await addMessage.mutateAsync(body)
+      form.reset()
+    }, 'Mensaje añadido.')
+  }
   const submitSubtask = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const text = formText(new FormData(form), "subtask");
-    if (!text.trim()) return;
+    event.preventDefault()
+    const form = event.currentTarget
+    const text = formText(new FormData(form), 'subtask')
+    if (!text.trim()) return
     void run(async () => {
-      await addSubtask.mutateAsync({ task, texto: text });
-      form.reset();
-    }, "Subtarea añadida.");
-  };
+      await addSubtask.mutateAsync({ task, texto: text })
+      form.reset()
+    }, 'Subtarea añadida.')
+  }
   const submitDocumentLink = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const documentId = formText(new FormData(form), "document");
-    if (!documentId) return;
+    event.preventDefault()
+    const form = event.currentTarget
+    const documentId = formText(new FormData(form), 'document')
+    if (!documentId) return
     void run(async () => {
-      await linkDocument.mutateAsync(documentId);
-      form.reset();
-    }, "Documento vinculado.");
-  };
+      await linkDocument.mutateAsync(documentId)
+      form.reset()
+    }, 'Documento vinculado.')
+  }
   const saveFields = (
-    patch: Partial<Pick<TareaPersistida, "prioridad" | "venceEn" | "recordarEn" | "asignadoId">>,
+    patch: Partial<Pick<TareaPersistida, 'prioridad' | 'venceEn' | 'recordarEn' | 'asignadoId'>>,
     success: string,
   ) =>
     run(
@@ -497,26 +487,26 @@ export function TaskDetail({
           ...patch,
         }),
       success,
-    );
-  const saveDateField = (field: "venceEn" | "recordarEn", value: string, success: string) => {
-    const next = value ? new Date(value).toISOString() : null;
-    if (toDateTimeLocal(next) === toDateTimeLocal(task[field])) return;
-    void saveFields({ [field]: next }, success);
-  };
-  const isViabilityTask = ["review", "notify", "book"].some(
-    (kind) => task.reunion["leadViabilityAction"] === kind,
-  );
+    )
+  const saveDateField = (field: 'venceEn' | 'recordarEn', value: string, success: string) => {
+    const next = value ? new Date(value).toISOString() : null
+    if (toDateTimeLocal(next) === toDateTimeLocal(task[field])) return
+    void saveFields({ [field]: next }, success)
+  }
+  const isViabilityTask = ['review', 'notify', 'book'].some(
+    (kind) => task.reunion['leadViabilityAction'] === kind,
+  )
   const selectStatus = (estado: EstadoTarea) => {
-    if (estado === task.estado) return;
-    if (isViabilityTask && (estado === "Completada" || estado === "Cancelada")) {
-      toast.error("Gestiona esta acción de viabilidad desde la ficha del Lead.");
-      return;
+    if (estado === task.estado) return
+    if (isViabilityTask && (estado === 'Completada' || estado === 'Cancelada')) {
+      toast.error('Gestiona esta acción de viabilidad desde la ficha del Lead.')
+      return
     }
-    if (estado === "En espera") return setHoldOpen(true);
-    if (estado === "Completada") return setCompleteOpen(true);
-    if (estado === "Cancelada") return setCancelOpen(true);
-    void run(() => change.mutateAsync({ task, estado }), "Estado actualizado.");
-  };
+    if (estado === 'En espera') return setHoldOpen(true)
+    if (estado === 'Completada') return setCompleteOpen(true)
+    if (estado === 'Cancelada') return setCancelOpen(true)
+    void run(() => change.mutateAsync({ task, estado }), 'Estado actualizado.')
+  }
   const duplicateTask = () =>
     run(async () => {
       const copy = await create.mutateAsync({
@@ -533,40 +523,40 @@ export function TaskDetail({
         critico: task.critico,
         asignadoId: task.asignadoId,
         etiquetaIds: task.etiquetas.map((label) => label.id),
-      });
-      onOpenTask?.(copy.id);
-    }, "Tarea duplicada.");
+      })
+      onOpenTask?.(copy.id)
+    }, 'Tarea duplicada.')
   const copyLink = () =>
     run(
       () => navigator.clipboard.writeText(`${window.location.origin}/tareas/${task.id}`),
-      "Enlace copiado.",
-    );
+      'Enlace copiado.',
+    )
   const canRemind = Boolean(
     isOpen && canManage && task.asignadoId && task.asignadoId !== session.user?.id,
-  );
+  )
   const submitDependency = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const predecessorId = formText(new FormData(form), "predecessor");
-    if (!predecessorId) return;
+    event.preventDefault()
+    const form = event.currentTarget
+    const predecessorId = formText(new FormData(form), 'predecessor')
+    if (!predecessorId) return
     void run(async () => {
-      await addDependency.mutateAsync({ predecessorId, successorId: task.id });
-      form.reset();
-    }, "Dependencia añadida.");
-  };
+      await addDependency.mutateAsync({ predecessorId, successorId: task.id })
+      form.reset()
+    }, 'Dependencia añadida.')
+  }
 
-  const status = STATUS_META[task.estado];
-  const StatusIcon = status.icon;
-  const doneSubtasks = task.subtareas.filter((subtask) => subtask.hecha).length;
+  const status = STATUS_META[task.estado]
+  const StatusIcon = status.icon
+  const doneSubtasks = task.subtareas.filter((subtask) => subtask.hecha).length
   const subtaskProgress = task.subtareas.length
     ? Math.round((doneSubtasks / task.subtareas.length) * 100)
-    : 0;
-  const overdue = isOpen && Boolean(task.venceEn) && new Date(task.venceEn ?? "") < new Date();
+    : 0
+  const overdue = isOpen && Boolean(task.venceEn) && new Date(task.venceEn ?? '') < new Date()
   const iconLinkClass =
-    "text-muted-foreground hover:bg-muted hover:text-foreground inline-flex size-9 items-center justify-center rounded-md transition-colors";
+    'text-muted-foreground hover:bg-muted hover:text-foreground inline-flex size-9 items-center justify-center rounded-md transition-colors'
 
   return (
-    <Root className={embedded ? "space-y-6" : "mx-auto max-w-6xl space-y-6 p-6"}>
+    <Root className={embedded ? 'space-y-6' : 'mx-auto max-w-6xl space-y-6 p-6'}>
       <header className="flex items-start justify-between gap-4 border-b pb-5">
         <div className="min-w-0 space-y-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -578,9 +568,9 @@ export function TaskDetail({
               <Tag className="h-3 w-3" aria-hidden="true" />
               {task.tipo}
             </Badge>
-            {task.relevancia !== "normal" ? (
+            {task.relevancia !== 'normal' ? (
               <Badge
-                variant={task.relevancia === "milestone" ? "default" : "outline"}
+                variant={task.relevancia === 'milestone' ? 'default' : 'outline'}
                 className="h-6 gap-1 px-2 text-[11px]"
               >
                 <Milestone className="h-3 w-3" aria-hidden="true" />
@@ -617,7 +607,7 @@ export function TaskDetail({
             {task.titulo}
           </h1>
         </div>
-        <div className={`flex shrink-0 items-center gap-0.5 ${embedded ? "mr-8" : ""}`}>
+        <div className={`flex shrink-0 items-center gap-0.5 ${embedded ? 'mr-8' : ''}`}>
           <DropdownMenu
             trigger={
               <Button
@@ -648,7 +638,7 @@ export function TaskDetail({
             </DropdownMenuItem>
             <DropdownMenuItem
               textValue="Añadir siguiente tarea"
-              isDisabled={!canManage || task.estado === "Cancelada"}
+              isDisabled={!canManage || task.estado === 'Cancelada'}
               onAction={() => setNextTaskOpen(true)}
             >
               <ListOrdered className="h-4 w-4" aria-hidden="true" /> Añadir siguiente tarea
@@ -707,14 +697,14 @@ export function TaskDetail({
           {isOpen ? (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                {task.estado === "Pendiente" && !appointment ? (
+                {task.estado === 'Pendiente' && !appointment ? (
                   <Button
                     className="gap-1.5"
                     disabled={!canWork || change.isPending || task.bloqueada}
                     onClick={() =>
                       void run(
-                        () => change.mutateAsync({ task, estado: "En curso" }),
-                        "Tarea iniciada.",
+                        () => change.mutateAsync({ task, estado: 'En curso' }),
+                        'Tarea iniciada.',
                       )
                     }
                   >
@@ -725,7 +715,7 @@ export function TaskDetail({
                 {!appointment && !isViabilityTask ? (
                   <Button
                     className="gap-1.5"
-                    variant={task.estado === "Pendiente" ? "outline" : "default"}
+                    variant={task.estado === 'Pendiente' ? 'outline' : 'default'}
                     disabled={!canWork || task.bloqueada}
                     onClick={() => setCompleteOpen(true)}
                   >
@@ -750,8 +740,8 @@ export function TaskDetail({
                     void run(
                       () => nextAction.mutateAsync({ task, enabled: !task.esSiguienteAccion }),
                       task.esSiguienteAccion
-                        ? "Siguiente acción retirada."
-                        : "Marcada como siguiente acción.",
+                        ? 'Siguiente acción retirada.'
+                        : 'Marcada como siguiente acción.',
                     )
                   }
                 >
@@ -760,7 +750,7 @@ export function TaskDetail({
                   ) : (
                     <Star className="h-4 w-4" aria-hidden="true" />
                   )}
-                  {task.esSiguienteAccion ? "Quitar siguiente acción" : "Marcar siguiente acción"}
+                  {task.esSiguienteAccion ? 'Quitar siguiente acción' : 'Marcar siguiente acción'}
                 </Button>
                 <div className="ml-auto flex items-center gap-1">
                   <Button
@@ -794,7 +784,7 @@ export function TaskDetail({
               ) : null}
             </div>
           ) : null}
-          {task.estado === "En espera" ? (
+          {task.estado === 'En espera' ? (
             <div className="border-warning/30 bg-warning/10 flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-sm">
               <Hourglass
                 className="text-warning-foreground mt-0.5 h-4 w-4 shrink-0"
@@ -813,24 +803,24 @@ export function TaskDetail({
           ) : null}
           <DetailSection icon={FileText} title="Encargo">
             <p
-              className={`text-sm leading-6 whitespace-pre-wrap ${task.descripcion ? "text-foreground" : "text-muted-foreground italic"}`}
+              className={`text-sm leading-6 whitespace-pre-wrap ${task.descripcion ? 'text-foreground' : 'text-muted-foreground italic'}`}
             >
-              {task.descripcion || "Sin descripción adicional."}
+              {task.descripcion || 'Sin descripción adicional.'}
             </p>
             {appointmentParent ? <AppointmentLink task={appointmentParent} /> : null}
             {task.origenSubtareaDeId ? (
               <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
                 <ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Procede de una subtarea de{" "}
+                Procede de una subtarea de{' '}
                 <TaskReference
                   id={task.origenSubtareaDeId}
-                  title={taskById.get(task.origenSubtareaDeId)?.titulo ?? "otra tarea"}
+                  title={taskById.get(task.origenSubtareaDeId)?.titulo ?? 'otra tarea'}
                   onOpenTask={onOpenTask}
                 />
               </p>
             ) : null}
           </DetailSection>
-          {task.reunion["specialType"] === "communication" ? (
+          {task.reunion['specialType'] === 'communication' ? (
             <Card>
               <CardContent className="space-y-4 pt-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -841,37 +831,37 @@ export function TaskDetail({
                       otra tarea.
                     </p>
                   </div>
-                  <Badge variant={task.estado === "Completada" ? "secondary" : "outline"}>
-                    {task.estado === "Completada"
-                      ? "Contestado"
-                      : detailsText(task.reunion, "communicationChannel")}
+                  <Badge variant={task.estado === 'Completada' ? 'secondary' : 'outline'}>
+                    {task.estado === 'Completada'
+                      ? 'Contestado'
+                      : detailsText(task.reunion, 'communicationChannel')}
                   </Badge>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <p>
                     <span className="text-muted-foreground">Canal: </span>
-                    {detailsText(task.reunion, "communicationChannel")}
+                    {detailsText(task.reunion, 'communicationChannel')}
                   </p>
                   <p>
                     <span className="text-muted-foreground">Sentido: </span>
-                    {detailsText(task.reunion, "communicationDirection")}
+                    {detailsText(task.reunion, 'communicationDirection')}
                   </p>
                   <p>
                     <span className="text-muted-foreground">Contacto: </span>
-                    {detailsText(task.reunion, "communicationContact") || "—"}
+                    {detailsText(task.reunion, 'communicationContact') || '—'}
                   </p>
                   <p>
                     <span className="text-muted-foreground">Teléfono: </span>
-                    {detailsText(task.reunion, "communicationPhone") || "—"}
+                    {detailsText(task.reunion, 'communicationPhone') || '—'}
                   </p>
                   <p className="sm:col-span-2">
                     <span className="text-muted-foreground">Asunto original: </span>
-                    {detailsText(task.reunion, "communicationSubject") || "—"}
+                    {detailsText(task.reunion, 'communicationSubject') || '—'}
                   </p>
                 </div>
                 <div className="bg-muted rounded-md p-3 text-sm whitespace-pre-wrap">
-                  {detailsText(task.reunion, "communicationOriginalContent") ||
-                    "Sin resumen de comunicación original."}
+                  {detailsText(task.reunion, 'communicationOriginalContent') ||
+                    'Sin resumen de comunicación original.'}
                 </div>
                 {isOpen ? (
                   <Button
@@ -879,8 +869,8 @@ export function TaskDetail({
                     disabled={!canWork || complete.isPending}
                     onClick={() =>
                       void run(
-                        () => complete.mutateAsync({ task, resultado: "Comunicación contestada." }),
-                        "Comunicación marcada como contestada.",
+                        () => complete.mutateAsync({ task, resultado: 'Comunicación contestada.' }),
+                        'Comunicación marcada como contestada.',
                       )
                     }
                   >
@@ -890,30 +880,30 @@ export function TaskDetail({
               </CardContent>
             </Card>
           ) : appointment &&
-            task.reunion["status"] !== "preparation" &&
-            task.reunion["status"] !== "scheduled" ? (
+            task.reunion['status'] !== 'preparation' &&
+            task.reunion['status'] !== 'scheduled' ? (
             <AppointmentLink task={task} />
-          ) : task.tipo === "Evento" && task.reunion["specialType"] === "meeting" ? (
+          ) : task.tipo === 'Evento' && task.reunion['specialType'] === 'meeting' ? (
             <SpecialMeetingWorkspace
               firmId={firmId}
               task={task}
-              caseLabel={caseNames.get(task.expedienteId ?? "")}
+              caseLabel={caseNames.get(task.expedienteId ?? '')}
               members={members.data ?? []}
               participants={participants.data ?? []}
-              actorId={session.user?.id ?? ""}
+              actorId={session.user?.id ?? ''}
               canManage={canManage}
               canWork={canWork}
               pending={updateSpecialMeeting.isPending}
               onSave={(details) =>
                 run(
                   () => updateSpecialMeeting.mutateAsync({ task, details }),
-                  details.status === "scheduled" && task.reunion["status"] === "preparation"
-                    ? "Cita confirmada y visible en la agenda del CRM."
-                    : "Reunión actualizada.",
+                  details.status === 'scheduled' && task.reunion['status'] === 'preparation'
+                    ? 'Cita confirmada y visible en la agenda del CRM.'
+                    : 'Reunión actualizada.',
                 )
               }
             />
-          ) : task.tipo === "Evento" ? (
+          ) : task.tipo === 'Evento' ? (
             <MeetingDetailsCard
               task={task}
               participants={participants.data ?? []}
@@ -923,7 +913,7 @@ export function TaskDetail({
               onSubmit={(details) =>
                 run(
                   () => updateMeeting.mutateAsync({ task, details }),
-                  "Detalles de reunión actualizados.",
+                  'Detalles de reunión actualizados.',
                 )
               }
             />
@@ -969,13 +959,13 @@ export function TaskDetail({
                               subtaskId: subtask.id,
                               completed: event.currentTarget.checked,
                             }),
-                          "Subtarea actualizada.",
+                          'Subtarea actualizada.',
                         )
                       }
                     />
                     <span className="min-w-0">
                       <span
-                        className={`block ${subtask.hecha ? "text-muted-foreground line-through" : ""}`}
+                        className={`block ${subtask.hecha ? 'text-muted-foreground line-through' : ''}`}
                       >
                         {subtask.texto}
                       </span>
@@ -986,7 +976,7 @@ export function TaskDetail({
                       Convertida en
                       <TaskReference
                         id={subtask.convertidaEnId}
-                        title={taskById.get(subtask.convertidaEnId)?.titulo ?? "tarea"}
+                        title={taskById.get(subtask.convertidaEnId)?.titulo ?? 'tarea'}
                         onOpenTask={onOpenTask}
                         className="max-w-40"
                       />
@@ -1036,15 +1026,15 @@ export function TaskDetail({
             {(messages.data ?? []).length ? (
               <div className="space-y-4">
                 {(messages.data ?? []).map((message) => {
-                  const author = memberNames.get(message.author_id ?? "") ?? "Sistema";
-                  const isReminder = message.body.startsWith(REMINDER_PREFIX);
+                  const author = memberNames.get(message.author_id ?? '') ?? 'Sistema'
+                  const isReminder = message.body.startsWith(REMINDER_PREFIX)
                   return (
                     <article key={message.id} className="flex gap-3 text-sm">
                       <span
                         aria-hidden="true"
                         className="bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold"
                       >
-                        {initialsOf(author) || "·"}
+                        {initialsOf(author) || '·'}
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-x-2 text-xs">
@@ -1067,7 +1057,7 @@ export function TaskDetail({
                         )}
                       </div>
                     </article>
-                  );
+                  )
                 })}
               </div>
             ) : (
@@ -1124,7 +1114,7 @@ export function TaskDetail({
                         onClick={() =>
                           void run(
                             () => unlinkDocument.mutateAsync(document.id),
-                            "Documento desvinculado.",
+                            'Documento desvinculado.',
                           )
                         }
                       >
@@ -1172,12 +1162,12 @@ export function TaskDetail({
               <select
                 id="task-quick-assignee"
                 className={inlineFieldClass}
-                value={task.asignadoId ?? ""}
+                value={task.asignadoId ?? ''}
                 disabled={!canManage || !isOpen || edit.isPending}
                 onChange={(event) =>
                   void saveFields(
                     { asignadoId: event.target.value || null },
-                    "Responsable actualizado.",
+                    'Responsable actualizado.',
                   )
                 }
               >
@@ -1202,9 +1192,9 @@ export function TaskDetail({
                     key={state}
                     value={state}
                     disabled={
-                      (state === "Cancelada" && !canManage) ||
-                      (state === "Completada" && task.bloqueada) ||
-                      (state === "En curso" && task.bloqueada)
+                      (state === 'Cancelada' && !canManage) ||
+                      (state === 'Completada' && task.bloqueada) ||
+                      (state === 'En curso' && task.bloqueada)
                     }
                   >
                     {state}
@@ -1216,11 +1206,11 @@ export function TaskDetail({
               <Input
                 id="task-quick-due"
                 type="datetime-local"
-                className={`${inlineFieldClass} ${overdue ? "text-destructive font-medium" : ""}`}
+                className={`${inlineFieldClass} ${overdue ? 'text-destructive font-medium' : ''}`}
                 defaultValue={toDateTimeLocal(task.venceEn)}
                 disabled={!canManage || !isOpen || edit.isPending}
                 onBlur={(event) =>
-                  saveDateField("venceEn", event.target.value, "Vencimiento actualizado.")
+                  saveDateField('venceEn', event.target.value, 'Vencimiento actualizado.')
                 }
               />
             </PropertyRow>
@@ -1232,7 +1222,7 @@ export function TaskDetail({
                 defaultValue={toDateTimeLocal(task.recordarEn)}
                 disabled={!canManage || !isOpen || edit.isPending}
                 onBlur={(event) =>
-                  saveDateField("recordarEn", event.target.value, "Recordatorio actualizado.")
+                  saveDateField('recordarEn', event.target.value, 'Recordatorio actualizado.')
                 }
               />
             </PropertyRow>
@@ -1244,8 +1234,8 @@ export function TaskDetail({
                 disabled={!canManage || !isOpen || edit.isPending}
                 onChange={(event) =>
                   void saveFields(
-                    { prioridad: event.target.value as TareaPersistida["prioridad"] },
-                    "Prioridad actualizada.",
+                    { prioridad: event.target.value as TareaPersistida['prioridad'] },
+                    'Prioridad actualizada.',
                   )
                 }
               >
@@ -1278,33 +1268,33 @@ export function TaskDetail({
             {[
               {
                 icon: UserPen,
-                label: "Encargada por:",
-                value: memberNames.get(task.creadaPorId ?? "") ?? "Sistema",
+                label: 'Encargada por:',
+                value: memberNames.get(task.creadaPorId ?? '') ?? 'Sistema',
               },
               {
                 icon: Eye,
-                label: "Acuse de recibo:",
+                label: 'Acuse de recibo:',
                 value: task.abiertaEn
                   ? `Abierta el ${date(task.abiertaEn)}`
-                  : "Todavía no abierta por el responsable",
+                  : 'Todavía no abierta por el responsable',
               },
               {
                 icon: BriefcaseBusiness,
-                label: "Expediente:",
-                value: caseNames.get(task.expedienteId ?? "") ?? "Lead vinculado",
+                label: 'Expediente:',
+                value: caseNames.get(task.expedienteId ?? '') ?? 'Lead vinculado',
               },
               {
                 icon: Hourglass,
-                label: "Espera:",
+                label: 'Espera:',
                 value:
-                  task.estado === "En espera"
-                    ? `${task.motivoEspera ?? "Sin motivo"} · revisión ${date(task.revisarEn)}`
-                    : "—",
+                  task.estado === 'En espera'
+                    ? `${task.motivoEspera ?? 'Sin motivo'} · revisión ${date(task.revisarEn)}`
+                    : '—',
               },
               {
                 icon: Star,
-                label: "Siguiente acción:",
-                value: task.esSiguienteAccion ? "Sí" : "No",
+                label: 'Siguiente acción:',
+                value: task.esSiguienteAccion ? 'Sí' : 'No',
               },
             ].map(({ icon: Icon, label, value }) => (
               <div key={label} className="flex items-start gap-2">
@@ -1324,7 +1314,7 @@ export function TaskDetail({
               icon={ListOrdered}
               title="Cadena de tareas"
               aside={
-                canManage && task.estado !== "Cancelada" ? (
+                canManage && task.estado !== 'Cancelada' ? (
                   <Hint label="Añadir siguiente tarea">
                     <Button
                       type="button"
@@ -1341,20 +1331,20 @@ export function TaskDetail({
             >
               <ol className="space-y-1 text-sm">
                 {chain.map((id, index) => {
-                  const phase = taskById.get(id);
-                  const title = phase?.titulo ?? "Tarea no disponible";
+                  const phase = taskById.get(id)
+                  const title = phase?.titulo ?? 'Tarea no disponible'
                   const state =
-                    phase?.bloqueada && !["Completada", "Cancelada"].includes(phase.estado)
-                      ? "Bloqueada"
-                      : (phase?.estado ?? "—");
-                  const assignee = phase?.asignadoId ? memberNames.get(phase.asignadoId) : null;
+                    phase?.bloqueada && !['Completada', 'Cancelada'].includes(phase.estado)
+                      ? 'Bloqueada'
+                      : (phase?.estado ?? '—')
+                  const assignee = phase?.asignadoId ? memberNames.get(phase.asignadoId) : null
                   return (
                     <li
                       key={id}
                       className={`-mx-2 flex items-center gap-2 rounded-md px-2 py-1 ${
                         id === task.id
-                          ? "bg-muted text-foreground font-medium"
-                          : "text-muted-foreground"
+                          ? 'bg-muted text-foreground font-medium'
+                          : 'text-muted-foreground'
                       }`}
                     >
                       <span className="w-5 shrink-0 text-xs tabular-nums">{index + 1}.</span>
@@ -1384,7 +1374,7 @@ export function TaskDetail({
                         {state}
                       </Badge>
                     </li>
-                  );
+                  )
                 })}
               </ol>
             </DetailSection>
@@ -1404,7 +1394,7 @@ export function TaskDetail({
                       onClick={() => onOpenTask(dependency.predecessor_task_id)}
                     >
                       {taskById.get(dependency.predecessor_task_id)?.titulo ??
-                        "Antecedente no disponible"}
+                        'Antecedente no disponible'}
                     </button>
                   ) : (
                     <Link
@@ -1413,7 +1403,7 @@ export function TaskDetail({
                       className="min-w-0 flex-1 truncate hover:underline"
                     >
                       {taskById.get(dependency.predecessor_task_id)?.titulo ??
-                        "Antecedente no disponible"}
+                        'Antecedente no disponible'}
                     </Link>
                   )}
                   <Hint label="Quitar dependencia">
@@ -1426,7 +1416,7 @@ export function TaskDetail({
                       onClick={() =>
                         void run(
                           () => removeDependency.mutateAsync(dependency.id),
-                          "Dependencia eliminada.",
+                          'Dependencia eliminada.',
                         )
                       }
                     >
@@ -1439,9 +1429,9 @@ export function TaskDetail({
                 <p key={dependency.id} className="text-muted-foreground flex items-center gap-2">
                   <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 truncate">
-                    Desbloquea:{" "}
+                    Desbloquea:{' '}
                     <span className="text-foreground">
-                      {taskById.get(dependency.successor_task_id)?.titulo ?? "Tarea no disponible"}
+                      {taskById.get(dependency.successor_task_id)?.titulo ?? 'Tarea no disponible'}
                     </span>
                   </span>
                 </p>
@@ -1467,8 +1457,8 @@ export function TaskDetail({
                   .filter(
                     (candidate) =>
                       candidate.id !== task.id &&
-                      candidate.estado !== "Completada" &&
-                      candidate.estado !== "Cancelada" &&
+                      candidate.estado !== 'Completada' &&
+                      candidate.estado !== 'Cancelada' &&
                       (candidate.expedienteId === task.expedienteId ||
                         candidate.oportunidadId === task.oportunidadId),
                   )
@@ -1497,7 +1487,7 @@ export function TaskDetail({
         <TaskCreateDialog
           open
           onOpenChange={(next) => {
-            if (!next) setConvertingSubtask(null);
+            if (!next) setConvertingSubtask(null)
           }}
           firmId={firmId}
           expedienteId={task.expedienteId}
@@ -1512,12 +1502,12 @@ export function TaskDetail({
           pending={create.isPending || convertSubtask.isPending}
           successMessage="Subtarea convertida en tarea."
           onCreate={async (input) => {
-            const created = await create.mutateAsync(input);
+            const created = await create.mutateAsync(input)
             await convertSubtask.mutateAsync({
               task,
               subtaskId: convertingSubtask.id,
               convertedTaskId: created.id,
-            });
+            })
           }}
         />
       ) : null}
@@ -1529,9 +1519,9 @@ export function TaskDetail({
         defaultAssigneeId={task.asignadoId}
         onSubmit={(input) => {
           void run(async () => {
-            await addNextTask.mutateAsync({ task, ...input });
-            setNextTaskOpen(false);
-          }, "Siguiente fase encadenada.");
+            await addNextTask.mutateAsync({ task, ...input })
+            setNextTaskOpen(false)
+          }, 'Siguiente fase encadenada.')
         }}
       />
       <TaskHoldDialog
@@ -1539,12 +1529,12 @@ export function TaskDetail({
         onOpenChange={setHoldOpen}
         pending={hold.isPending}
         taskTitle={task.titulo}
-        responsableNombre={memberNames.get(task.asignadoId ?? "")}
+        responsableNombre={memberNames.get(task.asignadoId ?? '')}
         onSubmit={(motivo, revisarEn, detalle) => {
           void run(async () => {
-            await hold.mutateAsync({ task, motivo, revisarEn, detalle });
-            setHoldOpen(false);
-          }, "Tarea puesta en espera.");
+            await hold.mutateAsync({ task, motivo, revisarEn, detalle })
+            setHoldOpen(false)
+          }, 'Tarea puesta en espera.')
         }}
       />
       <TaskCompleteDialog
@@ -1559,9 +1549,9 @@ export function TaskDetail({
               continuidad
                 ? { task, resultado, continuidad, relevancia }
                 : { task, resultado, relevancia },
-            );
-            setCompleteOpen(false);
-          }, "Tarea completada.");
+            )
+            setCompleteOpen(false)
+          }, 'Tarea completada.')
         }}
       />
       <TaskReasonDialog
@@ -1572,21 +1562,21 @@ export function TaskDetail({
         label="Motivo del rechazo"
         onSubmit={(motivo) => {
           void run(async () => {
-            await reject.mutateAsync({ task, motivo });
-            setRejectOpen(false);
-          }, "Rechazo registrado.");
+            await reject.mutateAsync({ task, motivo })
+            setRejectOpen(false)
+          }, 'Rechazo registrado.')
         }}
       />
       <RemindAssigneeDialog
         open={remindOpen}
         onOpenChange={setRemindOpen}
         pending={addMessage.isPending}
-        assigneeName={memberNames.get(task.asignadoId ?? "") ?? "el responsable"}
+        assigneeName={memberNames.get(task.asignadoId ?? '') ?? 'el responsable'}
         onSubmit={(message) => {
           void run(async () => {
-            await addMessage.mutateAsync(`${REMINDER_PREFIX}${message}`);
-            setRemindOpen(false);
-          }, "Recordatorio enviado al responsable.");
+            await addMessage.mutateAsync(`${REMINDER_PREFIX}${message}`)
+            setRemindOpen(false)
+          }, 'Recordatorio enviado al responsable.')
         }}
       />
       <TaskReminderDialog
@@ -1597,10 +1587,10 @@ export function TaskDetail({
         onSubmit={(recordarEn) => {
           void saveFields(
             { recordarEn },
-            recordarEn ? "Recordatorio creado." : "Recordatorio eliminado.",
+            recordarEn ? 'Recordatorio creado.' : 'Recordatorio eliminado.',
           ).then((saved) => {
-            if (saved) setReminderOpen(false);
-          });
+            if (saved) setReminderOpen(false)
+          })
         }}
       />
       <TaskReasonDialog
@@ -1611,13 +1601,13 @@ export function TaskDetail({
         label="Motivo de la cancelación"
         onSubmit={(motivo) => {
           void run(async () => {
-            await cancel.mutateAsync({ task, motivo });
-            setCancelOpen(false);
-          }, "Tarea cancelada.");
+            await cancel.mutateAsync({ task, motivo })
+            setCancelOpen(false)
+          }, 'Tarea cancelada.')
         }}
       />
     </Root>
-  );
+  )
 }
 
 function WaitingSummary({
@@ -1625,22 +1615,22 @@ function WaitingSummary({
   firmId,
   memberNames,
 }: {
-  task: TareaPersistida;
-  firmId: string | undefined;
-  memberNames: Map<string, string>;
+  task: TareaPersistida
+  firmId: string | undefined
+  memberNames: Map<string, string>
 }) {
-  const events = useEventosTarea(firmId, task.id);
-  const { esperamosA, detalle } = leerDetalleEspera(task.detalleEspera);
-  const history = historialEsperas(events.data ?? []);
+  const events = useEventosTarea(firmId, task.id)
+  const { esperamosA, detalle } = leerDetalleEspera(task.detalleEspera)
+  const history = historialEsperas(events.data ?? [])
 
   return (
     <div className="space-y-1">
       <p>
         <strong>{task.motivoEspera}</strong>
-        {esperamosA ? ` · esperamos a ${esperamosA}` : ""} · seguimiento:{" "}
-        {memberNames.get(task.asignadoId ?? "") ?? "Sin responsable"} · revisión:{" "}
+        {esperamosA ? ` · esperamos a ${esperamosA}` : ''} · seguimiento:{' '}
+        {memberNames.get(task.asignadoId ?? '') ?? 'Sin responsable'} · revisión:{' '}
         {date(task.revisarEn)}
-        {detalle ? ` · ${detalle}` : ""}
+        {detalle ? ` · ${detalle}` : ''}
       </p>
       {history.length ? (
         <details className="text-xs">
@@ -1648,20 +1638,20 @@ function WaitingSummary({
           <ul className="mt-1 space-y-0.5">
             {history.map((entry, index) => (
               <li key={`${entry.fecha}-${index}`}>
-                {new Date(entry.fecha).toLocaleDateString("es-ES")} ·{" "}
-                {entry.tipo === "inicio"
-                  ? `Puesta en espera${entry.motivo ? ` (${entry.motivo})` : ""}${entry.revisarEn ? `, revisar el ${new Date(entry.revisarEn).toLocaleDateString("es-ES")}` : ""}`
-                  : "Llegó la fecha de revisión: la tarea vuelve a pendiente"}
+                {new Date(entry.fecha).toLocaleDateString('es-ES')} ·{' '}
+                {entry.tipo === 'inicio'
+                  ? `Puesta en espera${entry.motivo ? ` (${entry.motivo})` : ''}${entry.revisarEn ? `, revisar el ${new Date(entry.revisarEn).toLocaleDateString('es-ES')}` : ''}`
+                  : 'Llegó la fecha de revisión: la tarea vuelve a pendiente'}
                 {entry.actorId
-                  ? ` · ${memberNames.get(entry.actorId) ?? "Miembro del despacho"}`
-                  : ""}
+                  ? ` · ${memberNames.get(entry.actorId) ?? 'Miembro del despacho'}`
+                  : ''}
               </li>
             ))}
           </ul>
         </details>
       ) : null}
     </div>
-  );
+  )
 }
 
 function TaskCompleteDialog({
@@ -1672,36 +1662,36 @@ function TaskCompleteDialog({
   pending,
   onSubmit,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  nextAction: boolean;
-  pendingSubtasks: Array<{ id: string; texto: string; convertidaEnId: string | null }>;
-  pending: boolean;
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  nextAction: boolean
+  pendingSubtasks: Array<{ id: string; texto: string; convertidaEnId: string | null }>
+  pending: boolean
   onSubmit: (
     result: string,
     continuity:
-      | "create_next_task"
-      | "create_next_task_with_subtasks"
-      | "close_without_continuity"
+      | 'create_next_task'
+      | 'create_next_task_with_subtasks'
+      | 'close_without_continuity'
       | undefined,
     relevance: RelevanciaTarea,
-  ) => void;
+  ) => void
 }) {
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    if (pendingSubtasks.length && !data.has("acknowledgeSubtasks")) return;
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    if (pendingSubtasks.length && !data.has('acknowledgeSubtasks')) return
     onSubmit(
-      formText(data, "result"),
+      formText(data, 'result'),
       nextAction
-        ? (formText(data, "continuity") as
-            | "create_next_task"
-            | "create_next_task_with_subtasks"
-            | "close_without_continuity")
+        ? (formText(data, 'continuity') as
+            | 'create_next_task'
+            | 'create_next_task_with_subtasks'
+            | 'close_without_continuity')
         : undefined,
-      (formText(data, "relevance") || "normal") as RelevanciaTarea,
-    );
-  };
+      (formText(data, 'relevance') || 'normal') as RelevanciaTarea,
+    )
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -1716,7 +1706,7 @@ function TaskCompleteDialog({
                 {pendingSubtasks.map((subtask) => (
                   <li key={subtask.id}>
                     {subtask.texto}
-                    {subtask.convertidaEnId ? " (convertida en tarea)" : ""}
+                    {subtask.convertidaEnId ? ' (convertida en tarea)' : ''}
                   </li>
                 ))}
               </ul>
@@ -1776,7 +1766,7 @@ function TaskCompleteDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
 function TaskReasonDialog({
@@ -1787,17 +1777,17 @@ function TaskReasonDialog({
   label,
   onSubmit,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  pending: boolean;
-  title: string;
-  label: string;
-  onSubmit: (reason: string) => void;
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  pending: boolean
+  title: string
+  label: string
+  onSubmit: (reason: string) => void
 }) {
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    onSubmit(formText(new FormData(event.currentTarget), "reason"));
-  };
+    event.preventDefault()
+    onSubmit(formText(new FormData(event.currentTarget), 'reason'))
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -1817,21 +1807,21 @@ function TaskReasonDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
 function TaskReference({
   id,
   title,
   onOpenTask,
-  className = "",
+  className = '',
 }: {
-  id: string;
-  title: string;
-  onOpenTask?: ((taskId: string) => void) | undefined;
-  className?: string;
+  id: string
+  title: string
+  onOpenTask?: ((taskId: string) => void) | undefined
+  className?: string
 }) {
-  const classes = `text-foreground truncate font-medium hover:underline ${className}`;
+  const classes = `text-foreground truncate font-medium hover:underline ${className}`
   return onOpenTask ? (
     <button type="button" className={`${classes} text-left`} onClick={() => onOpenTask(id)}>
       {title}
@@ -1840,7 +1830,7 @@ function TaskReference({
     <Link to="/tareas/$taskId" params={{ taskId: id }} className={classes}>
       {title}
     </Link>
-  );
+  )
 }
 
 function NextTaskDialog({
@@ -1851,29 +1841,29 @@ function NextTaskDialog({
   defaultAssigneeId,
   onSubmit,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  pending: boolean;
-  members: { id: string; nombre: string }[];
-  defaultAssigneeId: string | null;
-  onSubmit: (input: Omit<SiguienteTareaInput, "task">) => void;
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  pending: boolean
+  members: { id: string; nombre: string }[]
+  defaultAssigneeId: string | null
+  onSubmit: (input: Omit<SiguienteTareaInput, 'task'>) => void
 }) {
-  const [dueMode, setDueMode] = useState<"dias" | "fija" | "sin">("dias");
+  const [dueMode, setDueMode] = useState<'dias' | 'fija' | 'sin'>('dias')
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const time = formText(data, "next-time") || "18:00";
-    const day = formText(data, "next-date");
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const time = formText(data, 'next-time') || '18:00'
+    const day = formText(data, 'next-date')
     onSubmit({
-      titulo: formText(data, "next-title"),
-      descripcion: formText(data, "next-description"),
-      prioridad: formText(data, "next-priority") as TareaPersistida["prioridad"],
-      asignadoId: formText(data, "next-assignee") || null,
-      venceEn: dueMode === "fija" && day ? new Date(`${day}T${time}:00`).toISOString() : null,
-      diasTrasAnterior: dueMode === "dias" ? Number(formText(data, "next-days")) || 7 : null,
-      horaLimite: dueMode === "dias" ? time : null,
-    });
-  };
+      titulo: formText(data, 'next-title'),
+      descripcion: formText(data, 'next-description'),
+      prioridad: formText(data, 'next-priority') as TareaPersistida['prioridad'],
+      asignadoId: formText(data, 'next-assignee') || null,
+      venceEn: dueMode === 'fija' && day ? new Date(`${day}T${time}:00`).toISOString() : null,
+      diasTrasAnterior: dueMode === 'dias' ? Number(formText(data, 'next-days')) || 7 : null,
+      horaLimite: dueMode === 'dias' ? time : null,
+    })
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
@@ -1894,7 +1884,7 @@ function NextTaskDialog({
             <select
               id="next-task-assignee"
               name="next-assignee"
-              defaultValue={defaultAssigneeId ?? ""}
+              defaultValue={defaultAssigneeId ?? ''}
               className={selectClass}
             >
               <option value="">Sin asignar</option>
@@ -1931,7 +1921,7 @@ function NextTaskDialog({
               <option value="sin">Sin plazo definido</option>
             </select>
           </div>
-          {dueMode === "dias" ? (
+          {dueMode === 'dias' ? (
             <div className="grid gap-1.5">
               <Label htmlFor="next-task-days">Días</Label>
               <Input
@@ -1944,13 +1934,13 @@ function NextTaskDialog({
               />
             </div>
           ) : null}
-          {dueMode === "fija" ? (
+          {dueMode === 'fija' ? (
             <div className="grid gap-1.5">
               <Label htmlFor="next-task-date">Vencimiento</Label>
               <Input id="next-task-date" name="next-date" type="date" required />
             </div>
           ) : null}
-          {dueMode !== "sin" ? (
+          {dueMode !== 'sin' ? (
             <div className="grid gap-1.5">
               <Label htmlFor="next-task-time">Hora límite</Label>
               <Input id="next-task-time" name="next-time" type="time" defaultValue="18:00" />
@@ -1971,7 +1961,7 @@ function NextTaskDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
 export function RemindAssigneeDialog({
@@ -1981,17 +1971,17 @@ export function RemindAssigneeDialog({
   assigneeName,
   onSubmit,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  pending: boolean;
-  assigneeName: string;
-  onSubmit: (message: string) => void;
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  pending: boolean
+  assigneeName: string
+  onSubmit: (message: string) => void
 }) {
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const message = formText(new FormData(event.currentTarget), "remind-message").trim();
-    onSubmit(message || "¿Puedes confirmar el estado de esta tarea?");
-  };
+    event.preventDefault()
+    const message = formText(new FormData(event.currentTarget), 'remind-message').trim()
+    onSubmit(message || '¿Puedes confirmar el estado de esta tarea?')
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
@@ -2023,15 +2013,15 @@ export function RemindAssigneeDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
 const defaultReminderAt = () => {
-  const date = new Date();
-  date.setDate(date.getDate() + 2);
-  date.setHours(9, 0, 0, 0);
-  return date.toISOString();
-};
+  const date = new Date()
+  date.setDate(date.getDate() + 2)
+  date.setHours(9, 0, 0, 0)
+  return date.toISOString()
+}
 
 function TaskReminderDialog({
   open,
@@ -2040,26 +2030,26 @@ function TaskReminderDialog({
   current,
   onSubmit,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  pending: boolean;
-  current: string | null;
-  onSubmit: (reminderAt: string | null) => void;
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  pending: boolean
+  current: string | null
+  onSubmit: (reminderAt: string | null) => void
 }) {
-  const initial = toDateTimeLocal(current ?? defaultReminderAt());
+  const initial = toDateTimeLocal(current ?? defaultReminderAt())
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const day = formText(data, "reminder-date");
-    const time = formText(data, "reminder-time") || "09:00";
-    if (!day) return;
-    onSubmit(new Date(`${day}T${time}:00`).toISOString());
-  };
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const day = formText(data, 'reminder-date')
+    const time = formText(data, 'reminder-time') || '09:00'
+    if (!day) return
+    onSubmit(new Date(`${day}T${time}:00`).toISOString())
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>{current ? "Editar recordatorio" : "Nuevo recordatorio"}</DialogTitle>
+          <DialogTitle>{current ? 'Editar recordatorio' : 'Nuevo recordatorio'}</DialogTitle>
           <DialogDescription>
             El recordatorio no es una tarea nueva: se guarda en este encargo y avisa al responsable
             en la fecha indicada.
@@ -2106,7 +2096,7 @@ function TaskReminderDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
 function SpecialMeetingWorkspace({
@@ -2121,112 +2111,111 @@ function SpecialMeetingWorkspace({
   pending,
   onSave,
 }: {
-  firmId: string | undefined;
-  task: TareaPersistida;
-  caseLabel: string | undefined;
-  members: Array<{ id: string; nombre: string }>;
-  participants: Array<{ id: string; contactoId: string | null; nombre: string }>;
-  actorId: string;
-  canManage: boolean;
-  canWork: boolean;
-  pending: boolean;
-  onSave: (details: DetallesReunion) => Promise<unknown>;
+  firmId: string | undefined
+  task: TareaPersistida
+  caseLabel: string | undefined
+  members: Array<{ id: string; nombre: string }>
+  participants: Array<{ id: string; contactoId: string | null; nombre: string }>
+  actorId: string
+  canManage: boolean
+  canWork: boolean
+  pending: boolean
+  onSave: (details: DetallesReunion) => Promise<unknown>
 }) {
-  const details = task.reunion;
-  const status = detailsText(details, "status") || "preparation";
-  const canSchedule = canManage || (canWork && status === "preparation");
-  const [newPreparationItem, setNewPreparationItem] = useState("");
-  const [preparationCategory, setPreparationCategory] = useState("Gestión previa");
+  const details = task.reunion
+  const status = detailsText(details, 'status') || 'preparation'
+  const canSchedule = canManage || (canWork && status === 'preparation')
+  const [newPreparationItem, setNewPreparationItem] = useState('')
+  const [preparationCategory, setPreparationCategory] = useState('Gestión previa')
   const statusLabels: Record<string, string> = {
-    preparation: "Preparación",
-    scheduled: "Agendada",
-    in_progress: "En reunión",
-    finished: "Finalizada",
-    cancelled: "Cancelada",
-    not_held: "No celebrada",
-  };
-  const formRef = useRef<HTMLFormElement>(null);
+    preparation: 'Preparación',
+    scheduled: 'Agendada',
+    in_progress: 'En reunión',
+    finished: 'Finalizada',
+    cancelled: 'Cancelada',
+    not_held: 'No celebrada',
+  }
+  const formRef = useRef<HTMLFormElement>(null)
   const pickMeetingDay = (day: Date) => {
-    const form = formRef.current;
-    const startInput = form?.elements.namedItem("specialStartsAt");
-    const endInput = form?.elements.namedItem("specialEndsAt");
-    const durationInput = form?.elements.namedItem("specialDuration");
-    if (!(startInput instanceof HTMLInputElement) || !(endInput instanceof HTMLInputElement))
-      return;
-    const pad = (value: number) => String(value).padStart(2, "0");
-    const dayText = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
-    const time = startInput.value.slice(11, 16) || "10:00";
+    const form = formRef.current
+    const startInput = form?.elements.namedItem('specialStartsAt')
+    const endInput = form?.elements.namedItem('specialEndsAt')
+    const durationInput = form?.elements.namedItem('specialDuration')
+    if (!(startInput instanceof HTMLInputElement) || !(endInput instanceof HTMLInputElement)) return
+    const pad = (value: number) => String(value).padStart(2, '0')
+    const dayText = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
+    const time = startInput.value.slice(11, 16) || '10:00'
     const minutes =
-      durationInput instanceof HTMLInputElement ? Number(durationInput.value) || 60 : 60;
-    const start = new Date(`${dayText}T${time}`);
-    const end = new Date(start.getTime() + minutes * 60_000);
-    startInput.value = `${dayText}T${time}`;
-    endInput.value = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:${pad(end.getMinutes())}`;
-  };
+      durationInput instanceof HTMLInputElement ? Number(durationInput.value) || 60 : 60
+    const start = new Date(`${dayText}T${time}`)
+    const end = new Date(start.getTime() + minutes * 60_000)
+    startInput.value = `${dayText}T${time}`
+    endInput.value = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:${pad(end.getMinutes())}`
+  }
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!canSchedule || pending) return;
-    const form = event.currentTarget;
-    const data = new FormData(form, (event.nativeEvent as SubmitEvent).submitter);
-    const meetingAction = formText(data, "meetingAction");
-    const isRescheduling = meetingAction === "reschedule";
-    const rescheduleReason = formText(data, "meetingRescheduleReason").trim();
+    event.preventDefault()
+    if (!canSchedule || pending) return
+    const form = event.currentTarget
+    const data = new FormData(form, (event.nativeEvent as SubmitEvent).submitter)
+    const meetingAction = formText(data, 'meetingAction')
+    const isRescheduling = meetingAction === 'reschedule'
+    const rescheduleReason = formText(data, 'meetingRescheduleReason').trim()
     if (isRescheduling && !rescheduleReason) {
-      toast.error("Indica el motivo para reprogramar la reunión.");
-      return;
+      toast.error('Indica el motivo para reprogramar la reunión.')
+      return
     }
-    const nextStatus = isRescheduling ? "preparation" : formText(data, "meetingStatus") || status;
-    const statusReason = formText(data, "meetingStatusReason").trim();
-    if (["cancelled", "not_held"].includes(nextStatus) && nextStatus !== status && !statusReason) {
-      toast.error("Indica el motivo para cancelar o marcar la reunión como no celebrada.");
-      return;
+    const nextStatus = isRescheduling ? 'preparation' : formText(data, 'meetingStatus') || status
+    const statusReason = formText(data, 'meetingStatusReason').trim()
+    if (['cancelled', 'not_held'].includes(nextStatus) && nextStatus !== status && !statusReason) {
+      toast.error('Indica el motivo para cancelar o marcar la reunión como no celebrada.')
+      return
     }
-    const startInput = Date.parse(formText(data, "specialStartsAt"));
-    const endInput = Date.parse(formText(data, "specialEndsAt"));
+    const startInput = Date.parse(formText(data, 'specialStartsAt'))
+    const endInput = Date.parse(formText(data, 'specialEndsAt'))
     const startsAt =
-      !isRescheduling && Number.isFinite(startInput) ? new Date(startInput).toISOString() : "";
+      !isRescheduling && Number.isFinite(startInput) ? new Date(startInput).toISOString() : ''
     const endsAt =
-      !isRescheduling && Number.isFinite(endInput) ? new Date(endInput).toISOString() : "";
+      !isRescheduling && Number.isFinite(endInput) ? new Date(endInput).toISOString() : ''
     if (
-      nextStatus === "scheduled" &&
+      nextStatus === 'scheduled' &&
       (!startsAt || !endsAt || Date.parse(endsAt) <= Date.parse(startsAt))
     ) {
-      toast.error("Para agendar indica inicio y fin; el fin debe ser posterior al inicio.");
-      return;
+      toast.error('Para agendar indica inicio y fin; el fin debe ser posterior al inicio.')
+      return
     }
-    const now = new Date().toISOString();
-    const oldNotes = Array.isArray(details["internalNotes"])
-      ? details["internalNotes"].filter((item): item is string => typeof item === "string")
-      : [];
-    const preparationItems = meetingPreparationItems(details);
+    const now = new Date().toISOString()
+    const oldNotes = Array.isArray(details['internalNotes'])
+      ? details['internalNotes'].filter((item): item is string => typeof item === 'string')
+      : []
+    const preparationItems = meetingPreparationItems(details)
     const checkedPreparationIds = new Set(
-      data.getAll("preparationDone").filter((value): value is string => typeof value === "string"),
-    );
+      data.getAll('preparationDone').filter((value): value is string => typeof value === 'string'),
+    )
     const submittedPreparationItems =
-      status === "preparation"
+      status === 'preparation'
         ? preparationItems.map((item) => ({ ...item, done: checkedPreparationIds.has(item.id) }))
-        : preparationItems;
-    const newItemText = formText(data, "preparationNewItem").trim();
-    if (meetingAction === "add_preparation_item" && !newItemText) {
-      toast.error("Escribe el punto que quieres añadir a la preparación.");
-      return;
+        : preparationItems
+    const newItemText = formText(data, 'preparationNewItem').trim()
+    if (meetingAction === 'add_preparation_item' && !newItemText) {
+      toast.error('Escribe el punto que quieres añadir a la preparación.')
+      return
     }
-    const removePreparationItemId = meetingAction.startsWith("remove_preparation_item:")
-      ? meetingAction.slice("remove_preparation_item:".length)
-      : "";
-    const createdByName = members.find((member) => member.id === actorId)?.nombre ?? "";
+    const removePreparationItemId = meetingAction.startsWith('remove_preparation_item:')
+      ? meetingAction.slice('remove_preparation_item:'.length)
+      : ''
+    const createdByName = members.find((member) => member.id === actorId)?.nombre ?? ''
     const nextPreparationItems =
-      meetingAction === "add_preparation_item"
+      meetingAction === 'add_preparation_item'
         ? [
             ...submittedPreparationItems,
             {
               id:
-                typeof crypto !== "undefined" && "randomUUID" in crypto
+                typeof crypto !== 'undefined' && 'randomUUID' in crypto
                   ? crypto.randomUUID()
                   : `preparation-${Date.now()}`,
               text: newItemText,
               done: false,
-              category: formText(data, "preparationCategory"),
+              category: formText(data, 'preparationCategory'),
               createdById: actorId,
               ...(createdByName ? { createdByName } : {}),
               createdAt: now,
@@ -2234,53 +2223,53 @@ function SpecialMeetingWorkspace({
           ]
         : removePreparationItemId
           ? submittedPreparationItems.filter((item) => item.id !== removePreparationItemId)
-          : submittedPreparationItems;
-    const rescheduleHistory = meetingRescheduleHistory(details);
+          : submittedPreparationItems
+    const rescheduleHistory = meetingRescheduleHistory(details)
     const result: DetallesReunion = {
       ...(details as unknown as DetallesReunion),
       startsAt,
       endsAt,
-      mode: formText(data, "specialMode") as DetallesReunion["mode"],
-      location: formText(data, "specialPreferredLocation"),
-      meetingUrl: formText(data, "specialUrl"),
+      mode: formText(data, 'specialMode') as DetallesReunion['mode'],
+      location: formText(data, 'specialPreferredLocation'),
+      meetingUrl: formText(data, 'specialUrl'),
       preparation: canManage
-        ? formText(data, "specialPreparation")
-        : detailsText(details, "preparation"),
+        ? formText(data, 'specialPreparation')
+        : detailsText(details, 'preparation'),
       internalInstructions: canManage
-        ? formText(data, "specialInstructions")
-        : detailsText(details, "internalInstructions"),
-      meetingType: canManage ? formText(data, "specialType") : detailsText(details, "meetingType"),
-      subject: canManage ? formText(data, "specialSubject") : detailsText(details, "subject"),
-      status: nextStatus as NonNullable<DetallesReunion["status"]>,
-      statusReason: ["cancelled", "not_held"].includes(nextStatus)
-        ? statusReason || detailsText(details, "statusReason")
-        : "",
+        ? formText(data, 'specialInstructions')
+        : detailsText(details, 'internalInstructions'),
+      meetingType: canManage ? formText(data, 'specialType') : detailsText(details, 'meetingType'),
+      subject: canManage ? formText(data, 'specialSubject') : detailsText(details, 'subject'),
+      status: nextStatus as NonNullable<DetallesReunion['status']>,
+      statusReason: ['cancelled', 'not_held'].includes(nextStatus)
+        ? statusReason || detailsText(details, 'statusReason')
+        : '',
       attendeeContactIds: canManage
         ? data
-            .getAll("specialContacts")
-            .filter((value): value is string => typeof value === "string")
-        : detailsIds(details, "attendeeContactIds"),
+            .getAll('specialContacts')
+            .filter((value): value is string => typeof value === 'string')
+        : detailsIds(details, 'attendeeContactIds'),
       attendeeUserIds: data
-        .getAll("specialUsers")
-        .filter((value): value is string => typeof value === "string"),
+        .getAll('specialUsers')
+        .filter((value): value is string => typeof value === 'string'),
       attendeeNames: canManage
-        ? formText(data, "specialOtherAttendees")
-            .split(",")
+        ? formText(data, 'specialOtherAttendees')
+            .split(',')
             .map((item) => item.trim())
             .filter(Boolean)
-        : Array.isArray(details["attendeeNames"])
-          ? details["attendeeNames"].filter((item): item is string => typeof item === "string")
+        : Array.isArray(details['attendeeNames'])
+          ? details['attendeeNames'].filter((item): item is string => typeof item === 'string')
           : [],
-      durationMinutes: Number(formText(data, "specialDuration")) || 60,
+      durationMinutes: Number(formText(data, 'specialDuration')) || 60,
       preferredDate: canManage
-        ? formText(data, "specialPreferredDate")
-        : detailsText(details, "preferredDate"),
+        ? formText(data, 'specialPreferredDate')
+        : detailsText(details, 'preferredDate'),
       preferredTimeSlot: canManage
-        ? formText(data, "specialTimeSlot")
-        : detailsText(details, "preferredTimeSlot"),
+        ? formText(data, 'specialTimeSlot')
+        : detailsText(details, 'preferredTimeSlot'),
       preferredLocation: canManage
-        ? formText(data, "specialPreferredLocation")
-        : detailsText(details, "preferredLocation"),
+        ? formText(data, 'specialPreferredLocation')
+        : detailsText(details, 'preferredLocation'),
       preparationItems: nextPreparationItems,
       ...(isRescheduling
         ? {
@@ -2289,8 +2278,8 @@ function SpecialMeetingWorkspace({
               {
                 requestedAt: now,
                 reason: rescheduleReason,
-                previousStartsAt: detailsText(details, "startsAt"),
-                previousEndsAt: detailsText(details, "endsAt"),
+                previousStartsAt: detailsText(details, 'startsAt'),
+                previousEndsAt: detailsText(details, 'endsAt'),
               },
             ],
           }
@@ -2299,23 +2288,23 @@ function SpecialMeetingWorkspace({
         ...oldNotes,
         ...(isRescheduling ? [`Reprogramación: ${rescheduleReason}`] : []),
       ],
-    };
-    if (status === "preparation" && nextStatus === "scheduled") {
-      if (!meetingHosts(result as unknown as Record<string, unknown>).length) {
-        toast.error("Selecciona al menos a una persona del despacho que vaya a celebrar la cita.");
-        return;
-      }
-      result.durationMinutes = Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / 60_000);
     }
-    void onSave(result);
-  };
-  const contactIds = detailsIds(details, "attendeeContactIds");
-  const userIds = detailsIds(details, "attendeeUserIds");
-  const notes = Array.isArray(details["internalNotes"])
-    ? details["internalNotes"].filter((item): item is string => typeof item === "string")
-    : [];
-  const preparationItems = meetingPreparationItems(details);
-  const rescheduleHistory = meetingRescheduleHistory(details);
+    if (status === 'preparation' && nextStatus === 'scheduled') {
+      if (!meetingHosts(result as unknown as Record<string, unknown>).length) {
+        toast.error('Selecciona al menos a una persona del despacho que vaya a celebrar la cita.')
+        return
+      }
+      result.durationMinutes = Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / 60_000)
+    }
+    void onSave(result)
+  }
+  const contactIds = detailsIds(details, 'attendeeContactIds')
+  const userIds = detailsIds(details, 'attendeeUserIds')
+  const notes = Array.isArray(details['internalNotes'])
+    ? details['internalNotes'].filter((item): item is string => typeof item === 'string')
+    : []
+  const preparationItems = meetingPreparationItems(details)
+  const rescheduleHistory = meetingRescheduleHistory(details)
   return (
     <Card>
       <CardContent className="space-y-4 pt-6">
@@ -2326,16 +2315,16 @@ function SpecialMeetingWorkspace({
               Prepara el encargo y confirma la cita después de hablar con el cliente.
             </p>
           </div>
-          <Badge variant="secondary">{statusLabels[status] ?? statusLabels["preparation"]}</Badge>
+          <Badge variant="secondary">{statusLabels[status] ?? statusLabels['preparation']}</Badge>
         </div>
         <div className="flex flex-wrap gap-2" aria-label="Fases de la reunión">
-          {["Preparación", "Agendada", "En reunión", "Finalizada"].map((phase, index) => {
-            const keys = ["preparation", "scheduled", "in_progress", "finished"];
+          {['Preparación', 'Agendada', 'En reunión', 'Finalizada'].map((phase, index) => {
+            const keys = ['preparation', 'scheduled', 'in_progress', 'finished']
             return (
-              <Badge key={phase} variant={keys.indexOf(status) >= index ? "default" : "outline"}>
+              <Badge key={phase} variant={keys.indexOf(status) >= index ? 'default' : 'outline'}>
                 {phase}
               </Badge>
-            );
+            )
           })}
         </div>
         <form ref={formRef} className="space-y-4" onSubmit={submit}>
@@ -2344,7 +2333,7 @@ function SpecialMeetingWorkspace({
               Tipo de reunión
               <Input
                 name="specialType"
-                defaultValue={detailsText(details, "meetingType")}
+                defaultValue={detailsText(details, 'meetingType')}
                 disabled={!canManage}
               />
             </Label>
@@ -2352,7 +2341,7 @@ function SpecialMeetingWorkspace({
               Objeto de la reunión
               <Input
                 name="specialSubject"
-                defaultValue={detailsText(details, "subject")}
+                defaultValue={detailsText(details, 'subject')}
                 disabled={!canManage}
               />
             </Label>
@@ -2376,7 +2365,7 @@ function SpecialMeetingWorkspace({
               <Input
                 name="specialOtherAttendees"
                 defaultValue={
-                  Array.isArray(details["attendeeNames"]) ? details["attendeeNames"].join(", ") : ""
+                  Array.isArray(details['attendeeNames']) ? details['attendeeNames'].join(', ') : ''
                 }
                 disabled={!canManage}
               />
@@ -2388,9 +2377,9 @@ function SpecialMeetingWorkspace({
                 type="number"
                 min="1"
                 defaultValue={
-                  typeof details["durationMinutes"] === "number"
-                    ? String(details["durationMinutes"])
-                    : "60"
+                  typeof details['durationMinutes'] === 'number'
+                    ? String(details['durationMinutes'])
+                    : '60'
                 }
                 disabled={!canSchedule}
               />
@@ -2400,7 +2389,7 @@ function SpecialMeetingWorkspace({
               <Input
                 name="specialPreferredDate"
                 type="date"
-                defaultValue={detailsText(details, "preferredDate")}
+                defaultValue={detailsText(details, 'preferredDate')}
                 disabled={!canManage}
               />
             </Label>
@@ -2408,7 +2397,7 @@ function SpecialMeetingWorkspace({
               Franja preferida
               <select
                 name="specialTimeSlot"
-                defaultValue={detailsText(details, "preferredTimeSlot") || "Indiferente"}
+                defaultValue={detailsText(details, 'preferredTimeSlot') || 'Indiferente'}
                 disabled={!canManage}
                 className="border-input bg-background h-10 w-full rounded-md border px-3"
               >
@@ -2421,7 +2410,7 @@ function SpecialMeetingWorkspace({
               Modalidad
               <select
                 name="specialMode"
-                defaultValue={detailsText(details, "mode") || "office_bilbao"}
+                defaultValue={detailsText(details, 'mode') || 'office_bilbao'}
                 disabled={!canSchedule}
                 className="border-input bg-background h-10 w-full rounded-md border px-3"
               >
@@ -2436,7 +2425,7 @@ function SpecialMeetingWorkspace({
               <Input
                 name="specialPreferredLocation"
                 defaultValue={
-                  detailsText(details, "preferredLocation") || detailsText(details, "location")
+                  detailsText(details, 'preferredLocation') || detailsText(details, 'location')
                 }
                 disabled={!canSchedule}
               />
@@ -2445,7 +2434,7 @@ function SpecialMeetingWorkspace({
               Indicaciones internas
               <Textarea
                 name="specialInstructions"
-                defaultValue={detailsText(details, "internalInstructions")}
+                defaultValue={detailsText(details, 'internalInstructions')}
                 disabled={!canManage}
               />
             </Label>
@@ -2453,12 +2442,12 @@ function SpecialMeetingWorkspace({
               Preparación previa
               <Textarea
                 name="specialPreparation"
-                defaultValue={detailsText(details, "preparation")}
+                defaultValue={detailsText(details, 'preparation')}
                 disabled={!canManage}
               />
             </Label>
           </div>
-          {status === "preparation" ? (
+          {status === 'preparation' ? (
             <section className="space-y-3 border-t pt-4">
               <div>
                 <h3 className="font-medium">Preparación · lista de trabajo</h3>
@@ -2481,7 +2470,7 @@ function SpecialMeetingWorkspace({
                             aria-label={`Preparación completada: ${item.text}`}
                             className="mt-1"
                           />
-                          <span className={item.done ? "text-muted-foreground line-through" : ""}>
+                          <span className={item.done ? 'text-muted-foreground line-through' : ''}>
                             {item.text}
                             <span className="text-muted-foreground block text-xs">
                               {[
@@ -2490,7 +2479,7 @@ function SpecialMeetingWorkspace({
                                 item.createdAt ? date(item.createdAt) : undefined,
                               ]
                                 .filter(Boolean)
-                                .join(" · ")}
+                                .join(' · ')}
                             </span>
                           </span>
                         </label>
@@ -2547,7 +2536,7 @@ function SpecialMeetingWorkspace({
               </div>
             </section>
           ) : null}
-          {["preparation", "scheduled"].includes(status) ? (
+          {['preparation', 'scheduled'].includes(status) ? (
             <section className="space-y-3 border-t pt-4">
               <h3 className="font-medium">Calendario</h3>
               <MeetingCalendarPanel
@@ -2555,8 +2544,8 @@ function SpecialMeetingWorkspace({
                 taskId={task.id}
                 disabled={!canSchedule}
                 initialDate={
-                  detailsText(details, "startsAt")
-                    ? new Date(detailsText(details, "startsAt"))
+                  detailsText(details, 'startsAt')
+                    ? new Date(detailsText(details, 'startsAt'))
                     : null
                 }
                 onPickDay={pickMeetingDay}
@@ -2565,7 +2554,7 @@ function SpecialMeetingWorkspace({
           ) : null}
           <div className="border-t pt-4">
             <h3 className="font-medium">Concretar la reunión</h3>
-            {status === "preparation" ? (
+            {status === 'preparation' ? (
               <p className="text-muted-foreground mt-1 text-sm">
                 Cuando el cliente acepte, indica la hora acordada y confirma la cita. Quedará en la
                 agenda de los asistentes del despacho.
@@ -2577,7 +2566,7 @@ function SpecialMeetingWorkspace({
                 <Input
                   name="specialStartsAt"
                   type="datetime-local"
-                  defaultValue={toDateTimeLocal(detailsText(details, "startsAt"))}
+                  defaultValue={toDateTimeLocal(detailsText(details, 'startsAt'))}
                   disabled={!canSchedule}
                 />
               </Label>
@@ -2586,7 +2575,7 @@ function SpecialMeetingWorkspace({
                 <Input
                   name="specialEndsAt"
                   type="datetime-local"
-                  defaultValue={toDateTimeLocal(detailsText(details, "endsAt"))}
+                  defaultValue={toDateTimeLocal(detailsText(details, 'endsAt'))}
                   disabled={!canSchedule}
                 />
               </Label>
@@ -2595,13 +2584,13 @@ function SpecialMeetingWorkspace({
                 <Input
                   name="specialUrl"
                   type="url"
-                  defaultValue={detailsText(details, "meetingUrl")}
+                  defaultValue={detailsText(details, 'meetingUrl')}
                   disabled={!canSchedule}
                 />
               </Label>
             </div>
           </div>
-          {status === "scheduled" ? (
+          {status === 'scheduled' ? (
             <Label>
               Motivo de reprogramación
               <Textarea
@@ -2611,7 +2600,7 @@ function SpecialMeetingWorkspace({
               />
             </Label>
           ) : null}
-          {["preparation", "scheduled"].includes(status) ? (
+          {['preparation', 'scheduled'].includes(status) ? (
             <Label>
               Motivo de cancelación o no celebración
               <Textarea
@@ -2630,7 +2619,7 @@ function SpecialMeetingWorkspace({
             >
               Guardar cambios
             </Button>
-            {status === "preparation" ? (
+            {status === 'preparation' ? (
               <Button
                 type="submit"
                 name="meetingStatus"
@@ -2640,7 +2629,7 @@ function SpecialMeetingWorkspace({
                 Confirmar cita con el cliente
               </Button>
             ) : null}
-            {status === "scheduled" ? (
+            {status === 'scheduled' ? (
               <>
                 <AppointmentLink task={task} />
                 <Button
@@ -2654,7 +2643,7 @@ function SpecialMeetingWorkspace({
                 </Button>
               </>
             ) : null}
-            {["preparation", "scheduled"].includes(status) ? (
+            {['preparation', 'scheduled'].includes(status) ? (
               <Button
                 type="submit"
                 variant="outline"
@@ -2665,7 +2654,7 @@ function SpecialMeetingWorkspace({
                 No celebrada
               </Button>
             ) : null}
-            {["preparation", "scheduled"].includes(status) ? (
+            {['preparation', 'scheduled'].includes(status) ? (
               <Button
                 type="submit"
                 variant="outline"
@@ -2706,7 +2695,7 @@ function SpecialMeetingWorkspace({
                 key={`${entry.requestedAt}-${index}`}
                 className="bg-muted rounded-md p-3 text-sm whitespace-pre-wrap"
               >
-                {date(entry.previousStartsAt)} → {date(entry.previousEndsAt)} ·{" "}
+                {date(entry.previousStartsAt)} → {date(entry.previousEndsAt)} ·{' '}
                 {date(entry.requestedAt)} · {entry.reason}
               </p>
             ))}
@@ -2714,7 +2703,7 @@ function SpecialMeetingWorkspace({
         ) : null}
       </CardContent>
     </Card>
-  );
+  )
 }
 
 function MeetingDetailsCard({
@@ -2725,42 +2714,42 @@ function MeetingDetailsCard({
   pending,
   onSubmit,
 }: {
-  task: TareaPersistida;
-  participants: Array<{ id: string; contactoId: string | null; nombre: string }>;
-  members: Array<{ id: string; nombre: string }>;
-  canManage: boolean;
-  pending: boolean;
-  onSubmit: (details: DetallesReunion) => Promise<unknown>;
+  task: TareaPersistida
+  participants: Array<{ id: string; contactoId: string | null; nombre: string }>
+  members: Array<{ id: string; nombre: string }>
+  canManage: boolean
+  pending: boolean
+  onSubmit: (details: DetallesReunion) => Promise<unknown>
 }) {
-  const details = task.reunion;
-  const storedContactIds = detailsIds(details, "attendeeContactIds");
+  const details = task.reunion
+  const storedContactIds = detailsIds(details, 'attendeeContactIds')
   const contactIds = storedContactIds.length
     ? storedContactIds
     : participants.flatMap((participant) =>
         participant.contactoId ? [participant.contactoId] : [],
-      );
-  const userIds = detailsIds(details, "attendeeUserIds");
+      )
+  const userIds = detailsIds(details, 'attendeeUserIds')
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const startsAt = formText(data, "startsAt");
-    const endsAt = formText(data, "endsAt");
-    if (!startsAt || !endsAt) return;
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const startsAt = formText(data, 'startsAt')
+    const endsAt = formText(data, 'endsAt')
+    if (!startsAt || !endsAt) return
     void onSubmit({
       startsAt: new Date(startsAt).toISOString(),
       endsAt: new Date(endsAt).toISOString(),
-      mode: formText(data, "mode") as DetallesReunion["mode"],
-      location: formText(data, "location"),
-      meetingUrl: formText(data, "meetingUrl"),
-      preparation: formText(data, "preparation"),
+      mode: formText(data, 'mode') as DetallesReunion['mode'],
+      location: formText(data, 'location'),
+      meetingUrl: formText(data, 'meetingUrl'),
+      preparation: formText(data, 'preparation'),
       attendeeContactIds: data
-        .getAll("attendeeContactIds")
-        .filter((value): value is string => typeof value === "string"),
+        .getAll('attendeeContactIds')
+        .filter((value): value is string => typeof value === 'string'),
       attendeeUserIds: data
-        .getAll("attendeeUserIds")
-        .filter((value): value is string => typeof value === "string"),
-    });
-  };
+        .getAll('attendeeUserIds')
+        .filter((value): value is string => typeof value === 'string'),
+    })
+  }
   return (
     <Card>
       <CardContent className="space-y-4 pt-6">
@@ -2778,7 +2767,7 @@ function MeetingDetailsCard({
               type="datetime-local"
               required
               disabled={!canManage}
-              defaultValue={toDateTimeLocal(detailsText(details, "startsAt") || task.venceEn || "")}
+              defaultValue={toDateTimeLocal(detailsText(details, 'startsAt') || task.venceEn || '')}
             />
           </Label>
           <Label>
@@ -2788,7 +2777,7 @@ function MeetingDetailsCard({
               type="datetime-local"
               required
               disabled={!canManage}
-              defaultValue={toDateTimeLocal(detailsText(details, "endsAt"))}
+              defaultValue={toDateTimeLocal(detailsText(details, 'endsAt'))}
             />
           </Label>
           <Label>
@@ -2796,7 +2785,7 @@ function MeetingDetailsCard({
             <select
               name="mode"
               disabled={!canManage}
-              defaultValue={detailsText(details, "mode") || "office_bilbao"}
+              defaultValue={detailsText(details, 'mode') || 'office_bilbao'}
               className="border-input bg-background h-10 w-full rounded-md border px-3"
             >
               <option value="office_bilbao">Despacho Bilbao</option>
@@ -2810,7 +2799,7 @@ function MeetingDetailsCard({
             <Input
               name="location"
               disabled={!canManage}
-              defaultValue={detailsText(details, "location")}
+              defaultValue={detailsText(details, 'location')}
             />
           </Label>
           <Label>
@@ -2819,7 +2808,7 @@ function MeetingDetailsCard({
               name="meetingUrl"
               type="url"
               disabled={!canManage}
-              defaultValue={detailsText(details, "meetingUrl")}
+              defaultValue={detailsText(details, 'meetingUrl')}
             />
           </Label>
           <Label>
@@ -2827,7 +2816,7 @@ function MeetingDetailsCard({
             <Textarea
               name="preparation"
               disabled={!canManage}
-              defaultValue={detailsText(details, "preparation")}
+              defaultValue={detailsText(details, 'preparation')}
             />
           </Label>
           <Label>
@@ -2842,7 +2831,7 @@ function MeetingDetailsCard({
               {participants
                 .filter((participant) => participant.contactoId)
                 .map((participant) => (
-                  <option key={participant.id} value={participant.contactoId ?? ""}>
+                  <option key={participant.id} value={participant.contactoId ?? ''}>
                     {participant.nombre}
                   </option>
                 ))}
@@ -2872,5 +2861,5 @@ function MeetingDetailsCard({
         </form>
       </CardContent>
     </Card>
-  );
+  )
 }

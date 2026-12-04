@@ -1,8 +1,8 @@
-import { CheckCircle2, FileText, LoaderCircle, Upload, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
-import { toast } from "sonner";
+import { CheckCircle2, FileText, LoaderCircle, Upload, X } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -10,189 +10,189 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import { CONTACT_DOCUMENT_MIME } from "@/features/contactos";
-import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase";
-import { LexiaIcon } from "@/shared/ui/lexia";
+} from '@/components/ui/dialog'
+import { CONTACT_DOCUMENT_MIME } from '@/features/contactos'
+import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
+import { LexiaIcon } from '@/shared/ui/lexia'
 
 const MIME_BY_EXTENSION: Record<string, string> = {
-  pdf: "application/pdf",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-};
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+}
 
 type ExtractedField = {
-  id: string;
-  field: string;
-  label: string;
-  value: string;
-  excerpt: string;
-  source: string;
-};
+  id: string
+  field: string
+  label: string
+  value: string
+  excerpt: string
+  source: string
+}
 
-type ExtractionResult = { fields?: Omit<ExtractedField, "id" | "source">[]; error?: string };
+type ExtractionResult = { fields?: Omit<ExtractedField, 'id' | 'source'>[]; error?: string }
 
 function mimeFor(file: File) {
-  if (["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.type))
-    return file.type;
-  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-  return MIME_BY_EXTENSION[extension];
+  if (['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type))
+    return file.type
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
+  return MIME_BY_EXTENSION[extension]
 }
 
 async function asBase64(file: File) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let binary = "";
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let binary = ''
   for (let index = 0; index < bytes.length; index += 0x8000)
-    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
-  return btoa(binary);
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000))
+  return btoa(binary)
 }
 
 export function ContactAIIntake({
   firmId,
   onApply,
 }: {
-  firmId: string;
-  onApply: (values: Record<string, string>, documents: File[]) => void;
+  firmId: string
+  onApply: (values: Record<string, string>, documents: File[]) => void
 }) {
-  const proposalId = useId();
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
-  const [attachDocuments, setAttachDocuments] = useState(true);
-  const [processing, setProcessing] = useState(false);
-  const [fields, setFields] = useState<ExtractedField[]>([]);
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const [documents, setDocuments] = useState<File[]>([]);
+  const proposalId = useId()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [open, setOpen] = useState(false)
+  const [attachDocuments, setAttachDocuments] = useState(true)
+  const [processing, setProcessing] = useState(false)
+  const [fields, setFields] = useState<ExtractedField[]>([])
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const [documents, setDocuments] = useState<File[]>([])
 
   const changeOpen = (nextOpen: boolean) => {
-    if (!nextOpen && processing) return;
-    setOpen(nextOpen);
+    if (!nextOpen && processing) return
+    setOpen(nextOpen)
     if (!nextOpen) {
-      setAttachDocuments(true);
-      setFields([]);
-      setSelected(new Set());
-      setDocuments([]);
-      if (fileInput.current) fileInput.current.value = "";
+      setAttachDocuments(true)
+      setFields([])
+      setSelected(new Set())
+      setDocuments([])
+      if (fileInput.current) fileInput.current.value = ''
     }
-  };
+  }
 
   const readFiles = async (files: FileList | null) => {
-    if (!files?.length) return;
+    if (!files?.length) return
     if (files.length > 5) {
-      toast.error("Puedes procesar como máximo 5 documentos a la vez.");
-      if (fileInput.current) fileInput.current.value = "";
-      return;
+      toast.error('Puedes procesar como máximo 5 documentos a la vez.')
+      if (fileInput.current) fileInput.current.value = ''
+      return
     }
-    const client = getSupabaseBrowserClient();
+    const client = getSupabaseBrowserClient()
     if (!client) {
-      toast.error("El servicio de documentos no está disponible.");
-      return;
+      toast.error('El servicio de documentos no está disponible.')
+      return
     }
-    setProcessing(true);
-    let nextFields = [...fields];
+    setProcessing(true)
+    let nextFields = [...fields]
     for (const file of Array.from(files)) {
-      const mime = mimeFor(file);
+      const mime = mimeFor(file)
       if (!mime) {
-        toast.error(`${file.name}: formato no admitido. Usa un PDF o una imagen JPG, PNG o WEBP.`);
-        continue;
+        toast.error(`${file.name}: formato no admitido. Usa un PDF o una imagen JPG, PNG o WEBP.`)
+        continue
       }
       if (!file.size || file.size > 4 * 1024 * 1024) {
-        toast.error(`${file.name}: el tamaño máximo es 4 MB.`);
-        continue;
+        toast.error(`${file.name}: el tamaño máximo es 4 MB.`)
+        continue
       }
       try {
         const { data, error } = await client.functions.invoke<ExtractionResult>(
-          "extract-contact-document",
+          'extract-contact-document',
           { body: { firmId, document: { name: file.name, mime, data: await asBase64(file) } } },
-        );
+        )
         if (error) {
-          let message = data?.error || error.message || "No se ha podido leer el documento.";
-          const context = "context" in error ? error.context : null;
+          let message = data?.error || error.message || 'No se ha podido leer el documento.'
+          const context = 'context' in error ? error.context : null
           if (context instanceof Response) {
             try {
-              const payload = (await context.clone().json()) as { error?: unknown };
-              if (typeof payload.error === "string") message = payload.error;
+              const payload = (await context.clone().json()) as { error?: unknown }
+              if (typeof payload.error === 'string') message = payload.error
             } catch {
               // Keep the client-side error message when the response has no JSON body.
             }
           }
-          throw new Error(message);
+          throw new Error(message)
         }
         const document =
           file.type === mime
             ? file
-            : new File([file], file.name, { type: mime, lastModified: file.lastModified });
-        setDocuments((current) => [...current, document]);
+            : new File([file], file.name, { type: mime, lastModified: file.lastModified })
+        setDocuments((current) => [...current, document])
         const extracted = (data?.fields ?? []).flatMap((item, index) => {
           if (
-            typeof item.field !== "string" ||
-            typeof item.label !== "string" ||
-            typeof item.value !== "string" ||
+            typeof item.field !== 'string' ||
+            typeof item.label !== 'string' ||
+            typeof item.value !== 'string' ||
             !item.value.trim()
           )
-            return [];
+            return []
           return [
             { ...item, id: `${file.name}-${crypto.randomUUID()}-${index}`, source: file.name },
-          ];
-        });
+          ]
+        })
         const replacedIds = new Set(
           nextFields
             .filter((item) => extracted.some((entry) => entry.field === item.field))
             .map((item) => item.id),
-        );
+        )
         nextFields = [
           ...nextFields.filter((item) => !extracted.some((entry) => entry.field === item.field)),
           ...extracted,
-        ];
-        setFields(nextFields);
+        ]
+        setFields(nextFields)
         setSelected((current) => {
-          const next = new Set(current);
-          for (const id of replacedIds) next.delete(id);
-          for (const item of extracted) next.add(item.id);
-          return next;
-        });
+          const next = new Set(current)
+          for (const id of replacedIds) next.delete(id)
+          for (const item of extracted) next.add(item.id)
+          return next
+        })
         toast.success(
           extracted.length
             ? `${file.name}: lectura completada.`
             : `${file.name}: no se encontraron datos del contacto.`,
-        );
+        )
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : `No se ha podido leer ${file.name}.`);
+        toast.error(error instanceof Error ? error.message : `No se ha podido leer ${file.name}.`)
       }
     }
-    setProcessing(false);
-    if (fileInput.current) fileInput.current.value = "";
-  };
+    setProcessing(false)
+    if (fileInput.current) fileInput.current.value = ''
+  }
 
   const toggleField = (field: ExtractedField) => {
     setSelected((current) => {
-      const next = new Set(current);
-      const competing = fields.filter((item) => item.field === field.field);
-      for (const item of competing) next.delete(item.id);
-      if (!current.has(field.id)) next.add(field.id);
-      return next;
-    });
-  };
+      const next = new Set(current)
+      const competing = fields.filter((item) => item.field === field.field)
+      for (const item of competing) next.delete(item.id)
+      if (!current.has(field.id)) next.add(field.id)
+      return next
+    })
+  }
 
   const applySelected = () => {
     const values = Object.fromEntries(
       fields.filter((field) => selected.has(field.id)).map((field) => [field.field, field.value]),
-    );
+    )
     if (!Object.keys(values).length && !(attachDocuments && documents.length)) {
-      toast.error("Selecciona al menos un dato o documento para trasladarlo al formulario.");
-      return;
+      toast.error('Selecciona al menos un dato o documento para trasladarlo al formulario.')
+      return
     }
     if (attachDocuments && documents.some((file) => !CONTACT_DOCUMENT_MIME.includes(file.type))) {
       toast.error(
-        "Los archivos WEBP no se pueden adjuntar. Usa PDF, JPG o PNG, o desmarca la opción de adjuntar.",
-      );
-      return;
+        'Los archivos WEBP no se pueden adjuntar. Usa PDF, JPG o PNG, o desmarca la opción de adjuntar.',
+      )
+      return
     }
-    onApply(values, attachDocuments ? documents : []);
-    toast.success("Datos y documentos preparados. Revísalos antes de guardar.");
-    changeOpen(false);
-  };
+    onApply(values, attachDocuments ? documents : [])
+    toast.success('Datos y documentos preparados. Revísalos antes de guardar.')
+    changeOpen(false)
+  }
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
@@ -247,7 +247,7 @@ export function ContactAIIntake({
                 ) : (
                   <Upload className="h-4 w-4" aria-hidden="true" />
                 )}
-                {processing ? "Leyendo documentos…" : "Añadir PDF o imagen"}
+                {processing ? 'Leyendo documentos…' : 'Añadir PDF o imagen'}
               </Button>
               <p className="text-muted-foreground mt-3 text-xs">Hasta 5 archivos por selección</p>
             </div>
@@ -311,7 +311,7 @@ export function ContactAIIntake({
                 className="bg-background text-muted-foreground rounded-full border px-2.5 py-1 text-xs font-medium"
                 aria-live="polite"
               >
-                {selected.size} {selected.size === 1 ? "seleccionado" : "seleccionados"}
+                {selected.size} {selected.size === 1 ? 'seleccionado' : 'seleccionados'}
               </span>
             </div>
             {fields.length ? (
@@ -321,8 +321,8 @@ export function ContactAIIntake({
                     key={field.id}
                     className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 rounded-xl border p-3 text-sm transition-colors ${
                       selected.has(field.id)
-                        ? "border-primary/30 bg-primary/5"
-                        : "bg-background hover:border-primary/30"
+                        ? 'border-primary/30 bg-primary/5'
+                        : 'bg-background hover:border-primary/30'
                     }`}
                   >
                     <label
@@ -367,10 +367,10 @@ export function ContactAIIntake({
                       aria-label={`Quitar propuesta de ${field.label}`}
                       className="text-muted-foreground hover:bg-muted hover:text-foreground self-start rounded-md p-1 transition-colors"
                       onClick={() => {
-                        setFields((current) => current.filter((item) => item.id !== field.id));
+                        setFields((current) => current.filter((item) => item.id !== field.id))
                         setSelected(
                           (current) => new Set([...current].filter((id) => id !== field.id)),
-                        );
+                        )
                       }}
                     >
                       <X className="h-4 w-4" />
@@ -392,17 +392,17 @@ export function ContactAIIntake({
                 </span>
                 <p className="text-sm font-semibold">
                   {processing
-                    ? "LEXIA está leyendo los documentos…"
+                    ? 'LEXIA está leyendo los documentos…'
                     : documents.length
-                      ? "No hay datos propuestos"
-                      : "Todavía no hay datos"}
+                      ? 'No hay datos propuestos'
+                      : 'Todavía no hay datos'}
                 </p>
                 <p className="text-muted-foreground mt-1.5 max-w-sm text-sm leading-relaxed">
                   {processing
-                    ? "Esto puede tardar unos segundos."
+                    ? 'Esto puede tardar unos segundos.'
                     : documents.length
-                      ? "Puedes añadir otro documento o adjuntar los archivos leídos a la ficha."
-                      : "Cuando añadas un documento, verás aquí los datos que LEXIA encuentre."}
+                      ? 'Puedes añadir otro documento o adjuntar los archivos leídos a la ficha.'
+                      : 'Cuando añadas un documento, verás aquí los datos que LEXIA encuentre.'}
                 </p>
               </div>
             )}
@@ -431,5 +431,5 @@ export function ContactAIIntake({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

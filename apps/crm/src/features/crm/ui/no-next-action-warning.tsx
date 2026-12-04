@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from 'lucide-react'
 
 /** Cross-cutting notice shown when a Lead has no task marked as its next action. */
 export function NoNextActionWarning({ onDefine }: { onDefine?: (() => void) | undefined }) {
@@ -25,5 +25,5 @@ export function NoNextActionWarning({ onDefine }: { onDefine?: (() => void) | un
         </button>
       ) : null}
     </div>
-  );
+  )
 }

@@ -1,9 +1,9 @@
-import { CalendarClock, Mail, Play, Square, UserX } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { CalendarClock, Mail, Play, Square, UserX } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -11,11 +11,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { useRegistrarComunicacionOportunidad } from "@/features/crm";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { useRegistrarComunicacionOportunidad } from '@/features/crm'
 import {
   ESTADO_ASISTENTE_LABEL,
   NO_SHOW_EMAIL_TEMPLATE,
@@ -24,8 +24,8 @@ import {
   marcarNoAsistencia,
   recordatorioNoAsistencia,
   REMINDER_TITLE,
-} from "@/features/crm/application/first-meeting-cycle";
-import { FirstMeetingClosingDialog } from "@/features/crm/ui/first-meeting-closing-dialog";
+} from '@/features/crm/application/first-meeting-cycle'
+import { FirstMeetingClosingDialog } from '@/features/crm/ui/first-meeting-closing-dialog'
 import {
   useActualizarReunionEspecial,
   useCrearTarea,
@@ -33,25 +33,25 @@ import {
   useTareasPersistentes,
   type DetallesReunion,
   type TareaPersistida,
-} from "@/features/tareas";
+} from '@/features/tareas'
 
 const MODE_LABEL: Record<string, string> = {
-  office_bilbao: "Despacho Bilbao",
-  office_recalde: "Despacho Rekalde",
-  phone: "Telefónica",
-  outside_office: "Fuera del despacho",
-};
+  office_bilbao: 'Despacho Bilbao',
+  office_recalde: 'Despacho Rekalde',
+  phone: 'Telefónica',
+  outside_office: 'Fuera del despacho',
+}
 
 function fmt(iso: unknown, options: Intl.DateTimeFormatOptions) {
-  const timestamp = typeof iso === "string" ? Date.parse(iso) : Number.NaN;
-  return Number.isNaN(timestamp) ? "—" : new Date(timestamp).toLocaleString("es-ES", options);
+  const timestamp = typeof iso === 'string' ? Date.parse(iso) : Number.NaN
+  return Number.isNaN(timestamp) ? '—' : new Date(timestamp).toLocaleString('es-ES', options)
 }
 
 function errorMessage(error: unknown) {
-  if (error instanceof Error) return error.message;
-  if (error && typeof error === "object" && "message" in error)
-    return String((error as { message: unknown }).message);
-  return "No se pudo actualizar la Primera cita.";
+  if (error instanceof Error) return error.message
+  if (error && typeof error === 'object' && 'message' in error)
+    return String((error as { message: unknown }).message)
+  return 'No se pudo actualizar la Primera cita.'
 }
 
 /** Ciclo persistente Agendada → En curso → Finalizada / No ha acudido. */
@@ -65,99 +65,98 @@ export function FirstMeetingAssistant({
   compact = false,
   currentUserId,
 }: {
-  firmId: string;
-  task: TareaPersistida;
-  reference: string;
-  contactName: string;
-  canEdit: boolean;
-  onStarted: () => void;
-  compact?: boolean;
-  currentUserId?: string | undefined;
+  firmId: string
+  task: TareaPersistida
+  reference: string
+  contactName: string
+  canEdit: boolean
+  onStarted: () => void
+  compact?: boolean
+  currentUserId?: string | undefined
 }) {
-  const updateMeeting = useActualizarReunionEspecial(firmId);
-  const createTask = useCrearTarea(firmId);
-  const markNextAction = useMarcarSiguienteAccion(firmId);
-  const tasks = useTareasPersistentes(firmId);
-  const [emailOpen, setEmailOpen] = useState(false);
-  const [closingOpen, setClosingOpen] = useState(false);
-  const reunion = task.reunion;
-  const estado = estadoAsistente(reunion);
-  const firstMeeting = asRecord(reunion["primeraCita"]);
+  const updateMeeting = useActualizarReunionEspecial(firmId)
+  const createTask = useCrearTarea(firmId)
+  const markNextAction = useMarcarSiguienteAccion(firmId)
+  const tasks = useTareasPersistentes(firmId)
+  const [emailOpen, setEmailOpen] = useState(false)
+  const [closingOpen, setClosingOpen] = useState(false)
+  const reunion = task.reunion
+  const estado = estadoAsistente(reunion)
+  const firstMeeting = asRecord(reunion['primeraCita'])
   const leadNoShow = Boolean(
     task.oportunidadId && !task.expedienteId && Object.keys(firstMeeting).length,
-  );
+  )
   const activeReminder = (tasks.data ?? []).find(
     (item) =>
       item.oportunidadId === task.oportunidadId &&
       item.titulo === REMINDER_TITLE &&
-      !["Completada", "Cancelada"].includes(item.estado),
-  );
-  const busy = updateMeeting.isPending || createTask.isPending || markNextAction.isPending;
+      !['Completada', 'Cancelada'].includes(item.estado),
+  )
+  const busy = updateMeeting.isPending || createTask.isPending || markNextAction.isPending
   const lawyer =
-    typeof reunion["abogadoPrimeraCita"] === "string" ? reunion["abogadoPrimeraCita"] : "—";
+    typeof reunion['abogadoPrimeraCita'] === 'string' ? reunion['abogadoPrimeraCita'] : '—'
 
   const start = async () => {
     try {
-      let currentTask = task;
-      if (!reunion["status"]) {
+      let currentTask = task
+      if (!reunion['status']) {
         currentTask = await updateMeeting.mutateAsync({
           task: currentTask,
           details: {
             ...(reunion as unknown as DetallesReunion),
-            specialType: "meeting",
-            status: "scheduled",
+            specialType: 'meeting',
+            status: 'scheduled',
           },
-        });
+        })
       }
       await updateMeeting.mutateAsync({
         task: currentTask,
         details: comenzar(currentTask.reunion, new Date().toISOString()),
-      });
-      toast.success("Cita en curso.");
-      onStarted();
+      })
+      toast.success('Cita en curso.')
+      onStarted()
     } catch (error) {
-      toast.error(errorMessage(error), { duration: 10000 });
+      toast.error(errorMessage(error), { duration: 10000 })
     }
-  };
+  }
 
   const ensureReminder = async () => {
-    if (!task.oportunidadId) return false;
+    if (!task.oportunidadId) return false
     try {
       const reminder =
-        activeReminder ??
-        (await createTask.mutateAsync(recordatorioNoAsistencia(task, new Date())));
+        activeReminder ?? (await createTask.mutateAsync(recordatorioNoAsistencia(task, new Date())))
       if (!reminder.esSiguienteAccion)
-        await markNextAction.mutateAsync({ task: reminder, enabled: true });
-      return true;
+        await markNextAction.mutateAsync({ task: reminder, enabled: true })
+      return true
     } catch {
-      return false;
+      return false
     }
-  };
+  }
 
   const noShow = async () => {
     try {
       await updateMeeting.mutateAsync({
         task,
         details: marcarNoAsistencia(reunion, new Date().toISOString()),
-      });
+      })
       if (!leadNoShow) {
-        toast.success("No asistencia registrada.");
-        return;
+        toast.success('No asistencia registrada.')
+        return
       }
       if (!(await ensureReminder())) {
-        toast.error("La falta de asistencia quedó guardada; no se pudo preparar el recordatorio.");
-        return;
+        toast.error('La falta de asistencia quedó guardada; no se pudo preparar el recordatorio.')
+        return
       }
-      toast.success("No asistencia registrada. Recordatorio creado a 15 días.");
+      toast.success('No asistencia registrada. Recordatorio creado a 15 días.')
     } catch (error) {
-      toast.error(errorMessage(error), { duration: 10000 });
+      toast.error(errorMessage(error), { duration: 10000 })
     }
-  };
+  }
 
   return (
     <section
-      aria-label={compact ? "Acciones de la cita" : "Asistente de Primera cita"}
-      className={`rounded-lg border-2 p-4 ${estado === "en_curso" ? "border-primary bg-primary/5" : "border-border bg-card"}`}
+      aria-label={compact ? 'Acciones de la cita' : 'Asistente de Primera cita'}
+      className={`rounded-lg border-2 p-4 ${estado === 'en_curso' ? 'border-primary bg-primary/5' : 'border-border bg-card'}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
@@ -168,22 +167,22 @@ export function FirstMeetingAssistant({
                 <h2 className="text-sm font-bold tracking-wide uppercase">
                   Asistente de Primera cita
                 </h2>
-                <Badge variant={estado === "en_curso" ? "default" : "secondary"}>
+                <Badge variant={estado === 'en_curso' ? 'default' : 'secondary'}>
                   {ESTADO_ASISTENTE_LABEL[estado]}
                 </Badge>
               </div>
               <p className="text-muted-foreground text-sm">
-                {fmt(reunion["startsAt"], { dateStyle: "full" })} ·{" "}
-                {fmt(reunion["startsAt"], { hour: "2-digit", minute: "2-digit" })} · Abogado:{" "}
-                {lawyer} · {MODE_LABEL[String(reunion["mode"])] ?? "—"}
+                {fmt(reunion['startsAt'], { dateStyle: 'full' })} ·{' '}
+                {fmt(reunion['startsAt'], { hour: '2-digit', minute: '2-digit' })} · Abogado:{' '}
+                {lawyer} · {MODE_LABEL[String(reunion['mode'])] ?? '—'}
               </p>
-              {firstMeeting["horaInicioReal"] ? (
+              {firstMeeting['horaInicioReal'] ? (
                 <p className="text-muted-foreground text-xs">
-                  Inicio real:{" "}
-                  {fmt(firstMeeting["horaInicioReal"], { hour: "2-digit", minute: "2-digit" })}
-                  {firstMeeting["horaFinReal"]
-                    ? ` · Fin real: ${fmt(firstMeeting["horaFinReal"], { hour: "2-digit", minute: "2-digit" })}`
-                    : ""}
+                  Inicio real:{' '}
+                  {fmt(firstMeeting['horaInicioReal'], { hour: '2-digit', minute: '2-digit' })}
+                  {firstMeeting['horaFinReal']
+                    ? ` · Fin real: ${fmt(firstMeeting['horaFinReal'], { hour: '2-digit', minute: '2-digit' })}`
+                    : ''}
                 </p>
               ) : null}
             </>
@@ -191,7 +190,7 @@ export function FirstMeetingAssistant({
         </div>
         {canEdit ? (
           <div className="flex flex-wrap items-center gap-2">
-            {estado === "programada" ? (
+            {estado === 'programada' ? (
               <>
                 <Button
                   type="button"
@@ -203,18 +202,18 @@ export function FirstMeetingAssistant({
                   <UserX className="size-4" aria-hidden="true" /> No ha acudido
                 </Button>
                 <Button type="button" size="lg" disabled={busy} onClick={() => void start()}>
-                  <Play className="size-5" aria-hidden="true" />{" "}
-                  {compact ? "Comenzar cita" : "Comenzar primera cita"}
+                  <Play className="size-5" aria-hidden="true" />{' '}
+                  {compact ? 'Comenzar cita' : 'Comenzar primera cita'}
                 </Button>
               </>
             ) : null}
-            {estado === "en_curso" ? (
+            {estado === 'en_curso' ? (
               <Button type="button" size="lg" disabled={busy} onClick={() => setClosingOpen(true)}>
-                <Square className="size-5" aria-hidden="true" />{" "}
-                {compact ? "Terminar cita" : "Terminar primera cita"}
+                <Square className="size-5" aria-hidden="true" />{' '}
+                {compact ? 'Terminar cita' : 'Terminar primera cita'}
               </Button>
             ) : null}
-            {estado === "no_asistencia" && leadNoShow ? (
+            {estado === 'no_asistencia' && leadNoShow ? (
               <>
                 {!activeReminder || !activeReminder.esSiguienteAccion ? (
                   <Button
@@ -224,8 +223,8 @@ export function FirstMeetingAssistant({
                     onClick={() =>
                       void ensureReminder().then((saved) => {
                         if (saved)
-                          toast.success("Recordatorio del Lead creado o actualizado a 15 días.");
-                        else toast.error("No se pudo crear o actualizar el recordatorio.");
+                          toast.success('Recordatorio del Lead creado o actualizado a 15 días.')
+                        else toast.error('No se pudo crear o actualizar el recordatorio.')
                       })
                     }
                   >
@@ -252,15 +251,15 @@ export function FirstMeetingAssistant({
       {emailOpen ? (
         <NoShowEmailDialog
           firmId={firmId}
-          opportunityId={task.oportunidadId ?? ""}
+          opportunityId={task.oportunidadId ?? ''}
           reference={reference}
           contactName={contactName}
-          date={fmt(reunion["startsAt"], { dateStyle: "long", timeStyle: "short" })}
+          date={fmt(reunion['startsAt'], { dateStyle: 'long', timeStyle: 'short' })}
           onClose={() => setEmailOpen(false)}
         />
       ) : null}
     </section>
-  );
+  )
 }
 
 function NoShowEmailDialog({
@@ -271,30 +270,30 @@ function NoShowEmailDialog({
   date,
   onClose,
 }: {
-  firmId: string;
-  opportunityId: string;
-  reference: string;
-  contactName: string;
-  date: string;
-  onClose: () => void;
+  firmId: string
+  opportunityId: string
+  reference: string
+  contactName: string
+  date: string
+  onClose: () => void
 }) {
-  const logCommunication = useRegistrarComunicacionOportunidad(firmId);
-  const [subject, setSubject] = useState(NO_SHOW_EMAIL_TEMPLATE.asunto);
-  const [body, setBody] = useState(NO_SHOW_EMAIL_TEMPLATE.cuerpo(contactName, date));
+  const logCommunication = useRegistrarComunicacionOportunidad(firmId)
+  const [subject, setSubject] = useState(NO_SHOW_EMAIL_TEMPLATE.asunto)
+  const [body, setBody] = useState(NO_SHOW_EMAIL_TEMPLATE.cuerpo(contactName, date))
 
   const saveDraft = async () => {
     try {
       await logCommunication.mutateAsync({
         opportunityId,
-        tipo: "email_draft",
+        tipo: 'email_draft',
         resumen: `[${NO_SHOW_EMAIL_TEMPLATE.nombre}] ${subject}\n\n${body}`.slice(0, 2000),
-      });
-      toast.success("Borrador guardado en Comunicaciones del Lead. No se ha enviado.");
-      onClose();
+      })
+      toast.success('Borrador guardado en Comunicaciones del Lead. No se ha enviado.')
+      onClose()
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error(errorMessage(error))
     }
-  };
+  }
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -340,11 +339,11 @@ function NoShowEmailDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
+  return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
-    : {};
+    : {}
 }

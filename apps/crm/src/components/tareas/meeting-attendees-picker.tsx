@@ -1,12 +1,12 @@
-import { Building2, UserPlus, Users, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Building2, UserPlus, Users, X } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { useContactos } from "@/features/contactos";
-import { cn } from "@/lib/utils";
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { useContactos } from '@/features/contactos'
+import { cn } from '@/lib/utils'
 
-type Option = { id: string; nombre: string; detalle?: string | undefined };
+type Option = { id: string; nombre: string; detalle?: string | undefined }
 
 /**
  * «Con quién» de la tarea especial Reunión: intervinientes del expediente,
@@ -23,32 +23,32 @@ export function MeetingAttendeesPicker({
   disabled = false,
   contactsReadOnly = false,
 }: {
-  firmId: string | undefined;
-  caseParticipants?: Array<{ id: string; contactoId: string | null; nombre: string; rol?: string }>;
-  members: Array<{ id: string; nombre: string }>;
-  contactsName: string;
-  usersName: string;
-  defaultContactIds?: string[];
-  defaultUserIds?: string[];
-  disabled?: boolean;
-  contactsReadOnly?: boolean;
+  firmId: string | undefined
+  caseParticipants?: Array<{ id: string; contactoId: string | null; nombre: string; rol?: string }>
+  members: Array<{ id: string; nombre: string }>
+  contactsName: string
+  usersName: string
+  defaultContactIds?: string[]
+  defaultUserIds?: string[]
+  disabled?: boolean
+  contactsReadOnly?: boolean
 }) {
-  const contacts = useContactos(firmId);
-  const [contactIds, setContactIds] = useState(defaultContactIds);
-  const [userIds, setUserIds] = useState(defaultUserIds);
+  const contacts = useContactos(firmId)
+  const [contactIds, setContactIds] = useState(defaultContactIds)
+  const [userIds, setUserIds] = useState(defaultUserIds)
   const contactOptions: Option[] = (contacts.data ?? []).map((contact) => ({
     id: contact.id,
     nombre:
-      [contact.nombre, contact.apellidos].filter(Boolean).join(" ") || contact.razonSocial || "",
+      [contact.nombre, contact.apellidos].filter(Boolean).join(' ') || contact.razonSocial || '',
     detalle: contact.relacion,
-  }));
-  const caseContacts = caseParticipants.filter((person) => person.contactoId);
+  }))
+  const caseContacts = caseParticipants.filter((person) => person.contactoId)
   const contactName = (id: string) =>
     contactOptions.find((option) => option.id === id)?.nombre ??
     caseContacts.find((person) => person.contactoId === id)?.nombre ??
-    "Contacto";
+    'Contacto'
   const toggle = (list: string[], id: string) =>
-    list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+    list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
 
   return (
     <div className="space-y-2">
@@ -65,8 +65,8 @@ export function MeetingAttendeesPicker({
           </p>
           <div className="flex flex-wrap gap-1.5">
             {caseContacts.map((person) => {
-              const id = person.contactoId ?? "";
-              const active = contactIds.includes(id);
+              const id = person.contactoId ?? ''
+              const active = contactIds.includes(id)
               return (
                 <button
                   key={person.id}
@@ -74,10 +74,10 @@ export function MeetingAttendeesPicker({
                   aria-pressed={active}
                   onClick={() => setContactIds((list) => toggle(list, id))}
                   className={cn(
-                    "rounded-full border px-2.5 py-1 text-xs transition-colors",
+                    'rounded-full border px-2.5 py-1 text-xs transition-colors',
                     active
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-border text-muted-foreground hover:bg-muted",
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-border text-muted-foreground hover:bg-muted',
                   )}
                 >
                   {person.nombre}
@@ -85,7 +85,7 @@ export function MeetingAttendeesPicker({
                     <span className="tracking-wide uppercase"> · {person.rol}</span>
                   ) : null}
                 </button>
-              );
+              )
             })}
           </div>
         </div>
@@ -129,7 +129,7 @@ export function MeetingAttendeesPicker({
           {userIds.map((id) => (
             <Chip
               key={`u-${id}`}
-              name={members.find((member) => member.id === id)?.nombre ?? "Compañero"}
+              name={members.find((member) => member.id === id)?.nombre ?? 'Compañero'}
               tag="Despacho"
               disabled={disabled}
               onRemove={() => setUserIds((list) => list.filter((item) => item !== id))}
@@ -142,7 +142,7 @@ export function MeetingAttendeesPicker({
         </p>
       )}
     </div>
-  );
+  )
 }
 
 function Chip({
@@ -151,10 +151,10 @@ function Chip({
   disabled,
   onRemove,
 }: {
-  name: string;
-  tag: string;
-  disabled: boolean;
-  onRemove: () => void;
+  name: string
+  tag: string
+  disabled: boolean
+  onRemove: () => void
 }) {
   return (
     <span className="border-border bg-muted/50 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs">
@@ -171,7 +171,7 @@ function Chip({
         </button>
       )}
     </span>
-  );
+  )
 }
 
 function SearchMenu({
@@ -183,33 +183,33 @@ function SearchMenu({
   selected,
   onPick,
 }: {
-  label: string;
-  icon: ReactNode;
-  itemIcon?: ReactNode;
-  placeholder: string;
-  options: Option[];
-  selected: string[];
-  onPick: (id: string) => void;
+  label: string
+  icon: ReactNode
+  itemIcon?: ReactNode
+  placeholder: string
+  options: Option[]
+  selected: string[]
+  onPick: (id: string) => void
 }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const ref = useRef<HTMLDivElement>(null)
   const close = () => {
-    setOpen(false);
-    setQuery("");
-  };
+    setOpen(false)
+    setQuery('')
+  }
   useEffect(() => {
-    if (!open) return;
+    if (!open) return
     const onPointer = (event: MouseEvent) => {
-      if (!ref.current?.contains(event.target as Node)) close();
-    };
-    document.addEventListener("mousedown", onPointer);
-    return () => document.removeEventListener("mousedown", onPointer);
-  }, [open]);
-  const needle = query.trim().toLowerCase();
+      if (!ref.current?.contains(event.target as Node)) close()
+    }
+    document.addEventListener('mousedown', onPointer)
+    return () => document.removeEventListener('mousedown', onPointer)
+  }, [open])
+  const needle = query.trim().toLowerCase()
   const filtered = options.filter((option) =>
-    `${option.nombre} ${option.detalle ?? ""}`.toLowerCase().includes(needle),
-  );
+    `${option.nombre} ${option.detalle ?? ''}`.toLowerCase().includes(needle),
+  )
   return (
     <div ref={ref} className="relative">
       <Button
@@ -228,9 +228,9 @@ function SearchMenu({
           aria-label={label}
           className="bg-popover text-popover-foreground absolute left-0 z-50 mt-1 w-[22rem] max-w-[80vw] rounded-md border shadow-md"
           onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.stopPropagation();
-              close();
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              close()
             }
           }}
         >
@@ -251,12 +251,12 @@ function SearchMenu({
                   role="menuitemcheckbox"
                   aria-checked={selected.includes(option.id)}
                   className={cn(
-                    "hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none",
-                    selected.includes(option.id) && "text-primary font-medium",
+                    'hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none',
+                    selected.includes(option.id) && 'text-primary font-medium',
                   )}
                   onClick={() => {
-                    onPick(option.id);
-                    close();
+                    onPick(option.id)
+                    close()
                   }}
                 >
                   {itemIcon}
@@ -275,5 +275,5 @@ function SearchMenu({
         </div>
       ) : null}
     </div>
-  );
+  )
 }

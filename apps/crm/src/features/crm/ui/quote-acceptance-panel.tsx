@@ -1,11 +1,11 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { ClipboardCheck, Copy, Link2 } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { ClipboardCheck, Copy, Link2 } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
 
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -13,14 +13,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { useAuthSession } from "@/features/auth";
-import { useActualizarDetallesOportunidad, useRegistrarProformaEnviada } from "@/features/crm";
-import type { OportunidadPersistida } from "@/features/crm/application/opportunity-types";
-import { leerProforma, nuevaProforma, type Proforma } from "@/features/crm/application/proforma";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { useAuthSession } from '@/features/auth'
+import { useActualizarDetallesOportunidad, useRegistrarProformaEnviada } from '@/features/crm'
+import type { OportunidadPersistida } from '@/features/crm/application/opportunity-types'
+import { leerProforma, nuevaProforma, type Proforma } from '@/features/crm/application/proforma'
 import {
   construirAceptacionManual,
   contratacionAceptada,
@@ -34,7 +34,7 @@ import {
   versionEnviada,
   type AceptacionManualInput,
   type TipoEvidenciaAceptacion,
-} from "@/features/crm/application/quote-acceptance";
+} from '@/features/crm/application/quote-acceptance'
 import {
   ENVIO_REGISTRADO,
   copiaEnviada,
@@ -44,30 +44,30 @@ import {
   leerEditor,
   parseEuros,
   totales,
-} from "@/features/crm/application/quote-editor";
-import { ProformaCard } from "@/features/crm/ui/proforma-card";
-import { documentoHtml, imprimir, type Cliente } from "@/features/crm/ui/quote-document";
-import { QuoteFollowupCard } from "@/features/crm/ui/quote-followup-card";
-import { useCrearOnboarding, useOnboardings } from "@/features/onboarding";
-import { useCompletarTarea, useTareaPorId } from "@/features/tareas";
-import { getSupabaseBrowserClient, type Json } from "@/shared/infrastructure/supabase";
+} from '@/features/crm/application/quote-editor'
+import { ProformaCard } from '@/features/crm/ui/proforma-card'
+import { documentoHtml, imprimir, type Cliente } from '@/features/crm/ui/quote-document'
+import { QuoteFollowupCard } from '@/features/crm/ui/quote-followup-card'
+import { useCrearOnboarding, useOnboardings } from '@/features/onboarding'
+import { useCompletarTarea, useTareaPorId } from '@/features/tareas'
+import { getSupabaseBrowserClient, type Json } from '@/shared/infrastructure/supabase'
 
 type LinkRow = {
-  id: string;
-  quote_version: number;
-  created_at: string;
-  expires_at: string;
-  revoked_at: string | null;
-  accepted_at: string | null;
-  acceptor_name: string | null;
-};
-type AcceptanceInput = Omit<AceptacionManualInput, "importe" | "por">;
-type Rec = Record<string, unknown>;
+  id: string
+  quote_version: number
+  created_at: string
+  expires_at: string
+  revoked_at: string | null
+  accepted_at: string | null
+  acceptor_name: string | null
+}
+type AcceptanceInput = Omit<AceptacionManualInput, 'importe' | 'por'>
+type Rec = Record<string, unknown>
 const rec = (value: unknown): Rec =>
-  value && typeof value === "object" && !Array.isArray(value) ? (value as Rec) : {};
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : {}
 const text = (value: unknown) =>
-  typeof value === "string" || typeof value === "number" ? String(value) : "";
-const today = () => new Date().toISOString().slice(0, 10);
+  typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+const today = () => new Date().toISOString().slice(0, 10)
 
 export function QuoteAcceptancePanel({
   firmId,
@@ -76,103 +76,103 @@ export function QuoteAcceptancePanel({
   canEdit,
   onIrPresupuesto,
 }: {
-  firmId: string;
-  opportunity: OportunidadPersistida;
-  cliente: Cliente;
-  canEdit: boolean;
-  onIrPresupuesto: () => void;
+  firmId: string
+  opportunity: OportunidadPersistida
+  cliente: Cliente
+  canEdit: boolean
+  onIrPresupuesto: () => void
 }) {
-  const queryClient = useQueryClient();
-  const session = useAuthSession();
-  const userId = session.status === "signed-in" ? session.user.id : null;
-  const save = useActualizarDetallesOportunidad(firmId);
-  const onboardings = useOnboardings(firmId);
-  const createOnboarding = useCrearOnboarding(firmId);
-  const registerProformaSent = useRegistrarProformaEnviada(firmId);
-  const completeTask = useCompletarTarea(firmId);
-  const details = rec(opportunity.detalles);
-  const quote = rec(details["presupuesto"]);
-  const acceptance = rec(details["aceptacion"]);
-  const proforma = leerProforma(details);
-  const sentVersion = versionEnviada(opportunity.detalles);
-  const editor = leerEditor(opportunity.detalles);
+  const queryClient = useQueryClient()
+  const session = useAuthSession()
+  const userId = session.status === 'signed-in' ? session.user.id : null
+  const save = useActualizarDetallesOportunidad(firmId)
+  const onboardings = useOnboardings(firmId)
+  const createOnboarding = useCrearOnboarding(firmId)
+  const registerProformaSent = useRegistrarProformaEnviada(firmId)
+  const completeTask = useCompletarTarea(firmId)
+  const details = rec(opportunity.detalles)
+  const quote = rec(details['presupuesto'])
+  const acceptance = rec(details['aceptacion'])
+  const proforma = leerProforma(details)
+  const sentVersion = versionEnviada(opportunity.detalles)
+  const editor = leerEditor(opportunity.detalles)
   const sent =
     sentVersion === null
       ? null
       : ([editor?.actual, ...(editor?.anteriores ?? [])].find(
           (item) => item?.version === sentVersion,
-        ) ?? null);
-  const snapshot = sent ? copiaEnviada(sent) : null;
-  const acceptanceDescription = describirAceptacion(acceptance);
-  const onboarding = onboardings.data?.find((item) => item.oportunidadId === opportunity.id);
-  const tracking = rec(details["seguimientoCliente"]);
-  const taskId = tareaSeguimientoVigente(opportunity.detalles)?.tareaId;
-  const followupTask = useTareaPorId(firmId, taskId);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [documentOpen, setDocumentOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [newLink, setNewLink] = useState<string | null>(null);
+        ) ?? null)
+  const snapshot = sent ? copiaEnviada(sent) : null
+  const acceptanceDescription = describirAceptacion(acceptance)
+  const onboarding = onboardings.data?.find((item) => item.oportunidadId === opportunity.id)
+  const tracking = rec(details['seguimientoCliente'])
+  const taskId = tareaSeguimientoVigente(opportunity.detalles)?.tareaId
+  const followupTask = useTareaPorId(firmId, taskId)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [documentOpen, setDocumentOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [newLink, setNewLink] = useState<string | null>(null)
   const links = useQuery({
-    queryKey: ["crm", "acceptance-links", firmId, opportunity.id],
+    queryKey: ['crm', 'acceptance-links', firmId, opportunity.id],
     enabled: sentVersion !== null,
     retry: false,
     queryFn: async (): Promise<LinkRow[] | null> => {
-      const client = getSupabaseBrowserClient();
-      if (!client) return null;
+      const client = getSupabaseBrowserClient()
+      if (!client) return null
       const { data, error } = await client
-        .from("crm_quote_acceptance_links" as never)
-        .select("id,quote_version,created_at,expires_at,revoked_at,accepted_at,acceptor_name")
-        .eq("opportunity_id", opportunity.id)
-        .order("created_at", { ascending: false });
-      if (error) return null;
-      return data as unknown as LinkRow[];
+        .from('crm_quote_acceptance_links' as never)
+        .select('id,quote_version,created_at,expires_at,revoked_at,accepted_at,acceptor_name')
+        .eq('opportunity_id', opportunity.id)
+        .order('created_at', { ascending: false })
+      if (error) return null
+      return data as unknown as LinkRow[]
     },
-  });
+  })
   const refresh = () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["crm", "oportunidades", firmId, opportunity.id] }),
-      queryClient.invalidateQueries({ queryKey: ["crm", "oportunidades", firmId] }),
-      queryClient.invalidateQueries({ queryKey: ["tareas", firmId] }),
-      queryClient.invalidateQueries({ queryKey: ["onboardings", firmId] }),
+      queryClient.invalidateQueries({ queryKey: ['crm', 'oportunidades', firmId, opportunity.id] }),
+      queryClient.invalidateQueries({ queryKey: ['crm', 'oportunidades', firmId] }),
+      queryClient.invalidateQueries({ queryKey: ['tareas', firmId] }),
+      queryClient.invalidateQueries({ queryKey: ['onboardings', firmId] }),
       links.refetch(),
-    ]);
+    ])
 
   const startOnboarding = async (saved = opportunity) => {
-    if (onboarding) return;
+    if (onboarding) return
     try {
-      const savedDetails = rec(saved.detalles);
-      const savedQuote = rec(savedDetails["presupuesto"]);
-      const savedProforma = leerProforma(savedDetails);
-      const proformaSent = savedProforma?.estado === "enviada" ? savedProforma.fechaEnvio : null;
+      const savedDetails = rec(saved.detalles)
+      const savedQuote = rec(savedDetails['presupuesto'])
+      const savedProforma = leerProforma(savedDetails)
+      const proformaSent = savedProforma?.estado === 'enviada' ? savedProforma.fechaEnvio : null
       await createOnboarding.mutateAsync({
         contactoId: saved.contactoId,
         oportunidadId: saved.id,
         asunto: saved.titulo,
-        presupuestoReferencia: text(savedQuote["referencia"]) || saved.referencia,
+        presupuestoReferencia: text(savedQuote['referencia']) || saved.referencia,
         importePresupuesto:
-          typeof savedQuote["importeEnviado"] === "number"
-            ? savedQuote["importeEnviado"]
-            : Number(text(savedQuote["importeEnviado"])) || null,
+          typeof savedQuote['importeEnviado'] === 'number'
+            ? savedQuote['importeEnviado']
+            : Number(text(savedQuote['importeEnviado'])) || null,
         responsableId: saved.asignadoId,
         proformaEnviada: proformaSent,
-        siguienteAccion: proformaSent ? "Comprobar el pago" : "Preparar y enviar proforma",
-      });
+        siguienteAccion: proformaSent ? 'Comprobar el pago' : 'Preparar y enviar proforma',
+      })
       toast.success(
         proformaSent
-          ? "Onboarding iniciado con el envío real de la proforma registrado."
-          : "Onboarding iniciado; la proforma queda pendiente de preparar.",
-      );
+          ? 'Onboarding iniciado con el envío real de la proforma registrado.'
+          : 'Onboarding iniciado; la proforma queda pendiente de preparar.',
+      )
     } catch (error) {
-      const message = error instanceof Error ? error.message : "No se pudo iniciar el onboarding.";
-      if (/already has onboarding/i.test(message)) return;
-      toast.error(message);
+      const message = error instanceof Error ? error.message : 'No se pudo iniciar el onboarding.'
+      if (/already has onboarding/i.test(message)) return
+      toast.error(message)
     }
-  };
+  }
 
   const saveProforma = async (value: Proforma) => {
     try {
       const saved =
-        value.estado === "enviada" && value.fechaEnvio && onboarding
+        value.estado === 'enviada' && value.fechaEnvio && onboarding
           ? await registerProformaSent.mutateAsync({
               opportunityId: opportunity.id,
               opportunityVersion: opportunity.version,
@@ -184,177 +184,177 @@ export function QuoteAcceptancePanel({
               id: opportunity.id,
               versionEsperada: opportunity.version,
               detalles: { ...details, proforma: value } as unknown as Json,
-            });
-      if (value.estado === "enviada" && value.fechaEnvio && !onboarding)
-        await startOnboarding(saved);
+            })
+      if (value.estado === 'enviada' && value.fechaEnvio && !onboarding)
+        await startOnboarding(saved)
       toast.success(
-        value.estado === "enviada"
-          ? "Envío real de la proforma registrado."
-          : "Proforma guardada en el Lead.",
-      );
-      await refresh();
+        value.estado === 'enviada'
+          ? 'Envío real de la proforma registrado.'
+          : 'Proforma guardada en el Lead.',
+      )
+      await refresh()
     } catch (error) {
-      const message = error instanceof Error ? error.message : "No se pudo guardar la proforma.";
-      toast.error(message);
-      throw error;
+      const message = error instanceof Error ? error.message : 'No se pudo guardar la proforma.'
+      toast.error(message)
+      throw error
     }
-  };
+  }
 
   const registerManualAcceptance = async (input: AcceptanceInput) => {
-    if (busy || sentVersion === null) return;
-    setBusy(true);
+    if (busy || sentVersion === null) return
+    setBusy(true)
     try {
-      if (opportunity.fase === "won" || opportunity.fase === "lost")
+      if (opportunity.fase === 'won' || opportunity.fase === 'lost')
         throw new Error(
-          opportunity.fase === "won"
-            ? "El Lead ya está aceptado."
-            : "El Lead está cerrado como perdido.",
-        );
+          opportunity.fase === 'won'
+            ? 'El Lead ya está aceptado.'
+            : 'El Lead está cerrado como perdido.',
+        )
       const manual = construirAceptacionManual(opportunity.detalles, {
         ...input,
-        importe: text(quote["importeEnviado"]),
+        importe: text(quote['importeEnviado']),
         por: userId,
-      });
-      let expectedVersion = opportunity.version;
+      })
+      let expectedVersion = opportunity.version
       for (const step of pasosAvanceHastaEnvio(opportunity.fase, opportunity.detalles)) {
         const savedStep = await save.mutateAsync({
           id: opportunity.id,
           versionEsperada: expectedVersion,
           detalles: step.detalles,
           ...(step.transicion ? { transicionContratacion: step.transicion } : {}),
-        });
-        expectedVersion = savedStep.version;
+        })
+        expectedVersion = savedStep.version
       }
       const trackingDetails = {
         ...details,
         presupuesto: { ...quote, estado: ENVIO_REGISTRADO },
-        contratacion: contratacionAceptada(details["contratacion"]),
+        contratacion: contratacionAceptada(details['contratacion']),
         seguimientoCliente: {
           ...tracking,
-          estado: "aceptado",
+          estado: 'aceptado',
           version: sentVersion,
         },
         aceptacion: manual,
-      } as unknown as Json;
+      } as unknown as Json
       const saved = await save.mutateAsync({
         id: opportunity.id,
         versionEsperada: expectedVersion,
         detalles: trackingDetails,
-        transicionContratacion: { fase: "won", subestado: "Aceptado" },
-      });
-      setDialogOpen(false);
-      toast.success("Aceptación registrada. El Lead ha pasado a Aceptado.");
-      const task = followupTask.data;
-      if (task && !["Completada", "Cancelada"].includes(task.estado)) {
+        transicionContratacion: { fase: 'won', subestado: 'Aceptado' },
+      })
+      setDialogOpen(false)
+      toast.success('Aceptación registrada. El Lead ha pasado a Aceptado.')
+      const task = followupTask.data
+      if (task && !['Completada', 'Cancelada'].includes(task.estado)) {
         try {
           await completeTask.mutateAsync({
             task,
-            resultado: `Presupuesto ${text(quote["referencia"])} v${sentVersion} aceptado por ${input.aceptante}.`,
-          });
+            resultado: `Presupuesto ${text(quote['referencia'])} v${sentVersion} aceptado por ${input.aceptante}.`,
+          })
         } catch {
           toast.error(
-            "La aceptación está guardada, pero no se pudo completar la tarea de seguimiento.",
-          );
+            'La aceptación está guardada, pero no se pudo completar la tarea de seguimiento.',
+          )
         }
       }
-      await startOnboarding(saved);
+      await startOnboarding(saved)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo registrar la aceptación.");
+      toast.error(error instanceof Error ? error.message : 'No se pudo registrar la aceptación.')
     } finally {
-      setBusy(false);
-      void refresh();
+      setBusy(false)
+      void refresh()
     }
-  };
+  }
 
-  const recordResponse = async (status: "cambios" | "aplazado" | "rechazado") => {
+  const recordResponse = async (status: 'cambios' | 'aplazado' | 'rechazado') => {
     const reason = window.prompt(
-      status === "aplazado"
-        ? "Indica la fecha de seguimiento (AAAA-MM-DD)."
-        : status === "rechazado"
-          ? "Indica el motivo del rechazo."
-          : "Describe los cambios solicitados.",
-    );
-    if (!reason?.trim()) return;
+      status === 'aplazado'
+        ? 'Indica la fecha de seguimiento (AAAA-MM-DD).'
+        : status === 'rechazado'
+          ? 'Indica el motivo del rechazo.'
+          : 'Describe los cambios solicitados.',
+    )
+    if (!reason?.trim()) return
     const next = registrarRespuesta(opportunity.detalles, {
       estado: status,
-      ...(status === "aplazado" ? { fechaSeguimiento: reason.trim() } : { motivo: reason.trim() }),
+      ...(status === 'aplazado' ? { fechaSeguimiento: reason.trim() } : { motivo: reason.trim() }),
       por: userId,
-    });
+    })
     try {
       await save.mutateAsync({
         id: opportunity.id,
         versionEsperada: opportunity.version,
         detalles:
-          status === "rechazado"
+          status === 'rechazado'
             ? ({
                 ...rec(next),
                 contratacion: {
-                  ...rec(details["contratacion"]),
-                  decision: "Rechazado",
+                  ...rec(details['contratacion']),
+                  decision: 'Rechazado',
                   motivoRechazo: reason.trim(),
                 },
               } as Json)
             : next,
-        ...(status === "rechazado" && opportunity.fase === "engagement"
+        ...(status === 'rechazado' && opportunity.fase === 'engagement'
           ? {
               transicionContratacion: {
-                fase: "lost",
-                subestado: "Rechazado por el cliente",
+                fase: 'lost',
+                subestado: 'Rechazado por el cliente',
                 motivo: reason.trim(),
               },
             }
           : {}),
-      });
-      toast.success("Respuesta del cliente registrada.");
+      })
+      toast.success('Respuesta del cliente registrada.')
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo registrar la respuesta.");
+      toast.error(error instanceof Error ? error.message : 'No se pudo registrar la respuesta.')
     }
-  };
+  }
 
   const generateLink = async () => {
-    const client = getSupabaseBrowserClient();
-    if (!client || busy) return;
-    setBusy(true);
+    const client = getSupabaseBrowserClient()
+    if (!client || busy) return
+    setBusy(true)
     try {
       const { data, error } = await client.rpc(
-        "crm_create_quote_acceptance_link" as never,
+        'crm_create_quote_acceptance_link' as never,
         {
           target_opportunity_id: opportunity.id,
           valid_days: 30,
         } as never,
-      );
+      )
       if (error)
         throw new Error(
           /function|schema cache/i.test(error.message)
-            ? "La aceptación online aún no está activada en la base de datos."
+            ? 'La aceptación online aún no está activada en la base de datos.'
             : error.message,
-        );
-      const row = (Array.isArray(data) ? data[0] : data) as { token?: string } | undefined;
-      if (!row?.token) throw new Error("El servidor no devolvió el enlace.");
-      setNewLink(`${window.location.origin}/aceptar/${row.token}`);
-      toast.success("Enlace generado. Cópialo ahora; por seguridad solo se muestra una vez.");
-      await links.refetch();
+        )
+      const row = (Array.isArray(data) ? data[0] : data) as { token?: string } | undefined
+      if (!row?.token) throw new Error('El servidor no devolvió el enlace.')
+      setNewLink(`${window.location.origin}/aceptar/${row.token}`)
+      toast.success('Enlace generado. Cópialo ahora; por seguridad solo se muestra una vez.')
+      await links.refetch()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo generar el enlace.");
+      toast.error(error instanceof Error ? error.message : 'No se pudo generar el enlace.')
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
+  }
 
   const revokeLink = async (id: string) => {
-    const client = getSupabaseBrowserClient();
-    if (!client || !window.confirm("¿Revocar este enlace de aceptación?")) return;
+    const client = getSupabaseBrowserClient()
+    if (!client || !window.confirm('¿Revocar este enlace de aceptación?')) return
     const { error } = await client.rpc(
-      "crm_revoke_quote_acceptance_link" as never,
+      'crm_revoke_quote_acceptance_link' as never,
       { target_link_id: id } as never,
-    );
-    if (error) toast.error(error.message);
+    )
+    if (error) toast.error(error.message)
     else {
-      toast.success("Enlace revocado.");
-      setNewLink(null);
+      toast.success('Enlace revocado.')
+      setNewLink(null)
     }
-    void links.refetch();
-  };
+    void links.refetch()
+  }
 
   if (sentVersion === null) {
     return (
@@ -372,44 +372,44 @@ export function QuoteAcceptancePanel({
           </Button>
         </CardContent>
       </Card>
-    );
+    )
   }
 
-  const pending = !acceptanceDescription && opportunity.fase !== "lost";
-  const quoteTotals = snapshot ? (snapshot.instantanea?.totales ?? totales(snapshot.lineas)) : null;
-  const proformaTotalCents = quoteTotals?.total ?? parseEuros(text(quote["importeEnviado"])) ?? 0;
-  const proformaBaseCents = quoteTotals?.base ?? proformaTotalCents;
+  const pending = !acceptanceDescription && opportunity.fase !== 'lost'
+  const quoteTotals = snapshot ? (snapshot.instantanea?.totales ?? totales(snapshot.lineas)) : null
+  const proformaTotalCents = quoteTotals?.total ?? parseEuros(text(quote['importeEnviado'])) ?? 0
+  const proformaBaseCents = quoteTotals?.base ?? proformaTotalCents
   const copy = (value: string) =>
     void navigator.clipboard.writeText(value).then(
-      () => toast.success("Copiado."),
-      () => toast.error("No se pudo copiar."),
-    );
+      () => toast.success('Copiado.'),
+      () => toast.error('No se pudo copiar.'),
+    )
 
   return (
     <div className="space-y-4" data-testid="acceptance-panel">
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            {acceptanceDescription ? "Presupuesto aceptado" : "Pendiente de aceptación"}
+            {acceptanceDescription ? 'Presupuesto aceptado' : 'Pendiente de aceptación'}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <p className="flex flex-wrap items-center gap-2">
             <strong>
-              {text(quote["referencia"]) || sent?.referencia} · versión {sentVersion}
+              {text(quote['referencia']) || sent?.referencia} · versión {sentVersion}
             </strong>
             <span>
-              {text(quote["importeEnviado"])
-                ? importeEnviadoEs(quote["importeEnviado"])
+              {text(quote['importeEnviado'])
+                ? importeEnviadoEs(quote['importeEnviado'])
                 : snapshot?.instantanea
                   ? euros(snapshot.instantanea.totales.total)
-                  : "—"}
+                  : '—'}
             </span>
             <span className="text-muted-foreground">
-              Enviado{" "}
+              Enviado{' '}
               {sent?.envio
                 ? fechaEnvioEs(sent.envio.fecha)
-                : fechaEnvioEs(text(quote["fechaEnvio"]))}
+                : fechaEnvioEs(text(quote['fechaEnvio']))}
             </span>
           </p>
           {snapshot ? (
@@ -424,7 +424,7 @@ export function QuoteAcceptancePanel({
                   imprimir(
                     snapshot,
                     snapshot.instantanea?.cliente ?? cliente,
-                    snapshot.instantanea?.despacho ?? "LEX & DOSCIENTOS",
+                    snapshot.instantanea?.despacho ?? 'LEX & DOSCIENTOS',
                   )
                 }
               >
@@ -447,22 +447,22 @@ export function QuoteAcceptancePanel({
               <div>
                 <dt className="text-muted-foreground text-xs">Fecha y versión</dt>
                 <dd>
-                  {text(acceptance["fechaHora"])
-                    ? new Date(text(acceptance["fechaHora"])).toLocaleString("es-ES")
-                    : fechaEnvioEs(text(acceptance["fecha"]))}{" "}
-                  · v{text(acceptance["version"])}
+                  {text(acceptance['fechaHora'])
+                    ? new Date(text(acceptance['fechaHora'])).toLocaleString('es-ES')
+                    : fechaEnvioEs(text(acceptance['fecha']))}{' '}
+                  · v{text(acceptance['version'])}
                 </dd>
               </div>
               <div>
                 <dt className="text-muted-foreground text-xs">Acepta</dt>
-                <dd>{text(acceptance["aceptante"]) || "—"}</dd>
+                <dd>{text(acceptance['aceptante']) || '—'}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground text-xs">Evidencia</dt>
                 <dd>
-                  {text(rec(acceptance["evidencia"])["texto"]) ||
-                    text(acceptance["soporte"]) ||
-                    "—"}
+                  {text(rec(acceptance['evidencia'])['texto']) ||
+                    text(acceptance['soporte']) ||
+                    '—'}
                 </dd>
               </div>
             </dl>
@@ -475,7 +475,7 @@ export function QuoteAcceptancePanel({
           firmId={firmId}
           opportunity={opportunity}
           cliente={snapshot?.instantanea?.cliente.nombre ?? cliente.nombre}
-          referencia={text(quote["referencia"]) || sent?.referencia || opportunity.referencia}
+          referencia={text(quote['referencia']) || sent?.referencia || opportunity.referencia}
           canEdit={canEdit}
         />
       ) : null}
@@ -486,7 +486,7 @@ export function QuoteAcceptancePanel({
           createInitial={() =>
             nuevaProforma({
               presupuestoReferencia:
-                text(quote["referencia"]) || sent?.referencia || opportunity.referencia,
+                text(quote['referencia']) || sent?.referencia || opportunity.referencia,
               version: sentVersion,
               presBaseCents: proformaBaseCents,
               presTotalCents: proformaTotalCents,
@@ -496,10 +496,10 @@ export function QuoteAcceptancePanel({
           }
           baseCents={proformaBaseCents}
           totalCents={proformaTotalCents}
-          quoteSentOn={sent?.envio?.fecha ?? text(quote["fechaEnvio"])}
+          quoteSentOn={sent?.envio?.fecha ?? text(quote['fechaEnvio'])}
           client={snapshot?.instantanea?.cliente ?? cliente}
           matter={snapshot?.asunto ?? opportunity.titulo}
-          canEdit={canEdit && opportunity.fase === "won"}
+          canEdit={canEdit && opportunity.fase === 'won'}
           busy={save.isPending || registerProformaSent.isPending || onboardings.isPending}
           onSave={saveProforma}
         />
@@ -512,20 +512,20 @@ export function QuoteAcceptancePanel({
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             <Button onClick={() => setDialogOpen(true)}>Registrar aceptación manual</Button>
-            <Button variant="outline" onClick={() => void recordResponse("cambios")}>
+            <Button variant="outline" onClick={() => void recordResponse('cambios')}>
               Registrar cambios solicitados
             </Button>
-            <Button variant="outline" onClick={() => void recordResponse("aplazado")}>
+            <Button variant="outline" onClick={() => void recordResponse('aplazado')}>
               Aplazar respuesta
             </Button>
-            <Button variant="destructive" onClick={() => void recordResponse("rechazado")}>
+            <Button variant="destructive" onClick={() => void recordResponse('rechazado')}>
               Rechazar presupuesto
             </Button>
           </CardContent>
         </Card>
       ) : null}
 
-      {pending && opportunity.fase !== "won" && opportunity.fase !== "lost" ? (
+      {pending && opportunity.fase !== 'won' && opportunity.fase !== 'lost' ? (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Aceptación online</CardTitle>
@@ -550,7 +550,7 @@ export function QuoteAcceptancePanel({
                   variant="outline"
                   onClick={() =>
                     copy(
-                      `Puede consultar y aceptar el presupuesto ${text(quote["referencia"])} (v${sentVersion}) aquí:\n${newLink}`,
+                      `Puede consultar y aceptar el presupuesto ${text(quote['referencia'])} (v${sentVersion}) aquí:\n${newLink}`,
                     )
                   }
                 >
@@ -573,8 +573,8 @@ export function QuoteAcceptancePanel({
               >
                 <Link2 className="mr-1 h-4 w-4" />
                 {links.data?.some((link) => !link.revoked_at && !link.accepted_at)
-                  ? "Generar enlace nuevo"
-                  : "Generar enlace de aceptación"}
+                  ? 'Generar enlace nuevo'
+                  : 'Generar enlace de aceptación'}
               </Button>
             ) : null}
             <Button
@@ -583,26 +583,26 @@ export function QuoteAcceptancePanel({
               disabled={links.isFetching}
               onClick={() => void refresh()}
             >
-              {links.isFetching ? "Actualizando…" : "Actualizar estado"}
+              {links.isFetching ? 'Actualizando…' : 'Actualizar estado'}
             </Button>
             {links.data?.length ? (
               <ul className="space-y-1 text-xs">
                 {links.data.map((link) => {
                   const status = link.accepted_at
-                    ? `Aceptado por ${link.acceptor_name ?? "—"}`
+                    ? `Aceptado por ${link.acceptor_name ?? '—'}`
                     : link.revoked_at
-                      ? "Revocado"
+                      ? 'Revocado'
                       : new Date(link.expires_at) < new Date()
-                        ? "Caducado"
-                        : `Activo hasta ${new Date(link.expires_at).toLocaleDateString("es-ES")}`;
+                        ? 'Caducado'
+                        : `Activo hasta ${new Date(link.expires_at).toLocaleDateString('es-ES')}`
                   return (
                     <li
                       key={link.id}
                       className="flex items-center justify-between gap-2 rounded border px-2 py-1"
                     >
                       <span>
-                        v{link.quote_version} · creado{" "}
-                        {new Date(link.created_at).toLocaleString("es-ES")} · {status}
+                        v{link.quote_version} · creado{' '}
+                        {new Date(link.created_at).toLocaleString('es-ES')} · {status}
                       </span>
                       {!link.accepted_at && !link.revoked_at && canEdit ? (
                         <Button size="sm" variant="ghost" onClick={() => void revokeLink(link.id)}>
@@ -610,7 +610,7 @@ export function QuoteAcceptancePanel({
                         </Button>
                       ) : null}
                     </li>
-                  );
+                  )
                 })}
               </ul>
             ) : null}
@@ -626,11 +626,11 @@ export function QuoteAcceptancePanel({
           <CardContent className="space-y-3 text-sm">
             {onboarding ? (
               <p>
-                Onboarding <strong>{onboarding.referencia}</strong> ya está vinculado.{" "}
+                Onboarding <strong>{onboarding.referencia}</strong> ya está vinculado.{' '}
                 <Link
                   to="/onboarding"
                   search={{ abrir: onboarding.id }}
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
                 >
                   <ClipboardCheck className="h-4 w-4" /> Abrir onboarding
                 </Link>
@@ -661,15 +661,15 @@ export function QuoteAcceptancePanel({
         </Card>
       ) : null}
 
-      {Object.keys(rec(details["contratacion"])).length ? (
+      {Object.keys(rec(details['contratacion'])).length ? (
         <details className="rounded-md border px-3 py-2 text-xs">
           <summary className="cursor-pointer">
             Datos de contratación anteriores (solo lectura)
           </summary>
           <p className="mt-2">
-            Decisión: {text(rec(details["contratacion"])["decision"]) || "—"} · Proforma:{" "}
-            {text(rec(details["contratacion"])["proforma"]) || "—"} · Pago:{" "}
-            {text(rec(details["contratacion"])["pago"]) || "—"}
+            Decisión: {text(rec(details['contratacion'])['decision']) || '—'} · Proforma:{' '}
+            {text(rec(details['contratacion'])['proforma']) || '—'} · Pago:{' '}
+            {text(rec(details['contratacion'])['pago']) || '—'}
           </p>
         </details>
       ) : null}
@@ -685,7 +685,7 @@ export function QuoteAcceptancePanel({
                 __html: documentoHtml(
                   snapshot,
                   snapshot.instantanea?.cliente ?? cliente,
-                  snapshot.instantanea?.despacho ?? "LEX & DOSCIENTOS",
+                  snapshot.instantanea?.despacho ?? 'LEX & DOSCIENTOS',
                   false,
                 ),
               }}
@@ -696,15 +696,15 @@ export function QuoteAcceptancePanel({
       {dialogOpen ? (
         <ManualAcceptanceDialog
           cliente={cliente}
-          sentDate={text(quote["fechaEnvio"])}
-          amount={text(quote["importeEnviado"])}
+          sentDate={text(quote['fechaEnvio'])}
+          amount={text(quote['importeEnviado'])}
           busy={busy || save.isPending}
           onClose={() => setDialogOpen(false)}
           onSubmit={registerManualAcceptance}
         />
       ) : null}
     </div>
-  );
+  )
 }
 
 function ManualAcceptanceDialog({
@@ -715,21 +715,21 @@ function ManualAcceptanceDialog({
   onClose,
   onSubmit,
 }: {
-  cliente: Cliente;
-  sentDate: string;
-  amount: string;
-  busy: boolean;
-  onClose: () => void;
-  onSubmit: (input: AcceptanceInput) => Promise<void>;
+  cliente: Cliente
+  sentDate: string
+  amount: string
+  busy: boolean
+  onClose: () => void
+  onSubmit: (input: AcceptanceInput) => Promise<void>
 }) {
-  const [date, setDate] = useState(today());
-  const [medium, setMedium] = useState("");
-  const [acceptor, setAcceptor] = useState(cliente.nombre);
-  const [reference, setReference] = useState("");
-  const [evidence, setEvidence] = useState("");
+  const [date, setDate] = useState(today())
+  const [medium, setMedium] = useState('')
+  const [acceptor, setAcceptor] = useState(cliente.nombre)
+  const [reference, setReference] = useState('')
+  const [evidence, setEvidence] = useState('')
   const evidenceType: TipoEvidenciaAceptacion = esMedioVerbal(medium)
-    ? "constancia_interna"
-    : "comunicacion";
+    ? 'constancia_interna'
+    : 'comunicacion'
   const input: AcceptanceInput = {
     fecha: date,
     medio: medium,
@@ -737,8 +737,8 @@ function ManualAcceptanceDialog({
     evidenciaTipo: evidenceType,
     evidenciaReferencia: reference,
     evidenciaTexto: evidence,
-  };
-  const missing = faltantesAceptacion(sentDate, input);
+  }
+  const missing = faltantesAceptacion(sentDate, input)
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
@@ -746,7 +746,7 @@ function ManualAcceptanceDialog({
           <DialogTitle>Registrar aceptación manual</DialogTitle>
           <DialogDescription>
             Se registrará la conformidad sobre la versión enviada
-            {amount ? ` por ${importeEnviadoEs(amount)}` : ""}. La evidencia se conserva en el Lead.
+            {amount ? ` por ${importeEnviadoEs(amount)}` : ''}. La evidencia se conserva en el Lead.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -767,9 +767,9 @@ function ManualAcceptanceDialog({
               className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
               value={medium}
               onChange={(event) => {
-                setMedium(event.target.value);
-                setReference("");
-                setEvidence("");
+                setMedium(event.target.value)
+                setReference('')
+                setEvidence('')
               }}
             >
               <option value="">Selecciona…</option>
@@ -828,17 +828,17 @@ function ManualAcceptanceDialog({
           </div>
         </div>
         {missing.length ? (
-          <p className="text-muted-foreground text-xs">Falta: {missing.join(" · ")}</p>
+          <p className="text-muted-foreground text-xs">Falta: {missing.join(' · ')}</p>
         ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancelar
           </Button>
           <Button disabled={busy || missing.length > 0} onClick={() => void onSubmit(input)}>
-            {busy ? "Registrando…" : "Registrar aceptación"}
+            {busy ? 'Registrando…' : 'Registrar aceptación'}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

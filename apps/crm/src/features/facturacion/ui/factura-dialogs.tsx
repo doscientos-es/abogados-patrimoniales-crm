@@ -1,8 +1,8 @@
-import { Eye, FileDown, Plus, Printer, Trash2 } from "lucide-react";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { toast } from "sonner";
+import { Eye, FileDown, Plus, Printer, Trash2 } from 'lucide-react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { toast } from 'sonner'
 
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -11,11 +11,11 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import type { ExpedientePersistido } from "@/features/expedientes/application/case-types";
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import type { ExpedientePersistido } from '@/features/expedientes/application/case-types'
 import {
   calcularTotales,
   ESTADO_FACTURA_LABEL,
@@ -29,61 +29,61 @@ import {
   type LineaFacturaBorrador,
   type MetodoCobro,
   type RegistrarCobroInput,
-} from "@/features/facturacion/application";
+} from '@/features/facturacion/application'
 
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => new Date().toISOString().slice(0, 10)
 
-let contadorLineas = 0;
-const nuevaClave = () => `linea-${(contadorLineas += 1)}`;
+let contadorLineas = 0
+const nuevaClave = () => `linea-${(contadorLineas += 1)}`
 
-type LineaEditable = LineaFacturaBorrador & { clave: string };
+type LineaEditable = LineaFacturaBorrador & { clave: string }
 
 const lineaVacia = (): LineaEditable => ({
   clave: nuevaClave(),
-  descripcion: "",
+  descripcion: '',
   cantidad: 1,
   precioUnitario: 0,
   tipoIva: 21,
-});
+})
 
 export function FacturaPreviewDialog({ factura }: { factura: FacturaPersistida }) {
   const aviso = factura.datosEmisor
-    ? "Vista preliminar: faltan requisitos fiscales por validar. No la utilices como factura."
-    : "Vista preliminar: este documento no incluye los datos fiscales del emisor. No lo utilices como factura.";
+    ? 'Vista preliminar: faltan requisitos fiscales por validar. No la utilices como factura.'
+    : 'Vista preliminar: este documento no incluye los datos fiscales del emisor. No lo utilices como factura.'
   const printInvoice = () => {
-    const printWindow = window.open("", "_blank", "width=900,height=1000");
+    const printWindow = window.open('', '_blank', 'width=900,height=1000')
     if (!printWindow) {
-      toast.error("El navegador ha bloqueado la ventana de impresión.");
-      return;
+      toast.error('El navegador ha bloqueado la ventana de impresión.')
+      return
     }
     // noopener makes window.open return null; detach before writing our own document instead.
-    printWindow.opener = null;
+    printWindow.opener = null
     const rows = factura.lineas
       .map(
         (linea) =>
           `<tr><td>${escapeHtml(linea.descripcion)}</td><td>${linea.cantidad}</td><td>${formatCurrency(linea.precioUnitario, factura.moneda)}</td><td>${formatCurrency(linea.baseImponible + linea.cuotaIva, factura.moneda)}</td></tr>`,
       )
-      .join("");
+      .join('')
     printWindow.document.write(
-      `<!doctype html><html lang="es"><head><title>${escapeHtml(factura.referencia)}</title><style>body{font-family:Arial,sans-serif;color:#202833;max-width:820px;margin:48px auto;padding:0 24px}header{display:flex;justify-content:space-between;border-bottom:2px solid #202833;padding-bottom:24px;margin-bottom:32px}h1{font-size:28px;margin:0 0 8px}p{color:#667085;margin:4px 0}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 32px;margin-bottom:32px}.meta strong{display:block;color:#202833;margin-top:3px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{text-align:left;border-bottom:1px solid #e5e7eb;padding:12px 8px}th{font-size:12px;text-transform:uppercase;color:#667085}.totals{margin:28px 0 0 auto;width:260px}.total{font-size:20px;font-weight:bold;border-top:2px solid #202833;padding-top:12px;margin-top:12px;display:flex;justify-content:space-between}@media print{body{margin:0}}</style></head><body><header><div><img src="${window.location.origin}/logo-lex.svg" alt="LEX" style="width:72px;height:72px;object-fit:contain"><p>Gestión jurídica patrimonial</p></div><div style="text-align:right"><h1>${escapeHtml(factura.referencia)}</h1><p>${escapeHtml(ESTADO_FACTURA_LABEL[factura.estado])}</p></div></header><div class="meta"><div>Cliente<strong>${escapeHtml(factura.cliente)}</strong></div><div>Expediente<strong>${escapeHtml(factura.asuntoReferencia)}</strong></div><div>Fecha<strong>${escapeHtml(formatDate(factura.emision))}</strong></div><div>Vencimiento<strong>${escapeHtml(factura.vencimiento ? formatDate(factura.vencimiento) : "—")}</strong></div></div><h2>${escapeHtml(factura.concepto)}</h2><table><thead><tr><th>Descripción</th><th>Cantidad</th><th>Precio</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><div class="totals"><div>Base imponible: ${formatCurrency(factura.baseImponible, factura.moneda)}</div><div>IVA: ${formatCurrency(factura.cuotaIva, factura.moneda)}</div><div class="total"><span>Total</span><span>${formatCurrency(factura.importeTotal, factura.moneda)}</span></div></div></body></html>`,
-    );
+      `<!doctype html><html lang="es"><head><title>${escapeHtml(factura.referencia)}</title><style>body{font-family:Arial,sans-serif;color:#202833;max-width:820px;margin:48px auto;padding:0 24px}header{display:flex;justify-content:space-between;border-bottom:2px solid #202833;padding-bottom:24px;margin-bottom:32px}h1{font-size:28px;margin:0 0 8px}p{color:#667085;margin:4px 0}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 32px;margin-bottom:32px}.meta strong{display:block;color:#202833;margin-top:3px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{text-align:left;border-bottom:1px solid #e5e7eb;padding:12px 8px}th{font-size:12px;text-transform:uppercase;color:#667085}.totals{margin:28px 0 0 auto;width:260px}.total{font-size:20px;font-weight:bold;border-top:2px solid #202833;padding-top:12px;margin-top:12px;display:flex;justify-content:space-between}@media print{body{margin:0}}</style></head><body><header><div><img src="${window.location.origin}/logo-lex.svg" alt="LEX" style="width:72px;height:72px;object-fit:contain"><p>Gestión jurídica patrimonial</p></div><div style="text-align:right"><h1>${escapeHtml(factura.referencia)}</h1><p>${escapeHtml(ESTADO_FACTURA_LABEL[factura.estado])}</p></div></header><div class="meta"><div>Cliente<strong>${escapeHtml(factura.cliente)}</strong></div><div>Expediente<strong>${escapeHtml(factura.asuntoReferencia)}</strong></div><div>Fecha<strong>${escapeHtml(formatDate(factura.emision))}</strong></div><div>Vencimiento<strong>${escapeHtml(factura.vencimiento ? formatDate(factura.vencimiento) : '—')}</strong></div></div><h2>${escapeHtml(factura.concepto)}</h2><table><thead><tr><th>Descripción</th><th>Cantidad</th><th>Precio</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><div class="totals"><div>Base imponible: ${formatCurrency(factura.baseImponible, factura.moneda)}</div><div>IVA: ${formatCurrency(factura.cuotaIva, factura.moneda)}</div><div class="total"><span>Total</span><span>${formatCurrency(factura.importeTotal, factura.moneda)}</span></div></div></body></html>`,
+    )
     if (factura.datosEmisor) {
-      const issuer = printWindow.document.createElement("p");
+      const issuer = printWindow.document.createElement('p')
       issuer.textContent = [
         factura.datosEmisor.legal_name,
         `NIF: ${factura.datosEmisor.tax_id}`,
         factura.datosEmisor.address,
         factura.datosEmisor.professional_registration,
-      ].join(" · ");
-      printWindow.document.body.prepend(issuer);
+      ].join(' · ')
+      printWindow.document.body.prepend(issuer)
     }
-    const warning = printWindow.document.createElement("p");
-    warning.textContent = aviso;
-    printWindow.document.body.prepend(warning);
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.print();
-  };
+    const warning = printWindow.document.createElement('p')
+    warning.textContent = aviso
+    printWindow.document.body.prepend(warning)
+    printWindow.document.close()
+    printWindow.focus()
+    printWindow.print()
+  }
   return (
     <DialogShell
       trigger={
@@ -134,7 +134,7 @@ export function FacturaPreviewDialog({ factura }: { factura: FacturaPersistida }
             </div>
             <div>
               <p className="text-muted-foreground text-xs">Vencimiento</p>
-              <p>{factura.vencimiento ? formatDate(factura.vencimiento) : "—"}</p>
+              <p>{factura.vencimiento ? formatDate(factura.vencimiento) : '—'}</p>
             </div>
           </div>
           <div>
@@ -180,16 +180,16 @@ export function FacturaPreviewDialog({ factura }: { factura: FacturaPersistida }
         </div>
       )}
     />
-  );
+  )
 }
 
 function escapeHtml(value: string) {
   return value.replace(
     /[&<>'"]/g,
     (character) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character] ??
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character] ??
       character,
-  );
+  )
 }
 
 function DialogShell({
@@ -199,17 +199,17 @@ function DialogShell({
   wide,
   render,
 }: {
-  trigger: ReactNode;
-  title: string;
-  description?: string;
-  wide?: boolean;
-  render: (cerrar: () => void) => ReactNode;
+  trigger: ReactNode
+  title: string
+  description?: string
+  wide?: boolean
+  render: (cerrar: () => void) => ReactNode
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent size={wide ? "3xl" : "md"}>
+      <DialogContent size={wide ? '3xl' : 'md'}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -217,7 +217,7 @@ function DialogShell({
         {open ? render(() => setOpen(false)) : null}
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
 function Campo({ label, children }: { label: string; children: ReactNode }) {
@@ -226,16 +226,16 @@ function Campo({ label, children }: { label: string; children: ReactNode }) {
       <Label className="text-xs">{label}</Label>
       {children}
     </div>
-  );
+  )
 }
 
 async function ejecutar(accion: () => Promise<unknown>, cerrar: () => void, exito: string) {
   try {
-    await accion();
-    toast.success(exito);
-    cerrar();
+    await accion()
+    toast.success(exito)
+    cerrar()
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : "No se pudo completar la operación.");
+    toast.error(error instanceof Error ? error.message : 'No se pudo completar la operación.')
   }
 }
 
@@ -247,17 +247,17 @@ export function BorradorFacturaDialog({
   pending,
   onGuardar,
 }: {
-  trigger: ReactNode;
-  factura?: FacturaPersistida | undefined;
-  expedientes: ExpedientePersistido[];
-  nombreCliente: (contactoId: string) => string;
-  pending: boolean;
-  onGuardar: (input: GuardarBorradorInput) => Promise<unknown>;
+  trigger: ReactNode
+  factura?: FacturaPersistida | undefined
+  expedientes: ExpedientePersistido[]
+  nombreCliente: (contactoId: string) => string
+  pending: boolean
+  onGuardar: (input: GuardarBorradorInput) => Promise<unknown>
 }) {
   return (
     <DialogShell
       trigger={trigger}
-      title={factura ? `Editar borrador ${factura.referencia}` : "Crear borrador de factura"}
+      title={factura ? `Editar borrador ${factura.referencia}` : 'Crear borrador de factura'}
       description="Guarda los datos para revisarlos más adelante. Este paso no emite la factura ni asigna numeración fiscal."
       wide
       render={(cerrar) => (
@@ -271,7 +271,7 @@ export function BorradorFacturaDialog({
         />
       )}
     />
-  );
+  )
 }
 
 function BorradorFacturaForm({
@@ -282,51 +282,51 @@ function BorradorFacturaForm({
   onGuardar,
   cerrar,
 }: {
-  factura?: FacturaPersistida | undefined;
-  expedientes: ExpedientePersistido[];
-  nombreCliente: (contactoId: string) => string;
-  pending: boolean;
-  onGuardar: (input: GuardarBorradorInput) => Promise<unknown>;
-  cerrar: () => void;
+  factura?: FacturaPersistida | undefined
+  expedientes: ExpedientePersistido[]
+  nombreCliente: (contactoId: string) => string
+  pending: boolean
+  onGuardar: (input: GuardarBorradorInput) => Promise<unknown>
+  cerrar: () => void
 }) {
-  const id = useId();
-  const [asuntoId, setAsuntoId] = useState(factura?.asuntoId ?? "");
-  const [concepto, setConcepto] = useState(factura?.concepto ?? "");
-  const [moneda, setMoneda] = useState(factura?.moneda ?? "EUR");
-  const [emision, setEmision] = useState(factura?.emision ?? hoy());
-  const [vencimiento, setVencimiento] = useState(factura?.vencimiento ?? "");
+  const id = useId()
+  const [asuntoId, setAsuntoId] = useState(factura?.asuntoId ?? '')
+  const [concepto, setConcepto] = useState(factura?.concepto ?? '')
+  const [moneda, setMoneda] = useState(factura?.moneda ?? 'EUR')
+  const [emision, setEmision] = useState(factura?.emision ?? hoy())
+  const [vencimiento, setVencimiento] = useState(factura?.vencimiento ?? '')
   const [lineas, setLineas] = useState<LineaEditable[]>(
     factura?.lineas.length
       ? factura.lineas.map((linea) => ({ ...linea, clave: linea.id }))
       : [lineaVacia()],
-  );
-  const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
+  )
+  const [errorFormulario, setErrorFormulario] = useState<string | null>(null)
 
-  const expediente = expedientes.find((item) => item.id === asuntoId);
+  const expediente = expedientes.find((item) => item.id === asuntoId)
   const contactoId =
-    expediente?.contactoPrincipalId ?? (asuntoId === factura?.asuntoId ? factura.contactoId : "");
-  const totales = calcularTotales(lineas);
+    expediente?.contactoPrincipalId ?? (asuntoId === factura?.asuntoId ? factura.contactoId : '')
+  const totales = calcularTotales(lineas)
 
   const actualizar = (clave: string, cambios: Partial<LineaEditable>) =>
     setLineas((actuales) =>
       actuales.map((linea) => (linea.clave === clave ? { ...linea, ...cambios } : linea)),
-    );
+    )
 
   const enviar = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setErrorFormulario(null);
+    event.preventDefault()
+    setErrorFormulario(null)
     if (!asuntoId || !contactoId) {
-      setErrorFormulario("Selecciona un expediente con contacto principal.");
-      return;
+      setErrorFormulario('Selecciona un expediente con contacto principal.')
+      return
     }
     if (!emision) {
-      setErrorFormulario("Indica la fecha prevista de emisión.");
-      return;
+      setErrorFormulario('Indica la fecha prevista de emisión.')
+      return
     }
-    const error = validarBorrador({ concepto, emision, vencimiento: vencimiento || null, lineas });
+    const error = validarBorrador({ concepto, emision, vencimiento: vencimiento || null, lineas })
     if (error) {
-      setErrorFormulario(error);
-      return;
+      setErrorFormulario(error)
+      return
     }
     await ejecutar(
       () =>
@@ -348,9 +348,9 @@ function BorradorFacturaForm({
           })),
         }),
       cerrar,
-      "Borrador guardado.",
-    );
-  };
+      'Borrador guardado.',
+    )
+  }
 
   return (
     <form className="space-y-5" noValidate onSubmit={(event) => void enviar(event)}>
@@ -388,7 +388,7 @@ function BorradorFacturaForm({
           <div className="space-y-1.5 text-sm font-medium">
             <span className="block">Cliente</span>
             <p className="bg-muted/50 flex min-h-10 items-center rounded-lg border px-3 py-2 font-normal break-words">
-              {contactoId ? nombreCliente(contactoId) : "Se completa al elegir expediente"}
+              {contactoId ? nombreCliente(contactoId) : 'Se completa al elegir expediente'}
             </p>
           </div>
           <label className="space-y-1.5 text-sm font-medium" htmlFor={`${id}-emision`}>
@@ -468,7 +468,7 @@ function BorradorFacturaForm({
                   setLineas((actuales) => actuales.filter((item) => item.clave !== linea.clave))
                 }
               >
-                <Trash2 className="size-4" aria-hidden="true" />{" "}
+                <Trash2 className="size-4" aria-hidden="true" />{' '}
                 <span className="hidden sm:inline">Quitar</span>
               </Button>
             </div>
@@ -576,11 +576,11 @@ function BorradorFacturaForm({
           Cancelar
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? "Guardando…" : "Guardar borrador"}
+          {pending ? 'Guardando…' : 'Guardar borrador'}
         </Button>
       </DialogFooter>
     </form>
-  );
+  )
 }
 
 export function EmitirFacturaDialog({
@@ -588,9 +588,9 @@ export function EmitirFacturaDialog({
   pending,
   onEmitir,
 }: {
-  factura: FacturaPersistida;
-  pending: boolean;
-  onEmitir: (emision: string, vencimiento: string | null) => Promise<unknown>;
+  factura: FacturaPersistida
+  pending: boolean
+  onEmitir: (emision: string, vencimiento: string | null) => Promise<unknown>
 }) {
   return (
     <DialogShell
@@ -606,7 +606,7 @@ export function EmitirFacturaDialog({
         />
       )}
     />
-  );
+  )
 }
 
 function EmitirFacturaForm({
@@ -615,21 +615,21 @@ function EmitirFacturaForm({
   onEmitir,
   cerrar,
 }: {
-  factura: FacturaPersistida;
-  pending: boolean;
-  onEmitir: (emision: string, vencimiento: string | null) => Promise<unknown>;
-  cerrar: () => void;
+  factura: FacturaPersistida
+  pending: boolean
+  onEmitir: (emision: string, vencimiento: string | null) => Promise<unknown>
+  cerrar: () => void
 }) {
-  const [emision, setEmision] = useState(factura.emision || hoy());
-  const [vencimiento, setVencimiento] = useState(factura.vencimiento ?? "");
+  const [emision, setEmision] = useState(factura.emision || hoy())
+  const [vencimiento, setVencimiento] = useState(factura.vencimiento ?? '')
   const enviar = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+    event.preventDefault()
     if (vencimiento && vencimiento < emision) {
-      toast.error("El vencimiento no puede ser anterior a la fecha de factura.");
-      return;
+      toast.error('El vencimiento no puede ser anterior a la fecha de factura.')
+      return
     }
-    await ejecutar(() => onEmitir(emision, vencimiento || null), cerrar, "Factura emitida.");
-  };
+    await ejecutar(() => onEmitir(emision, vencimiento || null), cerrar, 'Factura emitida.')
+  }
   return (
     <form className="space-y-3" onSubmit={(event) => void enviar(event)}>
       <Campo label="Fecha de emisión">
@@ -652,11 +652,11 @@ function EmitirFacturaForm({
       </p>
       <DialogFooter>
         <Button type="submit" disabled={pending}>
-          {pending ? "Emitiendo…" : "Emitir factura"}
+          {pending ? 'Emitiendo…' : 'Emitir factura'}
         </Button>
       </DialogFooter>
     </form>
-  );
+  )
 }
 
 export function RegistrarCobroDialog({
@@ -664,9 +664,9 @@ export function RegistrarCobroDialog({
   pending,
   onRegistrar,
 }: {
-  factura: FacturaPersistida;
-  pending: boolean;
-  onRegistrar: (input: Omit<RegistrarCobroInput, "facturaId">) => Promise<unknown>;
+  factura: FacturaPersistida
+  pending: boolean
+  onRegistrar: (input: Omit<RegistrarCobroInput, 'facturaId'>) => Promise<unknown>
 }) {
   return (
     <DialogShell
@@ -681,7 +681,7 @@ export function RegistrarCobroDialog({
         />
       )}
     />
-  );
+  )
 }
 
 function RegistrarCobroForm({
@@ -690,32 +690,32 @@ function RegistrarCobroForm({
   onRegistrar,
   cerrar,
 }: {
-  factura: FacturaPersistida;
-  pending: boolean;
-  onRegistrar: (input: Omit<RegistrarCobroInput, "facturaId">) => Promise<unknown>;
-  cerrar: () => void;
+  factura: FacturaPersistida
+  pending: boolean
+  onRegistrar: (input: Omit<RegistrarCobroInput, 'facturaId'>) => Promise<unknown>
+  cerrar: () => void
 }) {
-  const [importe, setImporte] = useState(String(factura.importePendiente));
-  const [fecha, setFecha] = useState(hoy());
-  const [metodo, setMetodo] = useState<MetodoCobro>("transfer");
-  const [referencia, setReferencia] = useState("");
+  const [importe, setImporte] = useState(String(factura.importePendiente))
+  const [fecha, setFecha] = useState(hoy())
+  const [metodo, setMetodo] = useState<MetodoCobro>('transfer')
+  const [referencia, setReferencia] = useState('')
   const enviar = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const valor = Number(importe);
+    event.preventDefault()
+    const valor = Number(importe)
     if (!Number.isFinite(valor) || valor <= 0) {
-      toast.error("El importe del cobro debe ser mayor que cero.");
-      return;
+      toast.error('El importe del cobro debe ser mayor que cero.')
+      return
     }
     if (valor > factura.importePendiente) {
-      toast.error("El cobro no puede superar el importe pendiente.");
-      return;
+      toast.error('El cobro no puede superar el importe pendiente.')
+      return
     }
     await ejecutar(
       () => onRegistrar({ importe: valor, fecha, metodo, referencia: referencia.trim() }),
       cerrar,
-      "Cobro registrado.",
-    );
-  };
+      'Cobro registrado.',
+    )
+  }
   return (
     <form className="space-y-3" onSubmit={(event) => void enviar(event)}>
       <Campo label="Importe">
@@ -761,11 +761,11 @@ function RegistrarCobroForm({
       </p>
       <DialogFooter>
         <Button type="submit" disabled={pending}>
-          {pending ? "Registrando…" : "Registrar cobro"}
+          {pending ? 'Registrando…' : 'Registrar cobro'}
         </Button>
       </DialogFooter>
     </form>
-  );
+  )
 }
 
 export function MotivoFacturaDialog({
@@ -778,14 +778,14 @@ export function MotivoFacturaDialog({
   pending,
   onConfirmar,
 }: {
-  factura: FacturaPersistida;
-  titulo: string;
-  descripcion: string;
-  etiqueta: string;
-  placeholder: string;
-  exito: string;
-  pending: boolean;
-  onConfirmar: (motivo: string) => Promise<unknown>;
+  factura: FacturaPersistida
+  titulo: string
+  descripcion: string
+  etiqueta: string
+  placeholder: string
+  exito: string
+  pending: boolean
+  onConfirmar: (motivo: string) => Promise<unknown>
 }) {
   return (
     <DialogShell
@@ -803,7 +803,7 @@ export function MotivoFacturaDialog({
         />
       )}
     />
-  );
+  )
 }
 
 function MotivoForm({
@@ -814,22 +814,22 @@ function MotivoForm({
   onConfirmar,
   cerrar,
 }: {
-  etiqueta: string;
-  placeholder: string;
-  exito: string;
-  pending: boolean;
-  onConfirmar: (motivo: string) => Promise<unknown>;
-  cerrar: () => void;
+  etiqueta: string
+  placeholder: string
+  exito: string
+  pending: boolean
+  onConfirmar: (motivo: string) => Promise<unknown>
+  cerrar: () => void
 }) {
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState('')
   const enviar = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+    event.preventDefault()
     if (!motivo.trim()) {
-      toast.error("Indica el motivo.");
-      return;
+      toast.error('Indica el motivo.')
+      return
     }
-    await ejecutar(() => onConfirmar(motivo.trim()), cerrar, exito);
-  };
+    await ejecutar(() => onConfirmar(motivo.trim()), cerrar, exito)
+  }
   return (
     <form className="space-y-3" onSubmit={(event) => void enviar(event)}>
       <Campo label="Motivo">
@@ -842,11 +842,11 @@ function MotivoForm({
       </Campo>
       <DialogFooter>
         <Button type="submit" disabled={pending}>
-          {pending ? "Procesando…" : etiqueta}
+          {pending ? 'Procesando…' : etiqueta}
         </Button>
       </DialogFooter>
     </form>
-  );
+  )
 }
 
 function AccionTrigger({ label }: { label: string }) {
@@ -859,5 +859,5 @@ function AccionTrigger({ label }: { label: string }) {
     >
       {label}
     </Button>
-  );
+  )
 }
