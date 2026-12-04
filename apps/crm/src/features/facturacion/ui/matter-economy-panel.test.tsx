@@ -48,11 +48,15 @@ describe('ficha económica compartida', () => {
     expect(screen.getByText(/200,00/)).toBeTruthy()
   })
 
-  it('no presenta un saldo de cero cuando falla la consulta', () => {
-    query.run.mockReturnValue({ isError: true, refetch: query.refetch })
+  it('oculta también los importes de caché cuando falla la consulta', () => {
+    query.run.mockReturnValue({
+      isError: true,
+      refetch: query.refetch,
+      data: { quote_cents: 0, collected_cents: 3500, invoices: [] },
+    })
     render(<MatterEconomyPanel scope="case" id="case-a" firmId="firm-a" />)
     expect(screen.getByRole('alert')).toBeTruthy()
-    expect(screen.queryByText(/0,00/)).toBeNull()
+    expect(screen.queryByText(/0,00|35,00/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(query.refetch).toHaveBeenCalledOnce()
   })

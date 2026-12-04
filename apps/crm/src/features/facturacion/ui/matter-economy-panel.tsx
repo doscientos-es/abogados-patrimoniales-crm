@@ -31,7 +31,7 @@ export function MatterEconomyPanel({
   showInvoices?: boolean
 }) {
   const overview = useMatterEconomy(firmId, scope, id)
-  const data = overview.data
+  const data = overview.isError ? null : overview.data
 
   return (
     <Card>
