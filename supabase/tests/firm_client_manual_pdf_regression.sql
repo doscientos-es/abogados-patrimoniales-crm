@@ -40,6 +40,19 @@ begin
   if m.version <> 2 or m.pdf_path is not null then raise exception 'No funciona la publicación de texto'; end if;
   if (select pdf_path from public.crm_client_manual_versions where firm_id=f and version=1)
     is distinct from pdf then raise exception 'Se perdió el PDF de la versión anterior'; end if;
+  perform set_config('request.jwt.claim.sub', lawyer::text, true);
+  set local role authenticated;
+  if not exists (select 1 from storage.objects where name=pdf) then
+    raise exception 'Un miembro del despacho no pudo ver el PDF publicado';
+  end if;
+  if exists (select 1 from storage.objects where name=other_pdf) then
+    raise exception 'Se pudo ver un PDF no publicado de otro despacho';
+  end if;
+  perform set_config('request.jwt.claim.sub', other::text, true);
+  if exists (select 1 from storage.objects where name=pdf) then
+    raise exception 'Un administrador ajeno pudo leer el PDF publicado';
+  end if;
+  reset role;
   if (select public from storage.buckets where id='crm-client-manuals') is distinct from false
     then raise exception 'El bucket debe ser privado'; end if;
 end $$;

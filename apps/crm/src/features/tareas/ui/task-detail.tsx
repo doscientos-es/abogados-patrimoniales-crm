@@ -15,7 +15,6 @@ import {
   FileText,
   Flag,
   GitBranch,
-  Hash,
   Hourglass,
   Link2,
   ListChecks,
@@ -34,7 +33,6 @@ import {
   StarOff,
   Tag,
   Undo2,
-  Unlink,
   UserPen,
   UserRound,
   X,
@@ -63,7 +61,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
-import { useMiembrosDespacho } from '@/features/crm'
+import { useMiembrosDespacho, useOportunidades } from '@/features/crm'
 import { isAppointment, meetingHosts } from '@/features/crm/application/first-meeting-cycle'
 import { leerMarcador } from '@/features/crm/application/quote-editor'
 import { leerMarcadorEnvio } from '@/features/crm/application/quote-send-task'
@@ -86,8 +84,6 @@ import {
   useCrearTarea,
   useDependenciasDespacho,
   useDependenciasTarea,
-  useDesvincularDocumentoTarea,
-  useDocumentosExpedienteTarea,
   useDocumentosTarea,
   useEditarTarea,
   useEliminarDependenciaTarea,
@@ -99,10 +95,9 @@ import {
   usePonerTareaEnEspera,
   useRechazarTarea,
   useTareasPersistentes,
-  useVincularDocumentoTarea,
+  useValidarPlazo,
   type DetallesReunion,
   type EstadoTarea,
-  type RelevanciaTarea,
   type SiguienteTareaInput,
   type SubtareaPersistida,
   type TareaPersistida,
@@ -110,12 +105,16 @@ import {
   historialEsperas,
   leerDetalleEspera,
 } from '@/features/tareas'
+import {
+  isVisibleNextAction,
+  needsDeadlineValidation,
+} from '@/features/tareas/application/task-visibility'
 import { TaskCommunications } from '@/features/tareas/ui/task-communications'
+import { TaskCompleteDialog } from '@/features/tareas/ui/task-complete-dialog'
 import { MeetingCalendarPanel } from '@/features/tareas/ui/task-meeting-calendar'
 import { MeetingInternalNotes } from '@/features/tareas/ui/task-meeting-notes'
 
 export const REMINDER_PREFIX = 'Recordatorio al responsable: '
-const TASK_STATES: EstadoTarea[] = ['Pendiente', 'En curso', 'En espera', 'Completada', 'Cancelada']
 const selectClass = 'border-input bg-background h-9 w-full rounded-md border px-2 text-sm'
 const inlineFieldClass =
   'hover:border-input focus-visible:border-input h-8 w-full min-w-0 rounded-md border border-transparent bg-transparent px-2 text-sm shadow-none transition-colors disabled:cursor-default disabled:opacity-100'
@@ -293,6 +292,7 @@ export function TaskDetail({
   const tasks = useTareasPersistentes(firmId)
   const members = useMiembrosDespacho(firmId)
   const cases = useExpedientesPersistentes(firmId)
+  const leads = useOportunidades(firmId)
   const messages = useMensajesTarea(firmId, taskId)
   const dependencies = useDependenciasTarea(firmId, taskId)
   const documents = useDocumentosTarea(firmId, taskId)
@@ -302,6 +302,7 @@ export function TaskDetail({
   const complete = useCompletarTarea(firmId)
   const cancel = useCancelarTarea(firmId)
   const reject = useRechazarTarea(firmId)
+  const validate = useValidarPlazo(firmId)
   const updateMeeting = useActualizarReunionTarea(firmId)
   const updateSpecialMeeting = useActualizarReunionEspecial(firmId)
   const nextAction = useMarcarSiguienteAccion(firmId)
@@ -313,8 +314,6 @@ export function TaskDetail({
   const firmDependencies = useDependenciasDespacho(firmId)
   const addNextTask = useAnadirSiguienteTarea(firmId)
   const convertSubtask = useConvertirSubtareaTarea(firmId)
-  const linkDocument = useVincularDocumentoTarea(firmId, taskId)
-  const unlinkDocument = useDesvincularDocumentoTarea(firmId, taskId)
   const [holdOpen, setHoldOpen] = useState(false)
   const [completeOpen, setCompleteOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
@@ -336,7 +335,6 @@ export function TaskDetail({
     [taskId, tasks.data],
   )
   const participants = useParticipantesPersistentes(firmId, task?.expedienteId ?? '')
-  const caseDocuments = useDocumentosExpedienteTarea(firmId, task?.expedienteId)
   const memberNames = useMemo(
     () => new Map((members.data ?? []).map((member) => [member.id, member.nombre])),
     [members.data],
@@ -383,12 +381,6 @@ export function TaskDetail({
   const appointmentParent = parentTask && isAppointment(parentTask) ? parentTask : undefined
   const predecessors = (dependencies.data ?? []).filter((item) => item.successor_task_id === taskId)
   const successors = (dependencies.data ?? []).filter((item) => item.predecessor_task_id === taskId)
-  const linkedDocumentIds = new Set(
-    (documents.data ?? []).map((document) => document.logical_document_id),
-  )
-  const availableDocuments = (caseDocuments.data ?? []).filter(
-    (document) => !linkedDocumentIds.has(document.logical_document_id),
-  )
   const quoteReview = leerMarcador(task?.descripcion ?? '')
   const quoteSend = leerMarcadorEnvio(task?.descripcion)
 
@@ -459,16 +451,6 @@ export function TaskDetail({
       form.reset()
     }, 'Subtarea añadida.')
   }
-  const submitDocumentLink = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const form = event.currentTarget
-    const documentId = formText(new FormData(form), 'document')
-    if (!documentId) return
-    void run(async () => {
-      await linkDocument.mutateAsync(documentId)
-      form.reset()
-    }, 'Documento vinculado.')
-  }
   const saveFields = (
     patch: Partial<Pick<TareaPersistida, 'prioridad' | 'venceEn' | 'recordarEn' | 'asignadoId'>>,
     success: string,
@@ -490,23 +472,16 @@ export function TaskDetail({
     )
   const saveDateField = (field: 'venceEn' | 'recordarEn', value: string, success: string) => {
     const next = value ? new Date(value).toISOString() : null
+    if (field === 'venceEn' && !next) {
+      if (task.venceEn) toast.error('El vencimiento no puede quedar vacío.')
+      return
+    }
     if (toDateTimeLocal(next) === toDateTimeLocal(task[field])) return
     void saveFields({ [field]: next }, success)
   }
   const isViabilityTask = ['review', 'notify', 'book'].some(
     (kind) => task.reunion['leadViabilityAction'] === kind,
   )
-  const selectStatus = (estado: EstadoTarea) => {
-    if (estado === task.estado) return
-    if (isViabilityTask && (estado === 'Completada' || estado === 'Cancelada')) {
-      toast.error('Gestiona esta acción de viabilidad desde la ficha del Lead.')
-      return
-    }
-    if (estado === 'En espera') return setHoldOpen(true)
-    if (estado === 'Completada') return setCompleteOpen(true)
-    if (estado === 'Cancelada') return setCancelOpen(true)
-    void run(() => change.mutateAsync({ task, estado }), 'Estado actualizado.')
-  }
   const duplicateTask = () =>
     run(async () => {
       const copy = await create.mutateAsync({
@@ -531,6 +506,29 @@ export function TaskDetail({
       () => navigator.clipboard.writeText(`${window.location.origin}/tareas/${task.id}`),
       'Enlace copiado.',
     )
+  const linkedCase = cases.data?.find((item) => item.id === task.expedienteId)
+  const linkedLead = leads.data?.find((item) => item.id === task.oportunidadId)
+  const contextOwner = task.expedienteId ? linkedCase?.asignadoId : linkedLead?.asignadoId
+  const canCancel = Boolean(
+    isOpen &&
+    !appointment &&
+    !isViabilityTask &&
+    session.user?.id &&
+    session.user.id === (task.creadaPorId ?? contextOwner),
+  )
+  const canReject = Boolean(
+    isOpen &&
+    !isViabilityTask &&
+    session.user?.id &&
+    task.creadaPorId &&
+    task.creadaPorId !== session.user.id &&
+    task.asignadoId === session.user.id,
+  )
+  const blockingTask = task.bloqueada
+    ? predecessors.find(
+        (dependency) => taskById.get(dependency.predecessor_task_id)?.estado !== 'Completada',
+      )
+    : null
   const canRemind = Boolean(
     isOpen && canManage && task.asignadoId && task.asignadoId !== session.user?.id,
   )
@@ -577,7 +575,7 @@ export function TaskDetail({
                 {RELEVANCIA_TAREA_LABELS[task.relevancia]}
               </Badge>
             ) : null}
-            {task.esSiguienteAccion ? (
+            {isVisibleNextAction(task) ? (
               <Badge
                 variant="outline"
                 className="border-primary/30 bg-primary/10 text-primary h-6 gap-1 px-2 text-[11px]"
@@ -589,7 +587,9 @@ export function TaskDetail({
             {task.bloqueada ? (
               <Badge variant="destructive" className="h-6 gap-1 px-2 text-[11px]">
                 <Lock className="h-3 w-3" aria-hidden="true" />
-                Bloqueada por dependencia
+                {blockingTask && taskById.get(blockingTask.predecessor_task_id)?.titulo
+                  ? `Espera: ${taskById.get(blockingTask.predecessor_task_id)?.titulo}`
+                  : 'Bloqueada por dependencia'}
               </Badge>
             ) : null}
             {chain.length > 1 ? (
@@ -598,14 +598,29 @@ export function TaskDetail({
                 Fase {chainPosition} de {chain.length}
               </Badge>
             ) : null}
-            <span className="text-muted-foreground flex items-center gap-0.5 text-[11px]">
-              <Hash className="h-3 w-3" aria-hidden="true" />
-              {task.id.slice(0, 8)}
-            </span>
           </div>
-          <h1 className="text-foreground text-xl leading-tight font-semibold text-balance">
+          <h1 className="text-foreground text-2xl leading-tight font-semibold text-balance break-words">
             {task.titulo}
           </h1>
+          {task.expedienteId ? (
+            <Link
+              to="/expedientes/$id"
+              params={{ id: task.expedienteId }}
+              className="text-muted-foreground hover:text-primary inline-flex items-center gap-1.5 text-sm hover:underline"
+            >
+              <BriefcaseBusiness className="size-4 shrink-0" aria-hidden="true" />
+              {caseNames.get(task.expedienteId) ?? 'Expediente vinculado'}
+            </Link>
+          ) : task.oportunidadId ? (
+            <Link
+              to="/oportunidades/$id"
+              params={{ id: task.oportunidadId }}
+              className="text-muted-foreground hover:text-primary inline-flex items-center gap-1.5 text-sm hover:underline"
+            >
+              <Link2 className="size-4 shrink-0" aria-hidden="true" />
+              {linkedLead ? `Lead: ${linkedLead.titulo}` : 'Lead vinculado'}
+            </Link>
+          ) : null}
         </div>
         <div className={`flex shrink-0 items-center gap-0.5 ${embedded ? 'mr-8' : ''}`}>
           <DropdownMenu
@@ -654,6 +669,17 @@ export function TaskDetail({
             <DropdownMenuItem textValue="Copiar enlace" onAction={() => void copyLink()}>
               <Link2 className="h-4 w-4" aria-hidden="true" /> Copiar enlace
             </DropdownMenuItem>
+            {canReject || canCancel ? <DropdownMenuSeparator /> : null}
+            {canReject ? (
+              <DropdownMenuItem textValue="Rechazar" onAction={() => setRejectOpen(true)}>
+                <Undo2 className="size-4" aria-hidden="true" /> Rechazar
+              </DropdownMenuItem>
+            ) : null}
+            {canCancel ? (
+              <DropdownMenuItem textValue="Cancelar" onAction={() => setCancelOpen(true)}>
+                <Ban className="text-destructive size-4" aria-hidden="true" /> Cancelar
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenu>
           {embedded ? (
             <Hint label="Abrir página completa">
@@ -677,6 +703,96 @@ export function TaskDetail({
           )}
         </div>
       </header>
+      {needsDeadlineValidation(task) ? (
+        <section
+          className="border-destructive/25 bg-destructive/5 space-y-3 rounded-lg border p-4"
+          aria-label="Plazo por validar"
+        >
+          <h2 className="text-destructive text-sm font-semibold">Validar plazo</h2>
+          {task.estado === 'Completada' ? (
+            <p className="text-muted-foreground text-sm">
+              La tarea está completada, pero el plazo aún necesita revisión.
+            </p>
+          ) : null}
+          {['owner', 'admin', 'lawyer'].includes(membership.data?.role ?? '') ? (
+            <form
+              key={task.version}
+              className="grid gap-3 sm:grid-cols-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                const nativeEvent = event.nativeEvent as SubmitEvent
+                const decision =
+                  (nativeEvent.submitter as HTMLButtonElement | null)?.value === 'reject'
+                    ? 'Rechazado'
+                    : 'Validado'
+                const data = new FormData(event.currentTarget)
+                const rawDate = formText(data, 'validatedDueAt')
+                const due = rawDate ? new Date(rawDate) : null
+                const source = formText(data, 'validationSource').trim()
+                if (
+                  decision === 'Validado' &&
+                  (!source || !due || !Number.isFinite(due.getTime()))
+                ) {
+                  toast.error('Indica la fecha confirmada y la fuente jurídica.')
+                  return
+                }
+                void run(
+                  () =>
+                    validate.mutateAsync({
+                      id: task.id,
+                      versionEsperada: task.version,
+                      decision,
+                      venceEn:
+                        due && Number.isFinite(due.getTime()) ? due.toISOString() : task.venceEn,
+                      fuente: source,
+                      nota: formText(data, 'validationNote').trim(),
+                    }),
+                  decision === 'Validado' ? 'Plazo validado.' : 'Plazo rechazado.',
+                )
+              }}
+            >
+              <div className="space-y-1">
+                <Label htmlFor="validated-task-due">Fecha y hora confirmadas</Label>
+                <Input
+                  id="validated-task-due"
+                  name="validatedDueAt"
+                  type="datetime-local"
+                  defaultValue={toDateTimeLocal(task.venceEn)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="validated-task-source">Fuente jurídica</Label>
+                <Input
+                  id="validated-task-source"
+                  name="validationSource"
+                  defaultValue={task.fuentePlazo}
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label htmlFor="validated-task-note">Nota profesional</Label>
+                <Input
+                  id="validated-task-note"
+                  name="validationNote"
+                  defaultValue={task.notaValidacion}
+                />
+              </div>
+              <div className="flex flex-wrap gap-2 sm:col-span-2">
+                <Button type="submit" disabled={validate.isPending}>
+                  Validar plazo
+                </Button>
+                <Button
+                  type="submit"
+                  value="reject"
+                  variant="outline"
+                  disabled={validate.isPending}
+                >
+                  Rechazar plazo
+                </Button>
+              </div>
+            </form>
+          ) : null}
+        </section>
+      ) : null}
       {task.oportunidadId && isViabilityTask ? (
         <div className="border-border bg-muted/30 mb-4 rounded-md border p-3 text-sm">
           <Link
@@ -723,19 +839,40 @@ export function TaskDetail({
                     Completar
                   </Button>
                 ) : null}
+                {task.estado === 'En espera' ? (
+                  <Button
+                    type="button"
+                    className="gap-1.5"
+                    variant="outline"
+                    disabled={!canWork || task.bloqueada || change.isPending}
+                    onClick={() =>
+                      void run(
+                        () => change.mutateAsync({ task, estado: 'Pendiente' }),
+                        'Tarea reanudada.',
+                      )
+                    }
+                  >
+                    <Play className="size-4" aria-hidden="true" /> Reanudar
+                  </Button>
+                ) : (
+                  <Button
+                    className="gap-1.5"
+                    variant="outline"
+                    disabled={!canWork || task.bloqueada}
+                    onClick={() => setHoldOpen(true)}
+                  >
+                    <CirclePause className="h-4 w-4" aria-hidden="true" />
+                    Poner en espera
+                  </Button>
+                )}
                 <Button
                   className="gap-1.5"
                   variant="outline"
-                  disabled={!canWork}
-                  onClick={() => setHoldOpen(true)}
-                >
-                  <CirclePause className="h-4 w-4" aria-hidden="true" />
-                  Poner en espera
-                </Button>
-                <Button
-                  className="gap-1.5"
-                  variant="outline"
-                  disabled={!canManage || nextAction.isPending}
+                  disabled={
+                    !canManage ||
+                    nextAction.isPending ||
+                    (!task.esSiguienteAccion && (task.bloqueada || task.estado === 'En espera'))
+                  }
                   onClick={() =>
                     void run(
                       () => nextAction.mutateAsync({ task, enabled: !task.esSiguienteAccion }),
@@ -752,28 +889,6 @@ export function TaskDetail({
                   )}
                   {task.esSiguienteAccion ? 'Quitar siguiente acción' : 'Marcar siguiente acción'}
                 </Button>
-                <div className="ml-auto flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="text-muted-foreground gap-1.5"
-                    disabled={!canWork || isViabilityTask}
-                    onClick={() => setRejectOpen(true)}
-                  >
-                    <Undo2 className="h-4 w-4" aria-hidden="true" />
-                    Rechazar
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive gap-1.5"
-                    disabled={!canManage || appointment || isViabilityTask}
-                    onClick={() => setCancelOpen(true)}
-                  >
-                    <Ban className="h-4 w-4" aria-hidden="true" />
-                    Cancelar
-                  </Button>
-                </div>
               </div>
               {!canWork ? (
                 <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -868,10 +983,13 @@ export function TaskDetail({
                     type="button"
                     disabled={!canWork || complete.isPending}
                     onClick={() =>
-                      void run(
-                        () => complete.mutateAsync({ task, resultado: 'Comunicación contestada.' }),
-                        'Comunicación marcada como contestada.',
-                      )
+                      task.esSiguienteAccion
+                        ? setCompleteOpen(true)
+                        : void run(
+                            () =>
+                              complete.mutateAsync({ task, resultado: 'Comunicación contestada.' }),
+                            'Comunicación marcada como contestada.',
+                          )
                     }
                   >
                     Marcar como contestado
@@ -918,7 +1036,6 @@ export function TaskDetail({
               }
             />
           ) : null}
-          <TaskCommunications firmId={firmId} task={task} canWork={canWork} />
           <DetailSection
             icon={ListChecks}
             title="Subtareas"
@@ -1088,6 +1205,7 @@ export function TaskDetail({
               </div>
             </form>
           </DetailSection>
+          <TaskCommunications firmId={firmId} task={task} canWork={canWork} />
           <DetailSection icon={Paperclip} title="Documentos vinculados">
             {documents.data?.length ? (
               <div className="-mx-2">
@@ -1104,56 +1222,12 @@ export function TaskDetail({
                       {document.original_name}
                     </Link>
                     <span className="text-muted-foreground text-xs">v{document.version}</span>
-                    <Hint label="Desvincular">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        aria-label={`Desvincular ${document.original_name}`}
-                        className="text-muted-foreground hover:text-destructive size-7 p-0"
-                        disabled={!canManage || unlinkDocument.isPending}
-                        onClick={() =>
-                          void run(
-                            () => unlinkDocument.mutateAsync(document.id),
-                            'Documento desvinculado.',
-                          )
-                        }
-                      >
-                        <Unlink className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-                    </Hint>
                   </div>
                 ))}
               </div>
             ) : (
               <p className="text-muted-foreground text-sm">No hay documentos vinculados.</p>
             )}
-            {task.expedienteId ? (
-              <form className="flex items-center gap-2" onSubmit={submitDocumentLink}>
-                <select
-                  name="document"
-                  aria-label="Documento para vincular"
-                  defaultValue=""
-                  disabled={!canManage || !availableDocuments.length}
-                  className={`${selectClass} min-w-0 flex-1`}
-                >
-                  <option value="">Vincular documento…</option>
-                  {availableDocuments.map((document) => (
-                    <option key={document.id} value={document.id}>
-                      {document.original_name} · v{document.version}
-                    </option>
-                  ))}
-                </select>
-                <Button
-                  type="submit"
-                  variant="outline"
-                  className="gap-1.5"
-                  disabled={!canManage || linkDocument.isPending}
-                >
-                  <Link2 className="h-4 w-4" aria-hidden="true" />
-                  Vincular
-                </Button>
-              </form>
-            ) : null}
           </DetailSection>
         </div>
         <aside className="space-y-6 lg:border-l lg:pl-6">
@@ -1179,39 +1253,27 @@ export function TaskDetail({
                 ))}
               </select>
             </PropertyRow>
-            <PropertyRow icon={StatusIcon} label="Estado" htmlFor="task-quick-status">
-              <select
-                id="task-quick-status"
-                className={inlineFieldClass}
-                value={task.estado}
-                disabled={!canWork || !isOpen || appointment || change.isPending}
-                onChange={(event) => selectStatus(event.target.value as EstadoTarea)}
-              >
-                {TASK_STATES.map((state) => (
-                  <option
-                    key={state}
-                    value={state}
-                    disabled={
-                      (state === 'Cancelada' && !canManage) ||
-                      (state === 'Completada' && task.bloqueada) ||
-                      (state === 'En curso' && task.bloqueada)
-                    }
-                  >
-                    {state}
-                  </option>
-                ))}
-              </select>
-            </PropertyRow>
-            <PropertyRow icon={CalendarClock} label="Vencimiento" htmlFor="task-quick-due">
+            <PropertyRow
+              icon={CalendarClock}
+              label={
+                task.reunion['specialType'] === 'meeting' &&
+                task.reunion['status'] === 'preparation'
+                  ? 'Preparar antes del'
+                  : 'Vencimiento'
+              }
+              htmlFor="task-quick-due"
+            >
               <Input
                 id="task-quick-due"
                 type="datetime-local"
                 className={`${inlineFieldClass} ${overdue ? 'text-destructive font-medium' : ''}`}
                 defaultValue={toDateTimeLocal(task.venceEn)}
                 disabled={!canManage || !isOpen || edit.isPending}
-                onBlur={(event) =>
+                onBlur={(event) => {
+                  if (!event.target.value && task.venceEn)
+                    event.target.value = toDateTimeLocal(task.venceEn)
                   saveDateField('venceEn', event.target.value, 'Vencimiento actualizado.')
-                }
+                }}
               />
             </PropertyRow>
             <PropertyRow icon={BellRing} label="Recordatorio" htmlFor="task-quick-reminder">
@@ -1277,24 +1339,6 @@ export function TaskDetail({
                 value: task.abiertaEn
                   ? `Abierta el ${date(task.abiertaEn)}`
                   : 'Todavía no abierta por el responsable',
-              },
-              {
-                icon: BriefcaseBusiness,
-                label: 'Expediente:',
-                value: caseNames.get(task.expedienteId ?? '') ?? 'Lead vinculado',
-              },
-              {
-                icon: Hourglass,
-                label: 'Espera:',
-                value:
-                  task.estado === 'En espera'
-                    ? `${task.motivoEspera ?? 'Sin motivo'} · revisión ${date(task.revisarEn)}`
-                    : '—',
-              },
-              {
-                icon: Star,
-                label: 'Siguiente acción:',
-                value: task.esSiguienteAccion ? 'Sí' : 'No',
               },
             ].map(({ icon: Icon, label, value }) => (
               <div key={label} className="flex items-start gap-2">
@@ -1540,16 +1584,13 @@ export function TaskDetail({
       <TaskCompleteDialog
         open={completeOpen}
         onOpenChange={setCompleteOpen}
-        nextAction={task.esSiguienteAccion}
-        pendingSubtasks={task.subtareas.filter((subtask) => !subtask.hecha)}
+        task={task}
+        memberNames={memberNames}
+        currentUserId={session.user?.id}
         pending={complete.isPending}
-        onSubmit={(resultado, continuidad, relevancia) => {
+        onSubmit={(input) => {
           void run(async () => {
-            await complete.mutateAsync(
-              continuidad
-                ? { task, resultado, continuidad, relevancia }
-                : { task, resultado, relevancia },
-            )
+            await complete.mutateAsync(input)
             setCompleteOpen(false)
           }, 'Tarea completada.')
         }}
@@ -1651,121 +1692,6 @@ function WaitingSummary({
         </details>
       ) : null}
     </div>
-  )
-}
-
-function TaskCompleteDialog({
-  open,
-  onOpenChange,
-  nextAction,
-  pendingSubtasks,
-  pending,
-  onSubmit,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  nextAction: boolean
-  pendingSubtasks: Array<{ id: string; texto: string; convertidaEnId: string | null }>
-  pending: boolean
-  onSubmit: (
-    result: string,
-    continuity:
-      | 'create_next_task'
-      | 'create_next_task_with_subtasks'
-      | 'close_without_continuity'
-      | undefined,
-    relevance: RelevanciaTarea,
-  ) => void
-}) {
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    if (pendingSubtasks.length && !data.has('acknowledgeSubtasks')) return
-    onSubmit(
-      formText(data, 'result'),
-      nextAction
-        ? (formText(data, 'continuity') as
-            | 'create_next_task'
-            | 'create_next_task_with_subtasks'
-            | 'close_without_continuity')
-        : undefined,
-      (formText(data, 'relevance') || 'normal') as RelevanciaTarea,
-    )
-  }
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Completar tarea</DialogTitle>
-        </DialogHeader>
-        <form className="space-y-4" onSubmit={submit}>
-          {pendingSubtasks.length ? (
-            <div className="space-y-2 rounded-md border p-3 text-sm">
-              <p>Hay subtareas pendientes:</p>
-              <ul className="list-inside list-disc">
-                {pendingSubtasks.map((subtask) => (
-                  <li key={subtask.id}>
-                    {subtask.texto}
-                    {subtask.convertidaEnId ? ' (convertida en tarea)' : ''}
-                  </li>
-                ))}
-              </ul>
-              <label className="flex items-start gap-2">
-                <input type="checkbox" name="acknowledgeSubtasks" required />
-                <span>He revisado las subtareas pendientes.</span>
-              </label>
-              {nextAction ? (
-                <p>
-                  Las subtareas originales se conservan. Puedes copiar las no convertidas a la
-                  continuación.
-                </p>
-              ) : (
-                <p>Las subtareas quedarán en la tarea completada.</p>
-              )}
-            </div>
-          ) : null}
-          <Label>
-            Resultado
-            <Textarea name="result" required />
-          </Label>
-          <Label>
-            Relevancia
-            <select
-              name="relevance"
-              defaultValue="normal"
-              className="border-input bg-background h-10 w-full rounded-md border px-3"
-            >
-              <option value="normal">Tarea normal</option>
-              <option value="activity">Actuación</option>
-              <option value="milestone">Hito histórico</option>
-            </select>
-          </Label>
-          {nextAction ? (
-            <Label>
-              Continuidad
-              <select
-                name="continuity"
-                required
-                className="border-input bg-background h-10 w-full rounded-md border px-3"
-              >
-                <option value="create_next_task">Crear siguiente tarea</option>
-                {pendingSubtasks.some((subtask) => !subtask.convertidaEnId) ? (
-                  <option value="create_next_task_with_subtasks">
-                    Crear siguiente tarea y copiar subtareas pendientes
-                  </option>
-                ) : null}
-                <option value="close_without_continuity">Cerrar sin continuidad</option>
-              </select>
-            </Label>
-          ) : null}
-          <DialogFooter>
-            <Button type="submit" disabled={pending}>
-              Completar
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   )
 }
 

@@ -83,12 +83,14 @@ export function caseStatusLabel(status: string) {
 }
 
 export function caseNextAction(tasks: TareaPersistida[], caseId: string) {
-  return tasks.find(
+  const marked = tasks.filter(
     (task) =>
       task.expedienteId === caseId &&
       task.esSiguienteAccion &&
+      !task.bloqueada &&
       !['Completada', 'Cancelada'].includes(task.estado),
   )
+  return marked.find((task) => !task.lineaId) ?? marked[0]
 }
 
 export function caseMegaphase(column: CaseControlColumnId) {
@@ -135,12 +137,30 @@ export function caseAlerts(
     .sort((first, second) => second - first)[0]
   const openedAt = Date.parse(expediente.fechaApertura)
   const lastRelevantMovement = lastActivity ?? (Number.isFinite(openedAt) ? openedAt : undefined)
+  const hasActiveReview = openTasks.some((task) => {
+    if (task.estado !== 'En espera' || !task.revisarEn || !task.esperaDesde) return false
+    const waitingSince = Date.parse(task.esperaDesde)
+    return (
+      waitingSince <= now && now < Math.min(Date.parse(task.revisarEn), waitingSince + 30 * DAY_MS)
+    )
+  })
+  const openCase =
+    !expediente.fechaCierre &&
+    !['closed', 'cerrado', 'archived', 'archivado'].includes(
+      expediente.estadoGeneral.trim().toLowerCase(),
+    )
   const messages = [
-    ...(lastRelevantMovement !== undefined && lastRelevantMovement <= now - 15 * DAY_MS
+    ...(openCase && !caseNextAction(caseTasks, expediente.id) ? ['Sin siguiente acción'] : []),
+    ...(!hasActiveReview &&
+    lastRelevantMovement !== undefined &&
+    lastRelevantMovement <= now - 15 * DAY_MS
       ? ['Sin actuaciones registradas en más de 15 días']
       : []),
-    ...openTasks
-      .filter((item) => item.tipo === 'Plazo' && item.validacion === 'Propuesto')
+    ...caseTasks
+      .filter(
+        (item) =>
+          item.tipo === 'Plazo' && item.validacion === 'Propuesto' && item.estado !== 'Cancelada',
+      )
       .map((item) => `Fecha sin validar: ${item.titulo}`),
     ...openTasks
       .filter((item) => item.venceEn && Date.parse(item.venceEn) < now)

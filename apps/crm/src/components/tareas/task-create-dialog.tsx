@@ -25,6 +25,12 @@ import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
 
 export type TaskLabelOption = { id: string; nombre: string; color: string }
 type SpecialTask = 'none' | 'meeting' | 'communication'
+type TaskContextOption = {
+  id: string
+  referencia: string
+  titulo: string
+  asignadoId?: string | null
+}
 
 export type MeetingPreset = {
   meetingType: string
@@ -38,7 +44,8 @@ export type TaskCreateDialogProps = {
   expedienteId?: string | null
   lineaId?: string | null
   oportunidadId?: string | null
-  cases?: Array<{ id: string; referencia: string; titulo: string }>
+  cases?: TaskContextOption[]
+  leads?: TaskContextOption[]
   title?: string
   contextLabel?: string
   defaultAssigneeId?: string | null
@@ -92,6 +99,7 @@ export function TaskCreateDialog({
   lineaId,
   oportunidadId,
   cases,
+  leads,
   title = 'Nueva tarea',
   contextLabel,
   defaultAssigneeId,
@@ -125,19 +133,37 @@ export function TaskCreateDialog({
   const [kind, setKind] = useState<CrearTareaInput['tipo']>(defaultKind)
   const [special, setSpecial] = useState<SpecialTask>(meetingPreset ? 'meeting' : 'none')
   const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [caseId, setCaseId] = useState(expedienteId ?? '')
+  const [linkedRecord, setLinkedRecord] = useState(expedienteId ?? '')
   const [labelIds, setLabelIds] = useState<string[]>([])
   const [titleValue, setTitleValue] = useState(defaultTitle)
   const firstMeeting = meetingPreset?.meetingType === 'Primera cita'
-  const selectCase = !expedienteId && !oportunidadId && cases !== undefined
-  const allowsDeadline = Boolean(expedienteId) || selectCase
-  const showAdvanced = advancedOpen || kind !== 'Tarea' || special !== 'none'
+  const selectContext = !expedienteId && !oportunidadId && Boolean(cases || leads)
+  const selectedLead = linkedRecord.startsWith('lead:')
+    ? leads?.find((item) => `lead:${item.id}` === linkedRecord)
+    : undefined
+  const caseId = expedienteId ?? (selectedLead ? '' : linkedRecord)
+  const allowsDeadline = Boolean(expedienteId) || (selectContext && !selectedLead)
+  const showAdvanced = advancedOpen || special === 'communication'
+  const assigneeDefault =
+    selectedLead?.asignadoId ??
+    cases?.find((item) => item.id === caseId)?.asignadoId ??
+    defaultAssigneeId ??
+    currentUserId ??
+    ''
+  const defaultDate = defaultDueDate ?? localDateInputValue(new Date())
+  const memberOptions = [
+    ['', 'Selecciona responsable'] as const,
+    ...(currentUserId ? [[currentUserId, 'Asignarme a mí mismo'] as const] : []),
+    ...members
+      .filter((member) => member.id !== currentUserId)
+      .map((member) => [member.id, member.nombre] as const),
+  ]
 
   const reset = () => {
     setKind(defaultKind)
     setSpecial(meetingPreset ? 'meeting' : 'none')
     setAdvancedOpen(false)
-    setCaseId(expedienteId ?? '')
+    setLinkedRecord(expedienteId ?? '')
     setLabelIds([])
     setTitleValue(defaultTitle)
   }
@@ -175,27 +201,30 @@ export function TaskCreateDialog({
       return
     }
     const meetingRequest = details?.specialType === 'meeting'
-    const dueDate = meetingRequest ? '' : text(data, 'dueDate')
+    const dueDate = firstMeeting ? '' : text(data, 'dueDate')
+    const dueAt = dueDate ? iso(`${dueDate}T${text(data, 'dueTime') || '23:59'}`) : null
+    const assigneeId = firstMeeting ? text(data, 'firstMeetingLawyer') : text(data, 'assignee')
+    if (!assigneeId || (!firstMeeting && !dueAt)) {
+      toast.error(!assigneeId ? 'Selecciona quién hará la tarea.' : 'Indica la fecha de la tarea.')
+      return
+    }
     try {
       await onCreate({
-        expedienteId: expedienteId ?? (text(data, 'case') || null),
-        oportunidadId: oportunidadId ?? null,
+        expedienteId: caseId || null,
+        oportunidadId: oportunidadId ?? selectedLead?.id ?? null,
         ...(lineaId ? { lineaId } : {}),
         tipo: meetingRequest ? 'Evento' : kind,
         titulo,
         descripcion: text(data, 'description'),
         prioridad: (text(data, 'priority') || 'Media') as CrearTareaInput['prioridad'],
-        venceEn: dueDate ? iso(`${dueDate}T${text(data, 'dueTime') || '09:00'}`) : null,
+        venceEn: dueAt,
         recordarEn: iso(text(data, 'reminder')),
         clasePlazo:
           !meetingRequest && kind === 'Plazo'
             ? ((text(data, 'deadlineClass') || 'Judicial') as CrearTareaInput['clasePlazo'])
             : null,
         critico: data.get('critical') === 'on',
-        asignadoId: firstMeeting
-          ? text(data, 'firstMeetingLawyer')
-          : text(data, 'assignee') || null,
-        mensajeInicial: text(data, 'initialMessage'),
+        asignadoId: assigneeId,
         etiquetaIds: labelIds,
         ...(details ? { detallesReunion: details } : {}),
       })
@@ -213,18 +242,23 @@ export function TaskCreateDialog({
     }
   }
 
-  const forcedAdvanced = kind !== 'Tarea' || special !== 'none'
-  const casePicker = selectCase ? (
+  const contextPicker = selectContext ? (
     <SelectField
-      name="case"
-      label="Expediente *"
+      name="linkedRecord"
+      label="Vinculada a *"
       required
       className="sm:col-span-2"
-      value={caseId}
-      onChange={setCaseId}
+      value={linkedRecord}
+      onChange={(value) => {
+        setLinkedRecord(value)
+        if (value.startsWith('lead:') && kind === 'Plazo') setKind('Tarea')
+      }}
       options={[
-        ['', 'Selecciona expediente'],
+        ['', 'Selecciona una ficha'],
         ...(cases ?? []).map((item) => [item.id, `${item.referencia} · ${item.titulo}`] as const),
+        ...(leads ?? []).map(
+          (item) => [`lead:${item.id}`, `Lead: ${item.titulo} · ${item.referencia}`] as const,
+        ),
       ]}
     />
   ) : null
@@ -260,12 +294,13 @@ export function TaskCreateDialog({
                 ? 'Elige quién atenderá la cita y cuándo tendrá lugar.'
                 : contextLabel
                   ? `Quedará vinculada ${contextLabel.startsWith('el ') ? `al ${contextLabel.slice(3)}` : `a ${contextLabel}`}.`
-                  : 'Sólo el título es obligatorio; el resto puede completarse después.')}
+                  : 'Selecciona la ficha, la persona responsable y la fecha.')}
           </DialogDescription>
         </DialogHeader>
-        {selectCase && !cases?.length ? (
+        {selectContext && !(cases?.length || leads?.length) ? (
           <p className="text-muted-foreground py-6 text-sm">
-            Primero necesitas un expediente para poder crear y trazar una tarea.
+            Crea un expediente o un lead para vincular la tarea. Los recordatorios personales se
+            crean en Inbox.
           </p>
         ) : (
           <form className="space-y-4" aria-busy={pending} onSubmit={(event) => void submit(event)}>
@@ -277,20 +312,39 @@ export function TaskCreateDialog({
               />
             ) : special === 'meeting' ? (
               <>
-                {casePicker}
+                {contextPicker}
                 <MeetingFields
                   firmId={firmId}
                   caseId={caseId}
                   members={members}
                   preset={meetingPreset}
                   currentUserId={currentUserId}
-                  defaultAssigneeId={defaultAssigneeId}
+                  defaultAssigneeId={assigneeDefault}
+                  defaultDate={defaultDate}
+                  defaultTime={defaultDueTime}
                   onBack={() => setSpecial('none')}
                 />
               </>
             ) : (
               <>
                 <div className="grid gap-4 sm:grid-cols-2">
+                  <fieldset className="space-y-2 sm:col-span-2">
+                    <legend className="text-sm font-medium">Tipo</legend>
+                    <div className="flex flex-wrap gap-1">
+                      {KINDS.filter((value) => allowsDeadline || value !== 'Plazo').map((value) => (
+                        <Button
+                          key={value}
+                          type="button"
+                          size="sm"
+                          variant={kind === value ? 'default' : 'outline'}
+                          aria-pressed={kind === value}
+                          onClick={() => setKind(value)}
+                        >
+                          {value}
+                        </Button>
+                      ))}
+                    </div>
+                  </fieldset>
                   <Field
                     name="title"
                     label="Título *"
@@ -314,19 +368,14 @@ export function TaskCreateDialog({
                     className="sm:col-span-2"
                   />
 
-                  {casePicker}
+                  {contextPicker}
                   <SelectField
-                    key={currentUserId ?? ''}
+                    key={`${linkedRecord}:${assigneeDefault}`}
                     name="assignee"
                     label="Asignada a"
-                    defaultValue={defaultAssigneeId ?? currentUserId ?? ''}
-                    options={[
-                      ...(currentUserId ? [[currentUserId, 'Asignarme a mí mismo'] as const] : []),
-                      ...members
-                        .filter((member) => member.id !== currentUserId)
-                        .map((member) => [member.id, member.nombre] as const),
-                      ['', 'Sin asignar'],
-                    ]}
+                    required
+                    defaultValue={assigneeDefault}
+                    options={memberOptions}
                   />
                   <SelectField
                     name="priority"
@@ -336,10 +385,10 @@ export function TaskCreateDialog({
                   />
                   <Field
                     name="dueDate"
-                    label={kind === 'Plazo' ? 'Vencimiento *' : 'Vencimiento'}
+                    label="Fecha *"
                     type="date"
-                    required={kind === 'Plazo'}
-                    defaultValue={defaultDueDate}
+                    required
+                    defaultValue={defaultDate}
                   />
                   <Field
                     name="dueTime"
@@ -347,19 +396,29 @@ export function TaskCreateDialog({
                     type="time"
                     defaultValue={defaultDueTime}
                   />
-                  <LabelPicker
-                    labels={labels}
-                    value={labelIds}
-                    onChange={setLabelIds}
-                    className="sm:col-span-2"
-                  />
+                  {kind === 'Plazo' ? (
+                    <>
+                      <SelectField
+                        name="deadlineClass"
+                        label="Clase de plazo *"
+                        options={[
+                          ['Judicial', 'Judicial'],
+                          ['Extrajudicial', 'Extrajudicial'],
+                        ]}
+                      />
+                      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                        <input name="critical" type="checkbox" className="accent-primary h-4 w-4" />
+                        Marcar como crítica
+                      </label>
+                    </>
+                  ) : null}
                   <Field
-                    name="initialMessage"
-                    label="Mensaje inicial"
+                    name="description"
+                    label="Encargo"
                     multiline
-                    helper="Se publicará como primer mensaje de la conversación de la tarea."
-                    placeholder="Indicaciones para quien recibe el encargo"
                     className="sm:col-span-2"
+                    placeholder="Indicaciones para quien realiza la tarea"
+                    defaultValue={defaultDescription}
                   />
                 </div>
                 <div className="border-t pt-3">
@@ -370,7 +429,7 @@ export function TaskCreateDialog({
                     className="text-muted-foreground -ml-2"
                     aria-expanded={showAdvanced}
                     aria-controls="task-create-advanced"
-                    disabled={forcedAdvanced}
+                    disabled={special === 'communication'}
                     onClick={() => setAdvancedOpen((value) => !value)}
                   >
                     <ChevronDown
@@ -383,25 +442,6 @@ export function TaskCreateDialog({
                     id="task-create-advanced"
                     className={cn('grid gap-4 pt-3 sm:grid-cols-2', !showAdvanced && 'hidden')}
                   >
-                    <SelectField
-                      name="kind"
-                      label="Tipo"
-                      value={kind}
-                      onChange={(value) => setKind(value as CrearTareaInput['tipo'])}
-                      options={KINDS.filter((value) => allowsDeadline || value !== 'Plazo').map(
-                        (value) => [value, value] as const,
-                      )}
-                    />
-                    {kind === 'Plazo' ? (
-                      <SelectField
-                        name="deadlineClass"
-                        label="Clase de plazo *"
-                        options={[
-                          ['Judicial', 'Judicial'],
-                          ['Extrajudicial', 'Extrajudicial'],
-                        ]}
-                      />
-                    ) : null}
                     <Field name="reminder" label="Recordatorio" type="datetime-local" />
                     <SelectField
                       name="special"
@@ -414,18 +454,12 @@ export function TaskCreateDialog({
                         ['communication', 'Comunicación'],
                       ]}
                     />
-                    <Field
-                      name="description"
-                      label="Descripción"
-                      multiline
+                    <LabelPicker
+                      labels={labels}
+                      value={labelIds}
+                      onChange={setLabelIds}
                       className="sm:col-span-2"
-                      placeholder="Contexto adicional de la tarea"
-                      defaultValue={defaultDescription}
                     />
-                    <label className="flex items-center gap-2 text-sm sm:col-span-2">
-                      <input name="critical" type="checkbox" className="accent-primary h-4 w-4" />
-                      Marcar como crítica
-                    </label>
                     {special === 'communication' ? <CommunicationFields /> : null}
                   </div>
                 </div>
@@ -458,7 +492,7 @@ export function TaskCreateDialog({
 }
 
 const PRIORITIES = ['Alta', 'Media', 'Baja'] as const
-const KINDS: CrearTareaInput['tipo'][] = ['Tarea', 'Recordatorio', 'Evento', 'Plazo']
+const KINDS: CrearTareaInput['tipo'][] = ['Tarea', 'Plazo', 'Recordatorio', 'Evento']
 const selectClassName =
   'border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
@@ -513,6 +547,8 @@ function MeetingFields({
   preset,
   currentUserId,
   defaultAssigneeId,
+  defaultDate,
+  defaultTime,
   onBack,
 }: {
   firmId?: string | undefined
@@ -521,6 +557,8 @@ function MeetingFields({
   preset?: MeetingPreset | undefined
   currentUserId?: string | undefined
   defaultAssigneeId?: string | null | undefined
+  defaultDate: string
+  defaultTime?: string | undefined
   onBack: () => void
 }) {
   const participants = useParticipantesPersistentes(firmId, caseId)
@@ -581,18 +619,34 @@ function MeetingFields({
       <section className="space-y-3">
         <h3 className={heading}>Quién la prepara</h3>
         <SelectField
-          key={currentUserId ?? ''}
+          key={`${caseId}:${defaultAssigneeId ?? currentUserId ?? ''}`}
           name="assignee"
           label="Responsable de preparación"
+          required
           defaultValue={defaultAssigneeId ?? currentUserId ?? ''}
           options={[
             ...(currentUserId ? [[currentUserId, 'Asignarme a mí mismo'] as const] : []),
             ...members
               .filter((member) => member.id !== currentUserId)
               .map((member) => [member.id, member.nombre] as const),
-            ['', 'Sin asignar'],
+            ['', 'Selecciona responsable'],
           ]}
         />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field
+            name="dueDate"
+            label="Preparar antes del *"
+            type="date"
+            required
+            defaultValue={defaultDate}
+          />
+          <Field
+            name="dueTime"
+            label="Hora límite de preparación"
+            type="time"
+            defaultValue={defaultTime}
+          />
+        </div>
         <p className="text-muted-foreground text-[11px]">
           Quien organiza y deja la reunión preparada y agendada; no implica que vaya a asistir.
         </p>
@@ -832,12 +886,12 @@ export function PresetPicker({
       <Button
         type="button"
         variant="outline"
-        size="icon"
-        aria-label="Tareas preestablecidas"
+        size="default"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
         <ListOrdered className="h-4 w-4" aria-hidden="true" />
+        Plantilla
       </Button>
       {open ? (
         <div
@@ -1135,6 +1189,11 @@ function values(data: FormData, name: string) {
   return data.getAll(name).filter((value): value is string => typeof value === 'string' && !!value)
 }
 
+function localDateInputValue(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 function iso(value: string) {
-  return value ? new Date(value).toISOString() : null
+  const date = new Date(value)
+  return value && Number.isFinite(date.getTime()) ? date.toISOString() : null
 }

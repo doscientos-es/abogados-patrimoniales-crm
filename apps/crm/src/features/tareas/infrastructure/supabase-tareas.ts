@@ -137,6 +137,7 @@ const fromRow = (row: TaskRow, bloqueada = false): TareaPersistida => ({
   esSiguienteAccion: row.is_next_action,
   motivoEspera: row.waiting_reason,
   revisarEn: row.waiting_until,
+  esperaDesde: row.waiting_started_at,
   detalleEspera: row.waiting_detail,
   resultadoCierre: row.completion_result,
   relevancia: row.relevance ?? 'normal',
@@ -559,16 +560,27 @@ export function usePonerTareaEnEspera(firmId: string | undefined) {
 export function useCompletarTarea(firmId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ task, resultado, continuidad, relevancia }: CompletarTareaInput) => {
+    mutationFn: async ({
+      task,
+      resultado,
+      continuidad,
+      relevancia,
+      siguiente,
+    }: CompletarTareaInput) => {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId) throw new Error('No hay un despacho activo.')
-      if (!resultado.trim()) throw new Error('El resultado es obligatorio.')
-      const { data, error } = await client.rpc('crm_complete_task', {
+      if (relevancia && relevancia !== 'normal' && !resultado.trim()) {
+        throw new Error('Añade el resultado de la actuación o el hito.')
+      }
+      const { data, error } = await client.rpc('crm_complete_task_with_continuation', {
         target_task_id: task.id,
         target_expected_version: task.version,
         result_text: resultado.trim(),
         continuity_decision: continuidad ?? null,
         task_relevance: relevancia ?? 'normal',
+        next_title: siguiente?.titulo.trim() ?? null,
+        next_assignee_id: siguiente?.asignadoId ?? null,
+        next_due_on: siguiente?.fecha ?? null,
       })
       if (error?.code === '40001')
         throw new Error('Otro usuario modificó la tarea. Recarga antes de guardar.')

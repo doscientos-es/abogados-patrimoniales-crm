@@ -470,6 +470,19 @@ export type Database = {
         }
         Returns: TaskRow
       }
+      crm_complete_task_with_continuation: {
+        Args: {
+          target_task_id: string
+          target_expected_version: number
+          result_text: string
+          continuity_decision: string | null
+          task_relevance: TaskRelevance
+          next_title: string | null
+          next_assignee_id: string | null
+          next_due_on: string | null
+        }
+        Returns: TaskRow
+      }
       crm_set_task_client_visible: {
         Args: {
           target_task_id: string
@@ -1681,6 +1694,8 @@ export type TaskRow = {
   is_next_action: boolean
   waiting_reason: string | null
   waiting_until: string | null
+  waiting_started_at: string | null
+  waiting_for_dependencies: boolean
   waiting_detail: string
   completion_result: string
   relevance: TaskRelevance

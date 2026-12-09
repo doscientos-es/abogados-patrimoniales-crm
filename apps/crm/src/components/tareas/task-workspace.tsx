@@ -1,4 +1,4 @@
-﻿import { PopoverContent, PopoverTrigger } from '@doscientos/ui'
+import { PopoverContent, PopoverTrigger } from '@doscientos/ui'
 import { Link } from '@tanstack/react-router'
 import {
   BellRing,
@@ -12,24 +12,16 @@ import {
   GripVertical,
   Inbox as InboxIcon,
   Link2,
-  PanelRightOpen,
-  Play,
   Plus,
   Search,
   ShieldAlert,
   Milestone,
   SlidersHorizontal,
+  Star,
   Tag,
   X,
 } from 'lucide-react'
-import {
-  useMemo,
-  useState,
-  type DragEvent,
-  type FormEvent,
-  type MouseEventHandler,
-  type ReactNode,
-} from 'react'
+import { useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { PendingPanel, SectionHeader, ViewSwitch } from '@/components/common'
@@ -40,7 +32,7 @@ import {
 } from '@/components/tareas/task-create-dialog'
 import { TaskHoldDialog } from '@/components/tareas/task-hold-dialog'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
@@ -55,7 +47,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
-import { useMiembrosDespacho } from '@/features/crm'
+import { useMiembrosDespacho, useOportunidades } from '@/features/crm'
 import { useExpedientesPersistentes } from '@/features/expedientes'
 import {
   RELEVANCIA_TAREA_LABELS,
@@ -75,12 +67,29 @@ import {
   type TaskInboxItemRow,
   type TareaPersistida,
 } from '@/features/tareas'
+import {
+  isOpenTask,
+  isVisibleNextAction,
+  needsDeadlineValidation,
+} from '@/features/tareas/application/task-visibility'
+import { DeadlineValidationBanner } from '@/features/tareas/ui/deadline-validation-banner'
 import { TaskDetailDialog } from '@/features/tareas/ui/task-detail-dialog'
+import { isOverdue } from '@/shared/lib/time-status'
 
 type TaskView = 'calendar' | 'kanban' | 'list'
 type TaskFilterStatus = 'all' | TareaPersistida['estado']
 type TaskBoardColumnId = 'pending' | 'in-progress' | 'waiting'
 type TaskScope = 'mine' | 'delegated' | 'all' | 'administration'
+type QuickFilter = 'next' | 'overdue' | 'today' | 'week' | 'waiting' | 'unseen' | 'review'
+
+const QUICK_FILTERS: ReadonlyArray<[QuickFilter, string]> = [
+  ['next', 'Siguientes'],
+  ['overdue', 'Vencidas'],
+  ['today', 'Hoy'],
+  ['week', 'Esta semana'],
+  ['waiting', 'En espera'],
+  ['unseen', 'Sin abrir'],
+]
 
 const INBOX_STAGE_LABELS: Record<TaskInboxItemRow['stage'], string> = {
   inbox: 'INBOX',
@@ -142,34 +151,6 @@ function TaskIconHint({ label, children }: { label: string; children: ReactNode 
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
-  )
-}
-
-function TaskIconAction({
-  label,
-  icon,
-  onClick,
-  disabled,
-}: {
-  label: string
-  icon: ReactNode
-  onClick: MouseEventHandler<HTMLButtonElement>
-  disabled?: boolean
-}) {
-  return (
-    <TaskIconHint label={label}>
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        aria-label={label}
-        disabled={disabled}
-        onClick={onClick}
-        className="text-muted-foreground hover:text-foreground size-8 p-0"
-      >
-        {icon}
-      </Button>
-    </TaskIconHint>
   )
 }
 
@@ -337,19 +318,7 @@ export function reorderTasksWithFilteredItems(completeOrder: string[], visibleOr
   return completeOrder.map((id) => (visible.has(id) ? visibleOrder[nextVisibleIndex++] : id))
 }
 
-export type TaskWorkspaceProps = {
-  expedienteId?: string | undefined
-  expedienteLabel?: string | undefined
-  defaultAssigneeId?: string | null
-  titleTemplates?: string[]
-}
-
-export function TaskWorkspace({
-  expedienteId,
-  expedienteLabel,
-  defaultAssigneeId = null,
-  titleTemplates = [],
-}: TaskWorkspaceProps = {}) {
+export function TaskWorkspace() {
   const session = useAuthSession()
   const membership = useActiveMembership(session.user?.id)
   const firmId = membership.data?.firmId
@@ -357,6 +326,7 @@ export function TaskWorkspace({
   const labels = useEtiquetasTarea(firmId)
   const cases = useExpedientesPersistentes(firmId)
   const members = useMiembrosDespacho(firmId)
+  const leads = useOportunidades(firmId)
   const createTask = useCrearTarea(firmId)
   const change = useCambiarEstadoTarea(firmId)
   const hold = usePonerTareaEnEspera(firmId)
@@ -376,8 +346,8 @@ export function TaskWorkspace({
   const [relevanceFilter, setRelevanceFilter] = useState<
     'all' | Exclude<RelevanciaTarea, 'normal'>
   >('all')
-  const [scope, setScope] = useState<TaskScope>(expedienteId ? 'all' : 'mine')
-  const [onlyNextActions, setOnlyNextActions] = useState(false)
+  const [scope, setScope] = useState<TaskScope>('mine')
+  const [quickFilter, setQuickFilter] = useState<QuickFilter | null>(null)
   const [view, setView] = useState<TaskView>('kanban')
   const [calendarWeek, setCalendarWeek] = useState(() => weekStart(new Date()))
   const [calendarEditTask, setCalendarEditTask] = useState<TareaPersistida | null>(null)
@@ -385,6 +355,10 @@ export function TaskWorkspace({
     () =>
       new Map((cases.data ?? []).map((item) => [item.id, `${item.referencia} · ${item.titulo}`])),
     [cases.data],
+  )
+  const leadNames = useMemo(
+    () => new Map((leads.data ?? []).map((lead) => [lead.id, lead.titulo])),
+    [leads.data],
   )
   const memberNames = useMemo(
     () => new Map((members.data ?? []).map((member) => [member.id, member.nombre])),
@@ -413,15 +387,39 @@ export function TaskWorkspace({
       />
     )
 
-  const canValidate = membership.data?.role !== 'paralegal'
+  const canValidate = ['owner', 'admin', 'lawyer'].includes(membership.data?.role ?? '')
   const canEditTasks = membership.data?.role !== 'paralegal'
   const allTasks = tasks.data ?? []
-  const scopedTasks = expedienteId
-    ? allTasks.filter((task) => task.expedienteId === expedienteId)
-    : allTasks
-  const visible = scopedTasks.filter((task) => {
+  const now = new Date()
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const dayEnd = new Date(dayStart)
+  dayEnd.setDate(dayEnd.getDate() + 1)
+  const thisWeek = weekStart(now)
+  const weekEnd = shiftWeek(thisWeek, 1)
+  const calendarEnd = shiftWeek(calendarWeek, 1)
+  const review = canValidate ? allTasks.filter(needsDeadlineValidation) : []
+  const matchesQuickFilter = (task: TareaPersistida, filter: QuickFilter) => {
+    if (filter === 'review') return needsDeadlineValidation(task)
+    if (!isOpenTask(task)) return false
+    const due = taskDateValue(task.venceEn)
+    switch (filter) {
+      case 'next':
+        return isVisibleNextAction(task)
+      case 'overdue':
+        return isOverdue(task.venceEn, now.getTime())
+      case 'today':
+        return due >= dayStart.getTime() && due < dayEnd.getTime()
+      case 'week':
+        return due >= thisWeek.getTime() && due < weekEnd.getTime()
+      case 'waiting':
+        return task.estado === 'En espera'
+      case 'unseen':
+        return Boolean(task.asignadoId && !task.abiertaEn)
+    }
+  }
+  const filtered = allTasks.filter((task) => {
     const searchable =
-      `${task.titulo} ${task.descripcion} ${task.tipo} ${task.etiquetas.map((label) => label.nombre).join(' ')} ${caseNames.get(task.expedienteId ?? '') ?? ''}`.toLowerCase()
+      `${task.titulo} ${task.descripcion} ${task.tipo} ${task.etiquetas.map((label) => label.nombre).join(' ')} ${caseNames.get(task.expedienteId ?? '') ?? ''} ${leadNames.get(task.oportunidadId ?? '') ?? ''}`.toLowerCase()
     const matchesStatus = statusFilter === 'all' || task.estado === statusFilter
     return (
       (scope === 'all' ||
@@ -438,10 +436,22 @@ export function TaskWorkspace({
         (assigneeFilter === '' ? !task.asignadoId : task.asignadoId === assigneeFilter)) &&
       (labelFilter === 'all' || task.etiquetas.some((label) => label.id === labelFilter)) &&
       (relevanceFilter === 'all' || task.relevancia === relevanceFilter) &&
-      (!onlyNextActions || task.esSiguienteAccion) &&
       matchesStatus
     )
   })
+  const visible = filtered.filter((task) => {
+    if (quickFilter && !matchesQuickFilter(task, quickFilter)) return false
+    if (view === 'calendar') {
+      const due = taskDateValue(task.venceEn)
+      return !task.venceEn || (due >= calendarWeek.getTime() && due < calendarEnd.getTime())
+    }
+    return view !== 'kanban' || statusFilter !== 'all' || isOpenTask(task)
+  })
+  const overdueTasks =
+    view === 'calendar'
+      ? []
+      : sortTasksForAgenda(visible.filter((task) => matchesQuickFilter(task, 'overdue')))
+  const overdueIds = new Set(overdueTasks.map((task) => task.id))
   const orderedVisible =
     view === 'kanban'
       ? [...visible].sort(
@@ -458,8 +468,7 @@ export function TaskWorkspace({
     statusFilter,
     labelFilter,
     relevanceFilter,
-    onlyNextActions,
-  ].filter((value) => value !== 'all' && value !== false).length
+  ].filter((value) => value !== 'all').length
   const clearFilters = () => {
     setTypeFilter('all')
     setPriorityFilter('all')
@@ -467,7 +476,7 @@ export function TaskWorkspace({
     setStatusFilter('all')
     setLabelFilter('all')
     setRelevanceFilter('all')
-    setOnlyNextActions(false)
+    setQuickFilter(null)
   }
   const changeStatus = async (task: TareaPersistida, estado: TareaPersistida['estado']) => {
     try {
@@ -538,54 +547,62 @@ export function TaskWorkspace({
     }
   }
 
-  const Root = expedienteId ? 'section' : 'main'
+  const renderCard = (task: TareaPersistida) => (
+    <TaskCard
+      key={task.id}
+      task={task}
+      canValidate={canValidate}
+      pending={change.isPending || validate.isPending}
+      caseName={caseNames.get(task.expedienteId ?? '')}
+      leadName={leadNames.get(task.oportunidadId ?? '')}
+      assigneeName={memberNames.get(task.asignadoId ?? '')}
+      showAssignee={scope !== 'mine'}
+      onValidate={validateTask}
+      onEdit={editTask}
+      canEdit={canEditTasks}
+      memberOptions={members.data ?? []}
+      onOpen={(item) => setOpenTaskId(item.id)}
+    />
+  )
 
   return (
-    <Root
-      className={expedienteId ? 'space-y-4' : 'mx-auto max-w-6xl space-y-4 p-6'}
-      aria-label={expedienteId ? 'Tareas del expediente' : undefined}
-    >
-      {expedienteId ? (
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">Tareas</h2>
-            <p className="text-muted-foreground text-sm">
-              Trabajo pendiente y completado vinculado a este expediente.
-            </p>
-          </div>
+    <main className="mx-auto max-w-6xl space-y-4 p-6">
+      <SectionHeader
+        title="Tareas y plazos"
+        actions={
           <TaskCreateDialog
             firmId={firmId}
-            expedienteId={expedienteId}
-            title="Nueva tarea para el expediente"
-            contextLabel={expedienteLabel ? `el expediente ${expedienteLabel}` : 'este expediente'}
-            defaultAssigneeId={defaultAssigneeId}
+            cases={cases.data ?? []}
+            leads={leads.data ?? []}
             members={members.data ?? []}
             labels={labels.data ?? []}
-            titleTemplates={titleTemplates}
-            titleAriaLabel="Título de tarea"
             pending={createTask.isPending}
-            successMessage="Tarea vinculada al expediente."
-            onCreate={(input) => createTask.mutateAsync(input)}
+            onCreate={async (input) => {
+              const task = await createTask.mutateAsync(input)
+              setOpenTaskId(task.id)
+            }}
           />
-        </div>
-      ) : (
-        <SectionHeader
-          title="Tareas y plazos"
-          actions={
-            <TaskCreateDialog
-              firmId={firmId}
-              cases={cases.data ?? []}
-              members={members.data ?? []}
-              labels={labels.data ?? []}
-              pending={createTask.isPending}
-              onCreate={async (input) => {
-                const task = await createTask.mutateAsync(input)
-                setOpenTaskId(task.id)
-              }}
-            />
-          }
-        />
-      )}
+        }
+      />
+      <DeadlineValidationBanner
+        count={review.length}
+        action={
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              clearFilters()
+              setQuery('')
+              setScope('all')
+              setView('list')
+              setQuickFilter('review')
+            }}
+          >
+            Revisar plazos
+          </Button>
+        }
+      />
       <div className="flex flex-wrap items-center gap-2" aria-label="Ámbitos de tareas">
         {(
           [
@@ -600,50 +617,44 @@ export function TaskWorkspace({
             type="button"
             size="sm"
             variant={scope === id ? 'default' : 'outline'}
-            onClick={() => setScope(id)}
+            aria-pressed={scope === id}
+            onClick={() => {
+              setScope(id)
+              setQuickFilter(null)
+            }}
           >
             {label}
           </Button>
         ))}
-        <Button
-          type="button"
-          size="sm"
-          variant={onlyNextActions ? 'default' : 'outline'}
-          onClick={() => setOnlyNextActions((current) => !current)}
-        >
-          Siguientes acciones
-        </Button>
-        <Badge variant="secondary">
-          En espera: {scopedTasks.filter((task) => task.estado === 'En espera').length}
-        </Badge>
-        <Badge variant="secondary">
-          Sin abrir: {scopedTasks.filter((task) => task.asignadoId && !task.abiertaEn).length}
-        </Badge>
-        {expedienteId ? null : (
-          <Badge variant="secondary">
-            Sin siguiente acción:{' '}
-            {cases.data?.filter(
-              (item) =>
-                !allTasks.some(
-                  (task) =>
-                    task.expedienteId === item.id &&
-                    task.esSiguienteAccion &&
-                    !['Completada', 'Cancelada'].includes(task.estado),
-                ),
-            ).length ?? 0}
-          </Badge>
-        )}
       </div>
-      {expedienteId ? null : (
-        <TaskInbox
-          items={inbox.data ?? []}
-          tasks={allTasks}
-          pending={captureInbox.isPending || moveInbox.isPending}
-          onCapture={addInboxItem}
-          onMove={changeInboxStage}
-          onOpenTask={setOpenTaskId}
-        />
-      )}
+      <div className="flex flex-wrap items-center gap-2" aria-label="Filtros rápidos de tareas">
+        {(quickFilter === 'review'
+          ? [...QUICK_FILTERS, ['review', 'Por validar'] as const]
+          : QUICK_FILTERS
+        ).map(([id, label]) => (
+          <Button
+            key={id}
+            type="button"
+            size="sm"
+            variant={quickFilter === id ? 'default' : 'ghost'}
+            aria-pressed={quickFilter === id}
+            onClick={() => setQuickFilter((current) => (current === id ? null : id))}
+          >
+            {label}{' '}
+            <span className="tabular-nums">
+              {visible.filter((task) => matchesQuickFilter(task, id)).length}
+            </span>
+          </Button>
+        ))}
+      </div>
+      <TaskInbox
+        items={inbox.data ?? []}
+        tasks={allTasks}
+        pending={captureInbox.isPending || moveInbox.isPending}
+        onCapture={addInboxItem}
+        onMove={changeInboxStage}
+        onOpenTask={setOpenTaskId}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="task-search" className="relative min-w-56 flex-1">
           <span className="sr-only">Buscar tareas y plazos</span>
@@ -776,7 +787,15 @@ export function TaskWorkspace({
           />
         </div>
       </div>
-      {view === 'calendar' ? (
+      {overdueTasks.length ? (
+        <section aria-label="Tareas vencidas" className="space-y-2">
+          <h2 className="text-destructive text-sm font-semibold">
+            Vencidas ({overdueTasks.length})
+          </h2>
+          {overdueTasks.map(renderCard)}
+        </section>
+      ) : null}
+      {quickFilter === 'overdue' && overdueTasks.length ? null : view === 'calendar' ? (
         <TaskCalendar
           tasks={orderedVisible}
           week={calendarWeek}
@@ -785,14 +804,16 @@ export function TaskWorkspace({
           onCurrentWeek={() => setCalendarWeek(weekStart(new Date()))}
           onEdit={(task) => setCalendarEditTask(task)}
         />
-      ) : view === 'kanban' ? (
+      ) : view === 'kanban' && statusFilter !== 'Completada' && statusFilter !== 'Cancelada' ? (
         <TaskKanban
-          tasks={orderedVisible}
+          tasks={orderedVisible.filter((task) => !overdueIds.has(task.id))}
           allTasks={allTasks}
           canValidate={canValidate}
           pending={change.isPending || validate.isPending}
           caseNames={caseNames}
           memberNames={memberNames}
+          leadNames={leadNames}
+          showAssignee={scope !== 'mine'}
           onChangeStatus={changeStatus}
           onValidate={validateTask}
           onEdit={editTask}
@@ -827,22 +848,7 @@ export function TaskWorkspace({
         />
       ) : (
         <section aria-label="Lista de tareas" className="space-y-3">
-          {orderedVisible.map((task) => (
-            <TaskCard
-              key={task.id}
-              task={task}
-              canValidate={canValidate}
-              pending={change.isPending || validate.isPending}
-              caseName={caseNames.get(task.expedienteId ?? '')}
-              assigneeName={memberNames.get(task.asignadoId ?? '')}
-              onChangeStatus={changeStatus}
-              onValidate={validateTask}
-              onEdit={editTask}
-              canEdit={canEditTasks}
-              memberOptions={members.data ?? []}
-              onOpen={(item) => setOpenTaskId(item.id)}
-            />
-          ))}
+          {orderedVisible.filter((task) => !overdueIds.has(task.id)).map(renderCard)}
           {!orderedVisible.length ? <EmptyTasks /> : null}
         </section>
       )}
@@ -854,7 +860,6 @@ export function TaskWorkspace({
             pending={change.isPending || validate.isPending}
             caseName={caseNames.get(calendarEditTask.expedienteId ?? '')}
             assigneeName={memberNames.get(calendarEditTask.asignadoId ?? '')}
-            onChangeStatus={changeStatus}
             onValidate={validateTask}
             onEdit={editTask}
             canEdit={canEditTasks}
@@ -871,7 +876,7 @@ export function TaskWorkspace({
         }}
         onOpenTask={setOpenTaskId}
       />
-    </Root>
+    </main>
   )
 }
 
@@ -1290,7 +1295,12 @@ function CalendarDayColumn({
               new Date(task.venceEn ?? ''),
             )}
           </span>
-          <span className="line-clamp-2 block">{task.titulo}</span>
+          <span className="line-clamp-2 block">
+            {task.reunion?.['specialType'] === 'meeting' &&
+            task.reunion?.['status'] === 'preparation'
+              ? `Preparación: ${task.titulo}`
+              : task.titulo}
+          </span>
         </button>
       ))}
       <span className="sr-only">Eventos del {day.toLocaleDateString('es-ES')}</span>
@@ -1305,6 +1315,8 @@ function TaskKanban({
   pending,
   caseNames,
   memberNames,
+  leadNames,
+  showAssignee,
   onChangeStatus,
   onValidate,
   onEdit,
@@ -1324,6 +1336,8 @@ function TaskKanban({
   pending: boolean
   caseNames: ReadonlyMap<string, string>
   memberNames: ReadonlyMap<string, string>
+  leadNames: ReadonlyMap<string, string>
+  showAssignee: boolean
   onChangeStatus: (task: TareaPersistida, status: TareaPersistida['estado']) => Promise<void>
   onValidate: (
     task: TareaPersistida,
@@ -1446,8 +1460,9 @@ function TaskKanban({
                       pending={pending}
                       compact
                       caseName={caseNames.get(task.expedienteId ?? '')}
+                      leadName={leadNames.get(task.oportunidadId ?? '')}
                       assigneeName={memberNames.get(task.asignadoId ?? '')}
-                      onChangeStatus={onChangeStatus}
+                      showAssignee={showAssignee}
                       onValidate={onValidate}
                       onEdit={onEdit}
                       canEdit={canEdit}
@@ -1500,8 +1515,9 @@ function TaskCard({
   pending,
   compact = false,
   caseName,
+  leadName,
   assigneeName,
-  onChangeStatus,
+  showAssignee = true,
   onValidate,
   onEdit,
   canEdit,
@@ -1516,8 +1532,9 @@ function TaskCard({
   pending: boolean
   compact?: boolean
   caseName?: string | undefined
+  leadName?: string | undefined
   assigneeName?: string | undefined
-  onChangeStatus: (task: TareaPersistida, status: TareaPersistida['estado']) => Promise<void>
+  showAssignee?: boolean
   onValidate: (
     task: TareaPersistida,
     decision: 'Validado' | 'Rechazado',
@@ -1565,12 +1582,12 @@ function TaskCard({
       setEditBusy(false)
     }
   }
-  const closed = task.estado === 'Completada' || task.estado === 'Cancelada'
-  const overdue = !closed && Boolean(task.venceEn) && new Date(task.venceEn ?? '') < new Date()
-  const actionable = task.validacion !== 'Propuesto' && !closed
+  const overdue = isOpenTask(task) && isOverdue(task.venceEn)
+  const validateDeadline = needsDeadlineValidation(task)
+  const next = isVisibleNextAction(task)
   return (
     <Card
-      className={`${compact ? 'group/task border-border bg-card hover:border-primary/35 rounded-xl shadow-sm transition-all hover:shadow-md' : ''} ${drag?.isDragged ? 'opacity-50' : ''}`}
+      className={`hover:border-primary/35 relative ${compact ? 'group/task bg-card rounded-xl shadow-sm transition-all hover:shadow-md' : ''} ${validateDeadline ? 'border-destructive/60' : ''} ${drag?.isDragged ? 'opacity-50' : ''}`}
     >
       <CardContent className={`space-y-2.5 ${compact ? 'p-3' : 'pt-6'}`}>
         <div className="flex items-start justify-between gap-2">
@@ -1584,7 +1601,7 @@ function TaskCard({
                 aria-describedby="task-drag-help"
                 onDragStart={drag.onStart}
                 onDragEnd={drag.onEnd}
-                className="text-muted-foreground hover:bg-muted hover:text-foreground mt-0.5 -ml-1 flex h-6 w-5 shrink-0 cursor-grab items-center justify-center rounded transition-colors active:cursor-grabbing disabled:cursor-not-allowed"
+                className="text-muted-foreground hover:bg-muted hover:text-foreground relative z-10 mt-0.5 -ml-1 flex h-6 w-5 shrink-0 cursor-grab items-center justify-center rounded transition-colors active:cursor-grabbing disabled:cursor-not-allowed"
               >
                 <GripVertical className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1594,8 +1611,14 @@ function TaskCard({
                 <button
                   type="button"
                   onClick={() => onOpen(task)}
-                  className="hover:text-primary line-clamp-2 text-left text-[15px] leading-5 font-semibold transition-colors hover:underline"
+                  className="hover:text-primary focus-visible:ring-ring text-left text-[15px] leading-5 font-semibold transition-colors after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:after:ring-2"
                 >
+                  {next ? (
+                    <Star
+                      className="mr-1 inline size-3.5 fill-current text-amber-700 dark:text-amber-400"
+                      aria-label="Siguiente acción"
+                    />
+                  ) : null}
                   {task.titulo}
                 </button>
               ) : (
@@ -1614,18 +1637,20 @@ function TaskCard({
               ) : null}
             </div>
           </div>
-          <Badge
-            className={`h-6 shrink-0 gap-1 rounded-full px-2 text-[11px] ${TASK_PRIORITY_CLASS[task.prioridad]}`}
-          >
-            <Flag className="h-3 w-3" aria-hidden="true" />
-            {task.critico ? 'Crítica' : task.prioridad}
-          </Badge>
+          {task.prioridad === 'Alta' || task.critico ? (
+            <Badge
+              className={`h-6 shrink-0 gap-1 rounded-full px-2 text-[11px] ${TASK_PRIORITY_CLASS[task.prioridad]}`}
+            >
+              <Flag className="h-3 w-3" aria-hidden="true" />
+              {task.critico ? 'Crítica' : task.prioridad}
+            </Badge>
+          ) : null}
         </div>
         {task.expedienteId ? (
           <Link
             to="/expedientes/$id"
             params={{ id: task.expedienteId }}
-            className="text-muted-foreground hover:text-primary flex min-w-0 items-center gap-1.5 text-xs transition-colors"
+            className="text-muted-foreground hover:text-primary relative z-10 flex w-fit max-w-full min-w-0 items-center gap-1.5 text-xs transition-colors"
           >
             <BriefcaseBusiness className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{caseName ?? 'Expediente vinculado'}</span>
@@ -1635,24 +1660,26 @@ function TaskCard({
           <Link
             to="/oportunidades/$id"
             params={{ id: task.oportunidadId }}
-            className="text-muted-foreground hover:text-primary flex min-w-0 items-center gap-1.5 text-xs transition-colors"
+            className="text-muted-foreground hover:text-primary relative z-10 flex w-fit max-w-full min-w-0 items-center gap-1.5 text-xs transition-colors"
           >
             <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">Lead vinculado</span>
+            <span className="truncate">{leadName ? `Lead: ${leadName}` : 'Lead vinculado'}</span>
           </Link>
         ) : null}
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="text-foreground flex min-w-0 items-center gap-1.5">
-            <span
-              className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${assigneeName ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}
-              aria-hidden="true"
-            >
-              {assigneeName ? initialsOf(assigneeName) : '?'}
+        <div className={`flex items-center gap-2 text-xs ${showAssignee ? 'justify-between' : ''}`}>
+          {showAssignee ? (
+            <span className="text-foreground flex min-w-0 items-center gap-1.5">
+              <span
+                className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${assigneeName ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}
+                aria-hidden="true"
+              >
+                {assigneeName ? initialsOf(assigneeName) : '?'}
+              </span>
+              <span className={`truncate ${assigneeName ? '' : 'text-muted-foreground'}`}>
+                {assigneeName ?? 'Sin responsable'}
+              </span>
             </span>
-            <span className={`truncate ${assigneeName ? '' : 'text-muted-foreground'}`}>
-              {assigneeName ?? 'Sin responsable'}
-            </span>
-          </span>
+          ) : null}
           <span
             className={`flex shrink-0 items-center gap-1 whitespace-nowrap ${overdue ? 'text-destructive font-medium' : 'text-muted-foreground'}`}
           >
@@ -1662,10 +1689,12 @@ function TaskCard({
         </div>
         <div className="border-border flex items-center justify-between gap-2 border-t pt-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
-            <Badge variant="secondary" className="h-6 gap-1 px-2 text-[11px]">
-              <Tag className="h-3 w-3" aria-hidden="true" />
-              {task.tipo}
-            </Badge>
+            {task.tipo !== 'Tarea' ? (
+              <Badge variant="secondary" className="h-6 gap-1 px-2 text-[11px]">
+                <Tag className="h-3 w-3" aria-hidden="true" />
+                {task.tipo}
+              </Badge>
+            ) : null}
             {task.relevancia !== 'normal' ? (
               <Badge
                 variant={task.relevancia === 'milestone' ? 'default' : 'outline'}
@@ -1696,53 +1725,21 @@ function TaskCard({
                 </span>
               </TaskIconHint>
             ) : null}
-            {task.validacion === 'Propuesto' ? (
+            {validateDeadline ? (
               <Badge
                 variant="outline"
-                className="border-warning/30 bg-warning/10 text-warning-foreground h-6 gap-1 px-2 text-[11px]"
+                className="border-destructive/30 bg-destructive/10 text-destructive h-6 gap-1 px-2 text-[11px]"
               >
                 <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                Pendiente de validar
+                Validar plazo
               </Badge>
             ) : null}
           </div>
-          {actionable ? (
-            <div className="flex shrink-0 items-center gap-0.5">
-              {task.estado === 'Pendiente' ? (
-                <TaskIconAction
-                  label="Empezar"
-                  icon={<Play className="h-4 w-4" aria-hidden="true" />}
-                  disabled={pending}
-                  onClick={() => void onChangeStatus(task, 'En curso')}
-                />
-              ) : null}
-              {onOpen ? (
-                <TaskIconAction
-                  label="Abrir detalle"
-                  icon={<PanelRightOpen className="h-4 w-4" aria-hidden="true" />}
-                  onClick={() => onOpen(task)}
-                />
-              ) : (
-                <TaskIconHint label="Abrir detalle">
-                  <Link
-                    to="/tareas/$taskId"
-                    params={{ taskId: task.id }}
-                    aria-label="Abrir detalle"
-                    className={buttonVariants({
-                      variant: 'ghost',
-                      size: 'sm',
-                      className: 'text-muted-foreground hover:text-foreground size-8 p-0',
-                    })}
-                  >
-                    <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </TaskIconHint>
-              )}
-            </div>
-          ) : null}
         </div>
-        {task.validacion === 'Propuesto' && canValidate ? (
-          <div className={`grid gap-2 ${compact ? '' : 'md:grid-cols-[1fr_1fr_auto]'}`}>
+        {validateDeadline && canValidate ? (
+          <div
+            className={`relative z-10 grid gap-2 ${compact ? '' : 'md:grid-cols-[1fr_1fr_auto]'}`}
+          >
             <Input
               value={source}
               onChange={(event) => setSource(event.target.value)}

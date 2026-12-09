@@ -10,7 +10,7 @@ export type GlobalCaseAlert = {
   caseTitle: string
   level: 'critical' | 'warning'
   message: string
-  source: 'task' | 'deadline' | 'activity'
+  source: 'task' | 'deadline' | 'activity' | 'next-action'
 }
 
 /** Build actionable review alerts only from persisted case, task and activity data. */
@@ -26,7 +26,9 @@ export function buildGlobalCaseAlerts(
         ? 'deadline'
         : message.startsWith('Tarea vencida:')
           ? 'task'
-          : 'activity'
+          : message === 'Sin siguiente acción'
+            ? 'next-action'
+            : 'activity'
       return {
         id: `${caseItem.id}:${source}:${index}`,
         caseId: caseItem.id,
