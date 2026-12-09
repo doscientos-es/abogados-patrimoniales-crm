@@ -26,6 +26,8 @@ Las migraciones de base de datos residen en `supabase/migrations`. La aplicació
 La fuente de verdad del alcance P0/P1/P2, flujos, permisos, aceptación y Definition of Done es
 [`docs/mvp-juridico-aprobado.md`](docs/mvp-juridico-aprobado.md).
 
+El [plan de Gmail en LEX](docs/lex-gmail-sync-plan.md) define bandeja privada, historial y adjuntos; no es una integración activada.
+
 Los datos de demostración deben identificarse de forma inequívoca y mantenerse separados de los datos reales del despacho.
 
 ## Novedades del producto
