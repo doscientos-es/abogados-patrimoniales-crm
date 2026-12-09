@@ -34,8 +34,37 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   })
 }
 
+const localHosts = new Set(['127.0.0.1', 'localhost', '[::1]'])
+
+function localSupabaseOrigins(requestUrl: URL) {
+  // Do not widen the published CSP, even if the build was given a loopback URL by mistake.
+  if (
+    !import.meta.env.DEV ||
+    requestUrl.protocol !== 'http:' ||
+    !localHosts.has(requestUrl.hostname)
+  )
+    return null
+  const configured: unknown = import.meta.env['VITE_SUPABASE_URL']
+  if (typeof configured !== 'string') return null
+  try {
+    const url = new URL(configured)
+    if (
+      url.protocol === 'http:' &&
+      localHosts.has(url.hostname) &&
+      url.port === '54321' &&
+      (configured === url.origin || configured === url.origin + '/')
+    )
+      return { http: url.origin, websocket: 'ws://' + url.host }
+  } catch {
+    // Leave the standard CSP in place for an invalid development URL.
+  }
+  return null
+}
+
 function withPrivateAppHeaders(response: Response, request: Request): Response {
   const headers = new Headers(response.headers)
+  const requestUrl = new URL(request.url)
+  const localSupabase = localSupabaseOrigins(requestUrl)
   headers.set(
     'Content-Security-Policy',
     [
@@ -47,24 +76,26 @@ function withPrivateAppHeaders(response: Response, request: Request): Response {
       "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "img-src 'self' https://*.supabase.co data: blob:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.zippopotam.us",
+      "img-src 'self' https://*.supabase.co data: blob:" +
+        (localSupabase ? ' ' + localSupabase.http : ''),
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.zippopotam.us" +
+        (localSupabase ? ' ' + localSupabase.http + ' ' + localSupabase.websocket : ''),
       "media-src 'self' blob:",
       "worker-src 'self' blob:",
-      'upgrade-insecure-requests',
+      ...(localSupabase ? [] : ['upgrade-insecure-requests']),
     ].join('; '),
   )
   headers.set('Permissions-Policy', 'camera=(), geolocation=(), microphone=(), payment=()')
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
   headers.set('X-Content-Type-Options', 'nosniff')
   headers.set('X-Frame-Options', 'DENY')
-  if (PUBLIC_LEGAL_PATHS.has(new URL(request.url).pathname)) {
+  if (PUBLIC_LEGAL_PATHS.has(requestUrl.pathname)) {
     headers.delete('X-Robots-Tag')
   } else {
     headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
   }
 
-  if (new URL(request.url).protocol === 'https:') {
+  if (requestUrl.protocol === 'https:') {
     headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   }
 

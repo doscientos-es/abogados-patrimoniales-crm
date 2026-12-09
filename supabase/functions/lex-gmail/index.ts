@@ -18,6 +18,7 @@ import {
   googleAuthorizationUrl,
   isStateValue,
   randomValue,
+  readGmailAppOrigin,
   readGmailConfig,
   readGmailInbox,
   revokeGoogleToken,
@@ -112,15 +113,8 @@ Deno.serve(async (req) => {
   const allowedOrigin = origin !== null && origin === config?.appOrigin
   // No Gmail credentials or responses go to other origins. An unconfigured project
   // remains off. Allow only the configured UI origin to read that status.
-  let disabledOrigin = ''
-  if (!config) {
-    try {
-      const expected = new URL(env('LEX_GMAIL_APP_ORIGIN'))
-      if (expected.protocol === 'https:' && origin === expected.origin) disabledOrigin = origin
-    } catch {
-      /* not configured */
-    }
-  }
+  const disabledOrigin =
+    !config && origin !== null && origin === readGmailAppOrigin(env, projectUrl)
   const headers =
     allowedOrigin || disabledOrigin
       ? {

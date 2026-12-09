@@ -10,6 +10,7 @@ import {
   GMAIL_SCOPE,
   googleAuthorizationUrl,
   normalizeGmailMessage,
+  readGmailAppOrigin,
   readGmailConfig,
   readGmailInbox,
   tokenContext,
@@ -51,6 +52,71 @@ const sample = {
     ],
   },
 }
+
+describe('Separación del Gmail local y alojado', () => {
+  const localVars = {
+    ...vars,
+    LEX_GMAIL_LOCAL_DEV: 'true',
+    LEX_GMAIL_APP_ORIGIN: 'http://127.0.0.1:8080',
+    LEX_GMAIL_REDIRECT_URI: 'http://127.0.0.1:54321/functions/v1/lex-gmail',
+  }
+  const env = (overrides: Record<string, string> = {}) => {
+    const values: Record<string, string> = { ...localVars, ...overrides }
+    return (name: string) => values[name] ?? ''
+  }
+  const gateway = 'http://kong:8000'
+
+  it('solo permite HTTP en loopback con opt-in desde el runtime de desarrollo', () => {
+    const local = readGmailConfig(env(), gateway)
+    expect(local).toMatchObject({
+      appOrigin: localVars.LEX_GMAIL_APP_ORIGIN,
+      redirectUri: localVars.LEX_GMAIL_REDIRECT_URI,
+    })
+    expect(readGmailConfig(env(), 'http://127.0.0.1:54321')).toEqual(local)
+    expect(readGmailConfig(env({ LEX_GMAIL_LOCAL_DEV: '' }), gateway)).toBeNull()
+    expect(readGmailConfig(env(), 'http://192.168.1.2:54321')).toBeNull()
+    expect(readGmailConfig(env(), 'http://kong:8001')).toBeNull()
+    expect(readGmailConfig(env({ LEX_GMAIL_STAFF_DOMAIN: '' }), gateway)).toBeNull()
+  })
+
+  it('no abre CORS ni acepta callbacks locales en una función alojada', () => {
+    for (const project of ['https://project.supabase.co', 'https://api.lex.test']) {
+      expect(readGmailConfig(env(), project)).toBeNull()
+      expect(readGmailAppOrigin(env(), project)).toBeNull()
+    }
+    for (const name of ['DENO_DEPLOYMENT_ID', 'SB_REGION']) {
+      const hosted = env({ [name]: 'hosted' })
+      expect(readGmailConfig(hosted, gateway)).toBeNull()
+      expect(readGmailAppOrigin(hosted, gateway)).toBeNull()
+    }
+    expect(
+      readGmailAppOrigin(
+        env({ LEX_GMAIL_APP_ORIGIN: 'https://localhost:8080' }),
+        'https://api.lex.test',
+      ),
+    ).toBeNull()
+    expect(readGmailConfig((name) => vars[name] ?? '', 'https://api.lex.test')).toEqual(config)
+  })
+
+  it('rechaza LAN, dominios que aparentan ser loopback y URLs con ruta o parámetros ajenos', () => {
+    expect(
+      readGmailAppOrigin(env({ LEX_GMAIL_APP_ORIGIN: 'http://127.0.0.1.nip.io:8080' }), gateway),
+    ).toBeNull()
+    expect(
+      readGmailAppOrigin(
+        env({ LEX_GMAIL_APP_ORIGIN: 'http://127.0.0.1:8080/?next=other' }),
+        gateway,
+      ),
+    ).toBeNull()
+    for (const badRedirect of [
+      'http://192.168.1.2:54321/functions/v1/lex-gmail',
+      'https://api.lex.test/functions/v1/lex-gmail',
+      'http://127.0.0.1:54321/functions/v1/lex-gmail?target=other',
+      'http://127.0.0.1:54321/functions/v1/other',
+    ])
+      expect(readGmailConfig(env({ LEX_GMAIL_REDIRECT_URI: badRedirect }), gateway)).toBeNull()
+  })
+})
 
 describe('OAuth personal de Gmail', () => {
   it('solo solicita lectura y ata el flujo al callback configurado, nonce y PKCE', async () => {

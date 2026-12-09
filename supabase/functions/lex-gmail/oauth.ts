@@ -20,18 +20,73 @@ export type GmailConfig = Readonly<{
   key: Uint8Array<ArrayBuffer>
 }>
 
-export function readGmailConfig(
-  env: (name: string) => string,
-  projectUrl: string,
-): GmailConfig | null {
+type ReadEnv = (name: string) => string
+type EndpointMode = 'hosted' | 'local'
+const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
+const localGateways = new Set([
+  'http://kong:8000',
+  'http://localhost:54321',
+  'http://127.0.0.1:54321',
+  'http://[::1]:54321',
+])
+const callbackPath = '/functions/v1/lex-gmail'
+
+function endpointMode(env: ReadEnv, project: string): EndpointMode | null {
+  try {
+    const gateway = new URL(project)
+    if (gateway.protocol === 'https:' && !loopbackHosts.has(gateway.hostname)) return 'hosted'
+    // The local Docker gateway is different from the URL the browser and Google use.
+    // A configured development flag cannot make a hosted project accept loopback.
+    if (
+      env('LEX_GMAIL_LOCAL_DEV') === 'true' &&
+      !env('DENO_DEPLOYMENT_ID') &&
+      !env('SB_REGION') &&
+      localGateways.has(gateway.origin) &&
+      gateway.href === gateway.origin + '/'
+    )
+      return 'local'
+  } catch {
+    // Invalid project URL leaves the integration disabled.
+  }
+  return null
+}
+
+function browserEndpoint(url: URL, mode: EndpointMode | null) {
+  if (mode === 'local')
+    return loopbackHosts.has(url.hostname) && ['http:', 'https:'].includes(url.protocol)
+  const hostname = url.hostname.replace(/\.$/, '')
+  return (
+    mode === 'hosted' &&
+    url.protocol === 'https:' &&
+    !loopbackHosts.has(hostname) &&
+    !hostname.endsWith('.localhost')
+  )
+}
+
+export function readGmailAppOrigin(env: ReadEnv, projectUrl: string) {
+  try {
+    const raw = env('LEX_GMAIL_APP_ORIGIN')
+    const app = new URL(raw)
+    if (
+      browserEndpoint(app, endpointMode(env, projectUrl)) &&
+      (raw === app.origin || raw === app.origin + '/')
+    )
+      return app.origin
+  } catch {
+    // Invalid app origin leaves the integration disabled.
+  }
+  return null
+}
+
+export function readGmailConfig(env: ReadEnv, projectUrl: string): GmailConfig | null {
   const clientId = env('LEX_GMAIL_CLIENT_ID')
   const clientSecret = env('LEX_GMAIL_CLIENT_SECRET')
   const firmId = env('LEX_GMAIL_FIRM_ID')
   const staffDomain = env('LEX_GMAIL_STAFF_DOMAIN').toLowerCase()
   try {
-    const app = new URL(env('LEX_GMAIL_APP_ORIGIN'))
-    const project = new URL(projectUrl)
-    const redirect = new URL(env('LEX_GMAIL_REDIRECT_URI'))
+    const appOrigin = readGmailAppOrigin(env, projectUrl)
+    const configuredRedirect = env('LEX_GMAIL_REDIRECT_URI')
+    const redirect = new URL(configuredRedirect)
     const key = fromBase64Url(env('LEX_GMAIL_ENCRYPTION_KEY'))
     if (
       !/^[\da-z_-]+\.apps\.googleusercontent\.com$/i.test(clientId) ||
@@ -39,11 +94,9 @@ export function readGmailConfig(
       !UUID.test(firmId) ||
       !/^[a-z\d-]+(?:\.[a-z\d-]+)+$/.test(staffDomain) ||
       key.byteLength !== 32 ||
-      app.protocol !== 'https:' ||
-      !['https:', 'http:'].includes(project.protocol) ||
-      redirect.protocol !== 'https:' ||
-      redirect.href !== redirect.origin + '/functions/v1/lex-gmail' ||
-      app.href !== `${app.origin}/`
+      !appOrigin ||
+      !browserEndpoint(redirect, endpointMode(env, projectUrl)) ||
+      configuredRedirect !== redirect.origin + callbackPath
     )
       return null
     return {
@@ -51,7 +104,7 @@ export function readGmailConfig(
       clientSecret,
       firmId,
       staffDomain,
-      appOrigin: app.origin,
+      appOrigin,
       redirectUri: redirect.href,
       key,
     }
