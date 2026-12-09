@@ -92,6 +92,15 @@ begin
   end;
   begin
     perform public.crm_create_linked_task(
+      own_firm, contact, null, 'event', 'Meeting', '', 'medium', due, null, actor,
+      new_meeting_details => '{"specialType":"meeting"}'::jsonb
+    );
+    raise exception 'Direct special meeting unexpectedly accepted';
+  exception when invalid_parameter_value then
+    if sqlerrm <> 'Crea la reunión desde un expediente o una oportunidad' then raise; end if;
+  end;
+  begin
+    perform public.crm_create_linked_task(
       own_firm, contact, null, 'task', 'Wrong assignee', '', 'medium', due, null, outsider
     );
     raise exception 'Foreign assignee unexpectedly accepted';

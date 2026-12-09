@@ -122,6 +122,10 @@ describe('TaskCreateDialog', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
       expect(screen.queryByRole('button', { name: 'Plazo' })).toBeNull()
       expect(screen.queryByLabelText('Vinculada a *')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Plantilla' }))
+      expect(screen.queryByRole('menuitem', { name: 'Reunión' })).toBeNull()
+      expect(screen.getByRole('menuitem', { name: 'Comunicación' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Plantilla' }))
       fireEvent.change(screen.getByLabelText('Título *'), {
         target: { value: 'Confirmar documentación' },
       })

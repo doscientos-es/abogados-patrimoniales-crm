@@ -106,6 +106,10 @@ begin
     raise exception 'Los datos del evento deben ser un objeto' using errcode = '22023';
   end if;
 
+  if new_meeting_details ->> 'specialType' = 'meeting' then
+    raise exception 'Crea la reunión desde un expediente o una oportunidad' using errcode = '22023';
+  end if;
+
   insert into public.crm_tasks (
     firm_id, contact_id, onboarding_id, kind, title, description, priority, due_at, due_on,
     reminder_at, assigned_to, validation_status, critical, parent_task_id, meeting_details
