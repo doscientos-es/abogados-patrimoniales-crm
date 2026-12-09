@@ -61,9 +61,12 @@ describe('suggest one Gmail link from server-owned metadata', () => {
   it('fetches exactly the chosen message with the owner token and only address metadata', async () => {
     const deps = ports()
     expect(await suggestGmailLink(id, deps)).toEqual(success)
-    const [url, options] = deps.fetcher.mock.calls[0]!
-    expect(String(url)).toContain(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?`)
-    const params = new URL(String(url)).searchParams
+    const call = deps.fetcher.mock.calls[0]
+    if (!call) throw new Error('Expected Google metadata request')
+    const [url, options] = call
+    if (!(url instanceof URL)) throw new Error('Expected an absolute metadata URL')
+    expect(url.href).toContain(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?`)
+    const params = url.searchParams
     expect(params.get('format')).toBe('metadata')
     expect(params.get('fields')).toBe('id,labelIds,payload(headers(name,value))')
     expect(params.getAll('metadataHeaders')).toEqual(['From', 'To', 'Cc', 'Reply-To', 'Bcc'])

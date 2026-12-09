@@ -66,21 +66,21 @@ function decodeMessage(
   expectedId: string,
 ): { headers: MessageHeaders; direction: GmailMatchingInput['direction'] } | null {
   const message = object(value)
-  if (message?.id !== expectedId || !Array.isArray(message.labelIds)) return null
-  if (message.labelIds.some((label) => ['SPAM', 'TRASH', 'DRAFT'].includes(label))) return null
-  const sent = message.labelIds.includes('SENT')
-  if (!sent && !message.labelIds.includes('INBOX')) return null
-  const rows = object(message.payload)?.headers
+  if (message?.['id'] !== expectedId || !Array.isArray(message['labelIds'])) return null
+  if (message['labelIds'].some((label) => ['SPAM', 'TRASH', 'DRAFT'].includes(label))) return null
+  const sent = message['labelIds'].includes('SENT')
+  if (!sent && !message['labelIds'].includes('INBOX')) return null
+  const rows = object(message['payload'])?.['headers']
   if (!Array.isArray(rows) || rows.length > 20) return null
   const seen = new Map<string, string[]>()
   for (const raw of rows) {
     const row = object(raw)
-    if (typeof row?.name !== 'string' || typeof row.value !== 'string') return null
-    const name = row.name.toLowerCase()
+    if (typeof row?.['name'] !== 'string' || typeof row['value'] !== 'string') return null
+    const name = row['name'].toLowerCase()
     if (!FIELDS.some((field) => field.toLowerCase() === name)) continue
     // Do not inspect Bcc identities or treat a partly visible envelope as complete.
     if (name === 'bcc' || seen.has(name)) return null
-    const parsed = parseAddressList(row.value)
+    const parsed = parseAddressList(row['value'])
     if (!parsed) return null
     seen.set(name, parsed)
   }
