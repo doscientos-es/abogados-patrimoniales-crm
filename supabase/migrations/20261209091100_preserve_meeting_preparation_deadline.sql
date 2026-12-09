@@ -4,6 +4,7 @@
 do $$
 declare
   definition text;
+  matched_due_block text;
   previous_due_block constant text := $before$
       due_at = case when next_status in ('scheduled', 'in_progress', 'finished')
         then (new_meeting_details ->> 'startsAt')::timestamptz else null end,
@@ -24,10 +25,16 @@ begin
   select pg_get_functiondef(
     'public.crm_update_special_meeting(uuid,integer,jsonb)'::regprocedure
   ) into definition;
-  if position(previous_due_block in definition) = 0 then
-    raise exception 'Apply the meeting confirmation workflow before preserving preparation deadlines';
+  if position(previous_due_block in definition) > 0 then
+    matched_due_block := previous_due_block;
+  else
+    -- Earlier deployments stored the same function body on one line.
+    matched_due_block := regexp_replace(btrim(previous_due_block, E'\n '), '[[:space:]]+', ' ', 'g');
+    if position(matched_due_block in definition) = 0 then
+      raise exception 'Apply the meeting confirmation workflow before preserving preparation deadlines';
+    end if;
   end if;
-  execute replace(definition, previous_due_block, preparation_due_block);
+  execute replace(definition, matched_due_block, preparation_due_block);
 end;
 $$;
 
