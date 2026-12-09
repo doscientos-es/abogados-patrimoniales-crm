@@ -254,26 +254,26 @@ export async function verifyGoogleIdentity(
   )
     throw new GoogleFailure('authorization')
   const claims = JSON.parse(decoder.decode(fromBase64Url(payload))) as Record<string, unknown>
-  const email = asStaffEmail(claims.email, expected.domain)
+  const email = asStaffEmail(claims['email'], expected.domain)
   if (
-    typeof claims.iss !== 'string' ||
-    !googleIssuers.has(claims.iss) ||
-    claims.aud !== expected.clientId ||
-    (claims.azp != null && claims.azp !== expected.clientId) ||
-    typeof claims.exp !== 'number' ||
-    claims.exp <= now ||
-    typeof claims.iat !== 'number' ||
-    claims.iat < now - 900 ||
-    claims.iat > now + 60 ||
-    claims.nonce !== expected.nonce ||
-    claims.hd !== expected.domain ||
-    claims.email_verified !== true ||
+    typeof claims['iss'] !== 'string' ||
+    !googleIssuers.has(claims['iss']) ||
+    claims['aud'] !== expected.clientId ||
+    (claims['azp'] != null && claims['azp'] !== expected.clientId) ||
+    typeof claims['exp'] !== 'number' ||
+    claims['exp'] <= now ||
+    typeof claims['iat'] !== 'number' ||
+    claims['iat'] < now - 900 ||
+    claims['iat'] > now + 60 ||
+    claims['nonce'] !== expected.nonce ||
+    claims['hd'] !== expected.domain ||
+    claims['email_verified'] !== true ||
     email !== expected.email ||
-    typeof claims.sub !== 'string' ||
-    !/^[\da-z_-]{1,128}$/i.test(claims.sub)
+    typeof claims['sub'] !== 'string' ||
+    !/^[\da-z_-]{1,128}$/i.test(claims['sub'])
   )
     throw new GoogleFailure('authorization')
-  return { sub: claims.sub, email }
+  return { sub: claims['sub'], email }
 }
 
 export async function exchangeGoogleCode(

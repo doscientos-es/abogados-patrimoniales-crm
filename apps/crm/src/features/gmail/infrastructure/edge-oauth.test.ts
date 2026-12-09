@@ -60,7 +60,7 @@ describe('OAuth personal de Gmail', () => {
     )
     expect(url.origin).toBe('https://accounts.google.com')
     expect(url.searchParams.get('scope')).toBe(`openid email ${GMAIL_SCOPE}`)
-    expect(url.searchParams.get('redirect_uri')).toBe(vars.LEX_GMAIL_REDIRECT_URI)
+    expect(url.searchParams.get('redirect_uri')).toBe(vars['LEX_GMAIL_REDIRECT_URI'])
     expect(url.searchParams.get('code_challenge')).toBe(challenge)
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
     expect(url.searchParams.get('access_type')).toBe('offline')
