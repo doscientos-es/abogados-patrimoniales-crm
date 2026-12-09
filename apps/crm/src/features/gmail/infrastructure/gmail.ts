@@ -8,7 +8,7 @@ const messages = z
     z.object({
       id: z.string(),
       threadId: z.string(),
-      receivedAt: z.string(),
+      receivedAt: z.iso.datetime(),
       from: z.string(),
       subject: z.string(),
       snippet: z.string(),
@@ -21,7 +21,12 @@ const messages = z
   .max(10)
 
 const result = z.discriminatedUnion('state', [
-  z.object({ state: z.literal('connected'), email: z.string(), messages, refreshedAt: z.string() }),
+  z.object({
+    state: z.literal('connected'),
+    email: z.string(),
+    messages,
+    refreshedAt: z.iso.datetime(),
+  }),
   z.object({
     state: z.literal('authorize'),
     url: z

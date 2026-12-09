@@ -23,7 +23,7 @@ export function PersonalGmailCard({ firmId, userId }: { firmId: string; userId: 
 function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string }) {
   const queryClient = useQueryClient()
   const queryKey = ['lex', 'gmail', 'preview', firmId, userId] as const
-  const [notice, setNotice] = useState(() => {
+  const [notice, setNotice] = useState<string>(() => {
     if (typeof window === 'undefined') return ''
     const result = new URLSearchParams(window.location.search).get('gmail')
     return result === 'connected' || result === 'cancelled' || result === 'failed'
