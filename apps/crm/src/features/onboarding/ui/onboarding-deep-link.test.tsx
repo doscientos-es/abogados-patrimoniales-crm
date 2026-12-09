@@ -9,6 +9,7 @@ import { OnboardingPage } from './onboarding-page'
 const mocks = vi.hoisted(() => ({
   onboardings: [] as unknown[],
   leads: [] as unknown[],
+  tasks: [] as unknown[],
   openCase: vi.fn().mockResolvedValue({ id: 'case-new' }),
   transition: vi.fn(),
   handoff: vi.fn().mockResolvedValue(undefined),
@@ -54,7 +55,10 @@ vi.mock('@/features/facturacion/ui/matter-economy-panel', () => ({
   MatterEconomyPanel: () => null,
 }))
 vi.mock('@/features/expedientes', () => ({ useExpedientesPersistentes: mocks.empty }))
-vi.mock('@/features/tareas', () => ({ useCrearTarea: mocks.mutation }))
+vi.mock('@/features/tareas', () => ({
+  useCrearTarea: mocks.mutation,
+  useTareasPersistentes: () => ({ ...mocks.empty(), data: mocks.tasks }),
+}))
 vi.mock('@/features/onboarding/ui/payment-evidence', () => ({
   PaymentEvidenceList: () => null,
   PaymentEvidencePicker: () => null,
@@ -100,6 +104,7 @@ afterEach(() => {
   cleanup()
   mocks.onboardings = []
   mocks.leads = []
+  mocks.tasks = []
   mocks.openCase.mockClear()
   mocks.transition.mockReset()
 })
@@ -116,6 +121,21 @@ describe('enlace directo a onboarding', () => {
     expect(
       screen.getByRole('link', { name: 'Ver todos los onboardings' }).getAttribute('href'),
     ).toBe('/onboarding')
+  })
+
+  it('muestra tareas del onboarding abierto sin mezclarlas con las del Lead', () => {
+    mocks.onboardings = [item]
+    const task = { id: 'one', tipo: 'Tarea', estado: 'Pendiente', titulo: 'Verificar justificante' }
+    mocks.tasks = [
+      { ...task, onboardingId: 'onboarding-1' },
+      { ...task, id: 'two', onboardingId: 'onboarding-2', titulo: 'Otro onboarding' },
+      { ...task, id: 'three', oportunidadId: 'lead-1', titulo: 'Solo en el Lead' },
+    ]
+    render(<OnboardingPage abrir="onboarding-1" />)
+    expect(screen.getByRole('button', { name: 'Nueva tarea' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Verificar justificante/ })).toBeTruthy()
+    expect(screen.queryByText('Otro onboarding')).toBeNull()
+    expect(screen.queryByText('Solo en el Lead')).toBeNull()
   })
 
   it('muestra los cinco hitos en el tablero y conserva el acceso al histórico', () => {

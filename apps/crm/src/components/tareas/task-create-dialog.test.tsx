@@ -105,6 +105,43 @@ describe('TaskCreateDialog', () => {
     )
   })
 
+  it.each([
+    { contexto: { contactoId: 'contact-1' }, expectedAssignee: 'me' },
+    {
+      contexto: { onboardingId: 'onboarding-1', defaultAssigneeId: 'other' },
+      expectedAssignee: 'other',
+    },
+  ])(
+    'guarda una tarea directamente en su ficha y no en un Lead asociado',
+    async ({ contexto, expectedAssignee }) => {
+      const onCreate = vi.fn().mockResolvedValue(undefined)
+      renderDialog(
+        <TaskCreateDialog {...contexto} members={members} pending={false} onCreate={onCreate} />,
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
+      expect(screen.queryByRole('button', { name: 'Plazo' })).toBeNull()
+      expect(screen.queryByLabelText('Vinculada a *')).toBeNull()
+      fireEvent.change(screen.getByLabelText('Título *'), {
+        target: { value: 'Confirmar documentación' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Crear tarea' }))
+      await waitFor(() => {
+        expect(onCreate).toHaveBeenCalledWith(
+          expect.objectContaining({
+            expedienteId: null,
+            oportunidadId: null,
+            ...('contactoId' in contexto
+              ? { contactoId: 'contact-1' }
+              : { onboardingId: 'onboarding-1' }),
+            asignadoId: expectedAssignee,
+            titulo: 'Confirmar documentación',
+          }),
+        )
+      })
+    },
+  )
+
   it('puede vincular una tarea a un Lead y carga su responsable', async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined)
     renderDialog(

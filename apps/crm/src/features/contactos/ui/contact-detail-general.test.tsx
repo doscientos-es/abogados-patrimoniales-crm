@@ -7,6 +7,7 @@ import type { ContactoPersistido } from '@/features/contactos'
 const mocks = vi.hoisted(() => ({
   contact: {} as ContactoPersistido,
   contacts: [] as ContactoPersistido[],
+  tasks: [] as Array<Record<string, unknown>>,
   update: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -40,7 +41,10 @@ vi.mock('@/features/notas', () => ({
   useNotasRemotas: () => ({ data: [] }),
 }))
 vi.mock('@/features/onboarding', () => ({ useOnboardings: () => ({ data: [] }) }))
-vi.mock('@/features/tareas', () => ({ useTareasPersistentes: () => ({ data: [] }) }))
+vi.mock('@/features/tareas', () => ({
+  useTareasPersistentes: () => ({ data: mocks.tasks }),
+  useCrearTarea: () => ({ isPending: false, mutateAsync: vi.fn() }),
+}))
 
 import { ContactDetail } from './contact-detail'
 import { CONTACT_ORIGINS } from './contact-origins'
@@ -65,6 +69,7 @@ beforeEach(() => {
     version: 1,
   } as ContactoPersistido
   mocks.contacts = []
+  mocks.tasks = []
   mocks.update.mockClear()
 })
 afterEach(() => {
@@ -183,5 +188,22 @@ describe('Datos generales del contacto', () => {
         }),
       ),
     )
+  })
+})
+
+describe('Tareas del contacto', () => {
+  it('muestra solo tareas vinculadas directamente al contacto', () => {
+    const task = { id: 'one', tipo: 'Tarea', estado: 'Pendiente', titulo: 'Pedir documento' }
+    mocks.tasks = [
+      { ...task, contactoId: 'contact-1' },
+      { ...task, id: 'two', contactoId: 'contact-2', titulo: 'Tarea de otro contacto' },
+      { ...task, id: 'three', onboardingId: 'onboarding-1', titulo: 'Tarea de onboarding' },
+    ]
+    render(<ContactDetail contactId="contact-1" activeTab="tasks" />)
+    expect(screen.getByRole('tabpanel', { name: 'Tareas' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Nueva tarea' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Pedir documento/ })).toBeTruthy()
+    expect(screen.queryByText('Tarea de otro contacto')).toBeNull()
+    expect(screen.queryByText('Tarea de onboarding')).toBeNull()
   })
 })

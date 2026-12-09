@@ -37,6 +37,28 @@ describe('task presentation', () => {
     ])
   })
 
+  it('never mixes contact and onboarding tasks in duplicate recommendations', () => {
+    const task = {
+      id: 'one',
+      estado: 'Pendiente',
+      tipo: 'Tarea',
+      expedienteId: null,
+      oportunidadId: null,
+      contactoId: 'target',
+      onboardingId: null,
+      lineaId: null,
+      titulo: 'Verificar justificante',
+    } as const
+    const candidates = [
+      { ...task, id: 'same-contact' },
+      { ...task, id: 'other-contact', contactoId: 'other' },
+      { ...task, id: 'onboarding', contactoId: null, onboardingId: 'target' },
+    ]
+    expect(findPotentialTaskDuplicates(task, candidates).map(({ id }) => id)).toEqual([
+      'same-contact',
+    ])
+  })
+
   it('never promotes a blocked or waiting task into the next-action slot', () => {
     const task = { estado: 'Pendiente', bloqueada: false, esSiguienteAccion: true } as const
     expect(isVisibleNextAction(task)).toBe(true)

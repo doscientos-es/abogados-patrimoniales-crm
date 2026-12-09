@@ -439,6 +439,26 @@ export type Database = {
         }
         Returns: TaskRow
       }
+      crm_create_linked_task: {
+        Args: {
+          target_firm_id: string
+          target_contact_id: string | null
+          target_onboarding_id: string | null
+          new_kind: Exclude<TaskRow['kind'], 'deadline'>
+          new_title: string
+          new_description: string
+          new_priority: OpportunityPriority
+          new_due_at: string | null
+          new_reminder_at: string | null
+          new_assigned_to: string | null
+          new_deadline_class?: TaskRow['deadline_class']
+          initial_message?: string | null
+          new_parent_task_id?: string | null
+          new_meeting_details?: Json
+          new_critical?: boolean
+        }
+        Returns: TaskRow
+      }
       crm_route_personal_capture: {
         Args: {
           target_capture_id: string
@@ -1681,6 +1701,8 @@ export type TaskRow = {
   firm_id: string
   opportunity_id: string | null
   case_id: string | null
+  contact_id: string | null
+  onboarding_id: string | null
   workstream_id: string | null
   kind: 'task' | 'reminder' | 'event' | 'deadline'
   title: string
@@ -1730,6 +1752,8 @@ export type TaskInsert = {
   firm_id: string
   opportunity_id?: string | null
   case_id?: string | null
+  contact_id?: string | null
+  onboarding_id?: string | null
   workstream_id?: string | null
   kind?: TaskRow['kind']
   title: string

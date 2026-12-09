@@ -47,19 +47,22 @@ describe('useEliminarContacto', () => {
     ])
   })
 
-  it('explica que un contacto vinculado debe archivarse', async () => {
-    mocks.secondFilter.mockResolvedValue({ error: { code: '23503' } })
-    mocks.firstFilter.mockReturnValue({ eq: mocks.secondFilter })
-    mocks.delete.mockReturnValue({ eq: mocks.firstFilter })
-    mocks.from.mockReturnValue({ delete: mocks.delete })
-    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    )
-    const { result } = renderHook(() => useEliminarContacto('firm-1'), { wrapper })
+  it.each(['23503', '23001'])(
+    'explica que un contacto vinculado debe archivarse (%s)',
+    async (code) => {
+      mocks.secondFilter.mockResolvedValue({ error: { code } })
+      mocks.firstFilter.mockReturnValue({ eq: mocks.secondFilter })
+      mocks.delete.mockReturnValue({ eq: mocks.firstFilter })
+      mocks.from.mockReturnValue({ delete: mocks.delete })
+      const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      )
+      const { result } = renderHook(() => useEliminarContacto('firm-1'), { wrapper })
 
-    await expect(result.current.mutateAsync({ id: 'contact-1' })).rejects.toThrow(
-      'Este contacto tiene registros vinculados. Archívalo en lugar de eliminarlo.',
-    )
-  })
+      await expect(result.current.mutateAsync({ id: 'contact-1' })).rejects.toThrow(
+        'Este contacto tiene registros vinculados. Archívalo en lugar de eliminarlo.',
+      )
+    },
+  )
 })

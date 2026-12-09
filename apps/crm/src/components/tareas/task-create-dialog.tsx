@@ -44,6 +44,8 @@ export type TaskCreateDialogProps = {
   expedienteId?: string | null
   lineaId?: string | null
   oportunidadId?: string | null
+  contactoId?: string | null
+  onboardingId?: string | null
   cases?: TaskContextOption[]
   leads?: TaskContextOption[]
   title?: string
@@ -99,6 +101,8 @@ export function TaskCreateDialog({
   expedienteId,
   lineaId,
   oportunidadId,
+  contactoId,
+  onboardingId,
   cases,
   leads,
   title = 'Nueva tarea',
@@ -139,7 +143,8 @@ export function TaskCreateDialog({
   const [labelIds, setLabelIds] = useState<string[]>([])
   const [titleValue, setTitleValue] = useState(defaultTitle)
   const firstMeeting = meetingPreset?.meetingType === 'Primera cita'
-  const selectContext = !expedienteId && !oportunidadId && Boolean(cases || leads)
+  const selectContext =
+    !expedienteId && !oportunidadId && !contactoId && !onboardingId && Boolean(cases || leads)
   const selectedLead = linkedRecord.startsWith('lead:')
     ? leads?.find((item) => `lead:${item.id}` === linkedRecord)
     : undefined
@@ -233,6 +238,8 @@ export function TaskCreateDialog({
       await onCreate({
         expedienteId: caseId || null,
         oportunidadId: oportunidadId ?? selectedLead?.id ?? null,
+        ...(contactoId ? { contactoId } : {}),
+        ...(onboardingId ? { onboardingId } : {}),
         ...(lineaId ? { lineaId } : {}),
         tipo: meetingRequest ? 'Evento' : kind,
         titulo,

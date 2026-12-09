@@ -14,14 +14,15 @@ export const needsDeadlineValidation = ({ tipo, estado, validacion }: Deadline) 
   tipo === 'Plazo' && estado !== 'Cancelada' && validacion === 'Propuesto'
 
 type PotentialDuplicate = State &
-  Pick<TareaPersistida, 'id' | 'expedienteId' | 'oportunidadId' | 'lineaId' | 'tipo' | 'titulo'>
+  Pick<TareaPersistida, 'id' | 'expedienteId' | 'oportunidadId' | 'lineaId' | 'tipo' | 'titulo'> &
+  Partial<Pick<TareaPersistida, 'contactoId' | 'onboardingId'>>
 
 function duplicateScope(task: PotentialDuplicate) {
-  return task.expedienteId
-    ? `case:${task.expedienteId}`
-    : task.oportunidadId
-      ? `lead:${task.oportunidadId}`
-      : null
+  if (task.expedienteId) return `case:${task.expedienteId}`
+  if (task.oportunidadId) return `lead:${task.oportunidadId}`
+  if (task.contactoId) return `contact:${task.contactoId}`
+  if (task.onboardingId) return `onboarding:${task.onboardingId}`
+  return null
 }
 
 const titleKey = (value: string) =>

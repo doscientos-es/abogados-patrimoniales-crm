@@ -116,6 +116,8 @@ const fromRow = (row: TaskRow, bloqueada = false): TareaPersistida => ({
   id: row.id,
   expedienteId: row.case_id,
   oportunidadId: row.opportunity_id,
+  contactoId: row.contact_id ?? null,
+  onboardingId: row.onboarding_id ?? null,
   lineaId: row.workstream_id,
   tipo: typeFromDb[row.kind],
   titulo: row.title,
@@ -382,30 +384,54 @@ export function useCrearTarea(firmId: string | undefined) {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId) throw new Error('No hay un despacho activo.')
       if (!input.titulo.trim()) throw new Error('El título es obligatorio.')
-      if (!input.expedienteId && !input.oportunidadId)
-        throw new Error('Vincula la tarea a un expediente u oportunidad.')
+      const contactId = input.contactoId ?? null
+      const onboardingId = input.onboardingId ?? null
+      const hasDirectLink = contactId !== null || onboardingId !== null
+      if (
+        hasDirectLink &&
+        ((contactId && onboardingId) || input.expedienteId || input.oportunidadId || input.lineaId)
+      )
+        throw new Error('Selecciona una sola ficha para vincular la tarea.')
+      if (!hasDirectLink && !input.expedienteId && !input.oportunidadId)
+        throw new Error('Vincula la tarea a un expediente, lead, contacto u onboarding.')
       if (input.tipo === 'Plazo' && (!input.venceEn || !input.clasePlazo))
         throw new Error('El plazo requiere vencimiento y clase.')
-      const { data, error } = await client.rpc('crm_create_task', {
+      const fields = {
         target_firm_id: firmId,
-        target_case_id: input.expedienteId,
-        target_opportunity_id: input.oportunidadId,
-        new_kind: typeToDb[input.tipo],
         new_title: input.titulo.trim(),
         new_description: input.descripcion,
         new_priority: priorityToDb[input.prioridad],
         new_due_at: input.venceEn,
         new_reminder_at: input.recordarEn,
         new_assigned_to: input.asignadoId,
-        new_deadline_class: input.clasePlazo
-          ? (input.clasePlazo.toLowerCase() as 'judicial' | 'extrajudicial')
-          : null,
         initial_message: input.mensajeInicial?.trim() || null,
         ...(input.tareaPadreId ? { new_parent_task_id: input.tareaPadreId } : {}),
         ...(input.detallesReunion ? { new_meeting_details: input.detallesReunion as Json } : {}),
-        new_workstream_id: input.lineaId ?? null,
         new_critical: input.critico,
-      })
+      }
+      const kind = typeToDb[input.tipo]
+      if (hasDirectLink && kind === 'deadline')
+        throw new Error('Los plazos se registran en un expediente.')
+      if (hasDirectLink && (!input.venceEn || !input.asignadoId))
+        throw new Error('Indica la persona responsable y la fecha.')
+      const { data, error } =
+        hasDirectLink && kind !== 'deadline'
+          ? await client.rpc('crm_create_linked_task', {
+              ...fields,
+              target_contact_id: contactId,
+              target_onboarding_id: onboardingId,
+              new_kind: kind,
+            })
+          : await client.rpc('crm_create_task', {
+              ...fields,
+              target_case_id: input.expedienteId,
+              target_opportunity_id: input.oportunidadId,
+              new_kind: kind,
+              new_deadline_class: input.clasePlazo
+                ? (input.clasePlazo.toLowerCase() as 'judicial' | 'extrajudicial')
+                : null,
+              new_workstream_id: input.lineaId ?? null,
+            })
       if (error) throw error
       if (input.etiquetaIds?.length) {
         const { error: labelsError } = await client

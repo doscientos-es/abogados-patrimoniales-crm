@@ -111,6 +111,7 @@ import {
   isVisibleNextAction,
   needsDeadlineValidation,
 } from '@/features/tareas/application/task-visibility'
+import { DirectTaskRecordLink } from '@/features/tareas/ui/direct-task-record-link'
 import { TaskCommunications } from '@/features/tareas/ui/task-communications'
 import { TaskCompleteDialog } from '@/features/tareas/ui/task-complete-dialog'
 import { MeetingCalendarPanel } from '@/features/tareas/ui/task-meeting-calendar'
@@ -491,6 +492,8 @@ export function TaskDetail({
       const copy = await create.mutateAsync({
         expedienteId: task.expedienteId,
         oportunidadId: task.oportunidadId,
+        contactoId: task.contactoId ?? null,
+        onboardingId: task.onboardingId ?? null,
         lineaId: task.lineaId,
         tipo: task.tipo,
         titulo: `${task.titulo} (copia)`,
@@ -512,6 +515,7 @@ export function TaskDetail({
     )
   const linkedCase = cases.data?.find((item) => item.id === task.expedienteId)
   const linkedLead = leads.data?.find((item) => item.id === task.oportunidadId)
+  const directContext = Boolean(task.contactoId || task.onboardingId)
   const contextOwner = task.expedienteId ? linkedCase?.asignadoId : linkedLead?.asignadoId
   const canCancel = Boolean(
     isOpen &&
@@ -624,7 +628,12 @@ export function TaskDetail({
               <Link2 className="size-4 shrink-0" aria-hidden="true" />
               {linkedLead ? `Lead: ${linkedLead.titulo}` : 'Lead vinculado'}
             </Link>
-          ) : null}
+          ) : (
+            <DirectTaskRecordLink
+              task={task}
+              className="text-muted-foreground hover:text-primary inline-flex items-center gap-1.5 text-sm hover:underline"
+            />
+          )}
         </div>
         <div className={`flex shrink-0 items-center gap-0.5 ${embedded ? 'mr-8' : ''}`}>
           <DropdownMenu
@@ -665,7 +674,11 @@ export function TaskDetail({
             <DropdownMenuSeparator />
             <DropdownMenuItem
               textValue="Duplicar"
-              isDisabled={!canManage || create.isPending}
+              isDisabled={
+                !canManage ||
+                create.isPending ||
+                (directContext && (!task.venceEn || !task.asignadoId))
+              }
               onAction={() => void duplicateTask()}
             >
               <Copy className="h-4 w-4" aria-hidden="true" /> Duplicar
@@ -898,30 +911,32 @@ export function TaskDetail({
                     Poner en espera
                   </Button>
                 )}
-                <Button
-                  className="gap-1.5"
-                  variant="outline"
-                  disabled={
-                    !canManage ||
-                    nextAction.isPending ||
-                    (!task.esSiguienteAccion && (task.bloqueada || task.estado === 'En espera'))
-                  }
-                  onClick={() =>
-                    void run(
-                      () => nextAction.mutateAsync({ task, enabled: !task.esSiguienteAccion }),
-                      task.esSiguienteAccion
-                        ? 'Siguiente acción retirada.'
-                        : 'Marcada como siguiente acción.',
-                    )
-                  }
-                >
-                  {task.esSiguienteAccion ? (
-                    <StarOff className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Star className="h-4 w-4" aria-hidden="true" />
-                  )}
-                  {task.esSiguienteAccion ? 'Quitar siguiente acción' : 'Marcar siguiente acción'}
-                </Button>
+                {task.expedienteId || task.oportunidadId ? (
+                  <Button
+                    className="gap-1.5"
+                    variant="outline"
+                    disabled={
+                      !canManage ||
+                      nextAction.isPending ||
+                      (!task.esSiguienteAccion && (task.bloqueada || task.estado === 'En espera'))
+                    }
+                    onClick={() =>
+                      void run(
+                        () => nextAction.mutateAsync({ task, enabled: !task.esSiguienteAccion }),
+                        task.esSiguienteAccion
+                          ? 'Siguiente acción retirada.'
+                          : 'Marcada como siguiente acción.',
+                      )
+                    }
+                  >
+                    {task.esSiguienteAccion ? (
+                      <StarOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Star className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    {task.esSiguienteAccion ? 'Quitar siguiente acción' : 'Marcar siguiente acción'}
+                  </Button>
+                ) : null}
               </div>
               {!canWork ? (
                 <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -1536,8 +1551,14 @@ export function TaskDetail({
                       candidate.id !== task.id &&
                       candidate.estado !== 'Completada' &&
                       candidate.estado !== 'Cancelada' &&
-                      (candidate.expedienteId === task.expedienteId ||
-                        candidate.oportunidadId === task.oportunidadId),
+                      (directContext
+                        ? task.contactoId
+                          ? candidate.contactoId === task.contactoId
+                          : candidate.onboardingId === task.onboardingId
+                        : !candidate.contactoId &&
+                          !candidate.onboardingId &&
+                          (candidate.expedienteId === task.expedienteId ||
+                            candidate.oportunidadId === task.oportunidadId)),
                   )
                   .map((candidate) => (
                     <option key={candidate.id} value={candidate.id}>
@@ -1569,6 +1590,8 @@ export function TaskDetail({
           firmId={firmId}
           expedienteId={task.expedienteId}
           oportunidadId={task.oportunidadId}
+          contactoId={task.contactoId ?? null}
+          onboardingId={task.onboardingId ?? null}
           lineaId={task.lineaId}
           title="Convertir subtarea en tarea"
           description={`La subtarea quedará vinculada a la nueva tarea y ésta, a «${task.titulo}».`}
@@ -1589,11 +1612,17 @@ export function TaskDetail({
         />
       ) : null}
       <NextTaskDialog
+        key={task.id}
         open={nextTaskOpen}
         onOpenChange={setNextTaskOpen}
         pending={addNextTask.isPending}
         members={members.data ?? []}
-        defaultAssigneeId={task.asignadoId}
+        requiresAssignmentAndDue={directContext}
+        defaultAssigneeId={
+          directContext && !memberNames.has(task.asignadoId ?? '')
+            ? (session.user?.id ?? null)
+            : task.asignadoId
+        }
         onSubmit={(input) => {
           void run(async () => {
             await addNextTask.mutateAsync({ task, ...input })
@@ -1798,6 +1827,7 @@ function NextTaskDialog({
   pending,
   members,
   defaultAssigneeId,
+  requiresAssignmentAndDue,
   onSubmit,
 }: {
   open: boolean
@@ -1805,6 +1835,7 @@ function NextTaskDialog({
   pending: boolean
   members: { id: string; nombre: string }[]
   defaultAssigneeId: string | null
+  requiresAssignmentAndDue: boolean
   onSubmit: (input: Omit<SiguienteTareaInput, 'task'>) => void
 }) {
   const [dueMode, setDueMode] = useState<'dias' | 'fija' | 'sin'>('dias')
@@ -1843,10 +1874,13 @@ function NextTaskDialog({
             <select
               id="next-task-assignee"
               name="next-assignee"
+              required={requiresAssignmentAndDue}
               defaultValue={defaultAssigneeId ?? ''}
               className={selectClass}
             >
-              <option value="">Sin asignar</option>
+              <option value="">
+                {requiresAssignmentAndDue ? 'Selecciona responsable' : 'Sin asignar'}
+              </option>
               {members.map((member) => (
                 <option key={member.id} value={member.id}>
                   {member.nombre}
@@ -1877,7 +1911,7 @@ function NextTaskDialog({
             >
               <option value="dias">Días desde el cierre de la anterior</option>
               <option value="fija">Fecha fija</option>
-              <option value="sin">Sin plazo definido</option>
+              {!requiresAssignmentAndDue ? <option value="sin">Sin plazo definido</option> : null}
             </select>
           </div>
           {dueMode === 'dias' ? (

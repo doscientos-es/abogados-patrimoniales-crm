@@ -564,7 +564,7 @@ export function useEliminarContacto(firmId: string | undefined) {
         .delete()
         .eq('id', id)
         .eq('firm_id', firmId)
-      if (error?.code === '23503') {
+      if (error?.code === '23503' || error?.code === '23001') {
         throw new Error(
           'Este contacto tiene registros vinculados. Archívalo en lugar de eliminarlo.',
         )

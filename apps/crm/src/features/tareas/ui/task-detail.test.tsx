@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   updateSpecialMeeting: vi.fn().mockResolvedValue(undefined),
   meetingDetails: {} as Record<string, unknown>,
   caseId: 'case-1' as string | null,
+  contactId: null as string | null,
+  onboardingId: null as string | null,
   participantsState: 'success' as 'success' | 'pending' | 'error',
   role: 'paralegal',
   createTask: vi.fn().mockResolvedValue({ id: 'task-new' }),
@@ -149,7 +151,9 @@ vi.mock('@/features/tareas', () => ({
       {
         id: 'task-1',
         expedienteId: mocks.caseId,
-        oportunidadId: mocks.caseId ? null : 'lead-1',
+        oportunidadId: mocks.caseId || mocks.contactId || mocks.onboardingId ? null : 'lead-1',
+        contactoId: mocks.contactId,
+        onboardingId: mocks.onboardingId,
         tipo: mocks.completedDeadline ? 'Plazo' : 'Evento',
         validacion: mocks.completedDeadline ? 'Propuesto' : 'No aplica',
         fuentePlazo: '',
@@ -166,7 +170,7 @@ vi.mock('@/features/tareas', () => ({
         recordarEn: '2026-09-19T09:00:00Z',
         asignadoId: 'user-1',
         creadaPorId: 'user-2',
-        esSiguienteAccion: true,
+        esSiguienteAccion: !mocks.contactId && !mocks.onboardingId,
         motivoEspera: mocks.waitingMode ? 'Esperando al cliente' : null,
         revisarEn: mocks.waitingMode ? '2026-10-10T07:00:00Z' : null,
         detalleEspera: mocks.waitingMode
@@ -247,6 +251,8 @@ afterEach(() => {
   mocks.taskEvents = []
   mocks.role = 'paralegal'
   mocks.caseId = 'case-1'
+  mocks.contactId = null
+  mocks.onboardingId = null
   mocks.participantsState = 'success'
 })
 
@@ -413,6 +419,31 @@ describe('TaskDetail', () => {
       }),
     )
   })
+
+  it.each([
+    {
+      contactId: 'contact-1',
+      onboardingId: null,
+      label: 'Contacto vinculado',
+      href: '/contactos/contact-1?tab=tasks',
+    },
+    {
+      contactId: null,
+      onboardingId: 'onboarding-1',
+      label: 'Onboarding vinculado',
+      href: '/onboarding?abrir=onboarding-1',
+    },
+  ])(
+    'links back to the real task context without advertising a next-action mark',
+    ({ contactId, onboardingId, label, href }) => {
+      mocks.caseId = null
+      mocks.contactId = contactId
+      mocks.onboardingId = onboardingId
+      render(<TaskDetail taskId="task-1" />)
+      expect(screen.getByRole('link', { name: label }).getAttribute('href')).toBe(href)
+      expect(screen.queryByRole('button', { name: 'Marcar siguiente acción' })).toBeNull()
+    },
+  )
 
   it('shows task traceability and lets the responsible user work without managing protected fields', async () => {
     render(<TaskDetail taskId="task-1" />)

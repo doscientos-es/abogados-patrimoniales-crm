@@ -53,6 +53,8 @@ const task: TaskRow = {
   firm_id: 'firm-1',
   opportunity_id: null,
   case_id: 'case-1',
+  contact_id: null,
+  onboarding_id: null,
   workstream_id: null,
   kind: 'task',
   title: 'Preparar escrito de subsanación',
