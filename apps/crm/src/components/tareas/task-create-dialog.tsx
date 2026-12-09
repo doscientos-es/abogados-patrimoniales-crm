@@ -44,6 +44,8 @@ export type TaskCreateDialogProps = {
   expedienteId?: string | null
   lineaId?: string | null
   oportunidadId?: string | null
+  contactoId?: string | null
+  onboardingId?: string | null
   cases?: TaskContextOption[]
   leads?: TaskContextOption[]
   title?: string
@@ -99,6 +101,8 @@ export function TaskCreateDialog({
   expedienteId,
   lineaId,
   oportunidadId,
+  contactoId,
+  onboardingId,
   cases,
   leads,
   title = 'Nueva tarea',
@@ -132,14 +136,18 @@ export function TaskCreateDialog({
     if (!controlled) setInternalOpen(next)
     onOpenChange?.(next)
   }
+  const directContext = Boolean(contactoId || onboardingId)
   const [kind, setKind] = useState<CrearTareaInput['tipo']>(defaultKind)
-  const [special, setSpecial] = useState<SpecialTask>(meetingPreset ? 'meeting' : 'none')
+  const [special, setSpecial] = useState<SpecialTask>(
+    meetingPreset && !directContext ? 'meeting' : 'none',
+  )
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [linkedRecord, setLinkedRecord] = useState(expedienteId ?? '')
   const [labelIds, setLabelIds] = useState<string[]>([])
   const [titleValue, setTitleValue] = useState(defaultTitle)
-  const firstMeeting = meetingPreset?.meetingType === 'Primera cita'
-  const selectContext = !expedienteId && !oportunidadId && Boolean(cases || leads)
+  const firstMeeting = !directContext && meetingPreset?.meetingType === 'Primera cita'
+  const selectContext =
+    !expedienteId && !oportunidadId && !contactoId && !onboardingId && Boolean(cases || leads)
   const selectedLead = linkedRecord.startsWith('lead:')
     ? leads?.find((item) => `lead:${item.id}` === linkedRecord)
     : undefined
@@ -164,7 +172,7 @@ export function TaskCreateDialog({
 
   const reset = () => {
     setKind(defaultKind)
-    setSpecial(meetingPreset ? 'meeting' : 'none')
+    setSpecial(meetingPreset && !directContext ? 'meeting' : 'none')
     setAdvancedOpen(false)
     setLinkedRecord(expedienteId ?? '')
     setLabelIds([])
@@ -191,6 +199,10 @@ export function TaskCreateDialog({
       } catch (error) {
         toast.error(error instanceof Error ? error.message : 'No se pudo guardar la captura.')
       }
+      return
+    }
+    if (directContext && special === 'meeting') {
+      toast.error('Crea la reunión desde un expediente o una oportunidad.')
       return
     }
     const details = firstMeeting
@@ -233,6 +245,8 @@ export function TaskCreateDialog({
       await onCreate({
         expedienteId: caseId || null,
         oportunidadId: oportunidadId ?? selectedLead?.id ?? null,
+        ...(contactoId ? { contactoId } : {}),
+        ...(onboardingId ? { onboardingId } : {}),
         ...(lineaId ? { lineaId } : {}),
         tipo: meetingRequest ? 'Evento' : kind,
         titulo,
@@ -391,6 +405,7 @@ export function TaskCreateDialog({
                           firmId={firmId}
                           presets={titleTemplates}
                           onPick={setTitleValue}
+                          allowMeeting={!directContext}
                           onSpecial={(next) => {
                             setSpecial(next)
                             setAdvancedOpen(true)
@@ -898,11 +913,13 @@ export function PresetPicker({
   presets: extraPresets = [],
   onPick,
   onSpecial,
+  allowMeeting = true,
 }: {
   firmId: string | undefined
   presets?: string[]
   onPick: (title: string) => void
   onSpecial?: (special: SpecialTask) => void
+  allowMeeting?: boolean
 }) {
   const stored = useTitleTemplates(firmId)
   const custom = [...extraPresets, ...(stored.data ?? [])]
@@ -918,7 +935,10 @@ export function PresetPicker({
           ['meeting', 'Reunión', CalendarClock],
           ['communication', 'Comunicación', MessageSquare],
         ] as const
-      ).filter(([, name]) => name.toLowerCase().includes(needle))
+      ).filter(
+        ([type, name]) =>
+          (allowMeeting || type !== 'meeting') && name.toLowerCase().includes(needle),
+      )
     : []
   const close = () => {
     setOpen(false)

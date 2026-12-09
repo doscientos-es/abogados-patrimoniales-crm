@@ -106,6 +106,8 @@ export type TareaPersistida = {
   id: string
   expedienteId: string | null
   oportunidadId: string | null
+  contactoId?: string | null
+  onboardingId?: string | null
   lineaId: string | null
   tipo: TipoTarea
   titulo: string
@@ -148,6 +150,8 @@ export type TareaPersistida = {
 export type CrearTareaInput = {
   expedienteId: string | null
   oportunidadId: string | null
+  contactoId?: string | null
+  onboardingId?: string | null
   lineaId?: string | null
   tareaPadreId?: string | null
   tipo: TipoTarea

@@ -1,14 +1,12 @@
 import { IconButton } from '@doscientos/ui'
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
-  Bell,
   CalendarClock,
   ClipboardCheck,
   Ellipsis,
   ExternalLink,
   FilePlus2,
   FolderOpen,
-  ListPlus,
   Mail,
   Pencil,
   Phone,
@@ -26,7 +24,6 @@ import {
 import { toast } from 'sonner'
 
 import { PendingPanel, SectionHeader, ViewSwitch } from '@/components/common'
-import { PresetPicker } from '@/components/tareas/task-create-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -96,7 +93,7 @@ import {
   PaymentEvidencePicker,
   uploadPaymentEvidence,
 } from '@/features/onboarding/ui/payment-evidence'
-import { useCrearTarea } from '@/features/tareas'
+import { LinkedTasksPanel } from '@/features/tareas/ui/linked-tasks-panel'
 import { cn } from '@/lib/utils'
 import type { ClientManualRow, Json } from '@/shared/infrastructure/supabase'
 
@@ -189,7 +186,6 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
   const manual = useManualVigente(firmId)
   const entregarManual = useRegistrarEntregaManual(firmId)
   const comunicar = useRegistrarComunicacionOnboarding(firmId)
-  const crearTarea = useCrearTarea(firmId)
   const abrirExpediente = useAbrirExpedienteDesdeOnboarding(firmId)
   const expedientes = useExpedientesPersistentes(firmId)
   const proximaReferencia = useMemo(
@@ -372,7 +368,15 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
         </p>
       ) : null}
       {seleccion ? (
-        <div className="max-w-3xl">{renderDetalle(seleccion)}</div>
+        <div className="max-w-3xl space-y-4">
+          {renderDetalle(seleccion)}
+          <LinkedTasksPanel
+            firmId={firmId}
+            scope={{ onboardingId: seleccion.id }}
+            contextLabel={`el onboarding ${seleccion.referencia} · ${seleccion.asunto}`}
+            defaultAssigneeId={seleccion.responsableId}
+          />
+        </div>
       ) : abrir && isLoading ? (
         <PendingPanel title="Cargando onboarding" description="Buscando el expediente de inicio…" />
       ) : !abrir && (isLoading || tarjetas.length) ? (
@@ -462,21 +466,6 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
         onCommunication={(tipo, resumen) =>
           comunicar.mutateAsync({ onboardingId: item.id, tipo, resumen })
         }
-        onTask={(tipo, titulo, vencimiento) =>
-          crearTarea.mutateAsync({
-            expedienteId: null,
-            oportunidadId: item.oportunidadId,
-            tipo,
-            titulo,
-            descripcion: `Onboarding ${item.referencia}`,
-            prioridad: 'Media',
-            venceEn: vencimiento,
-            recordarEn: null,
-            clasePlazo: null,
-            critico: false,
-            asignadoId: item.responsableId,
-          })
-        }
         onOpenCase={async (input) => {
           const { motivoNaturaleza, ...caseInput } = input
           const lead = leadsCompletos.data?.find((candidate) => candidate.id === item.oportunidadId)
@@ -524,7 +513,6 @@ export function OnboardingCard({
   onAction,
   onNextAction,
   onCommunication,
-  onTask,
   onOpenCase,
   manualState = 'ready',
   manual,
@@ -566,11 +554,6 @@ export function OnboardingCard({
   ) => Promise<unknown>
   onNextAction: (value: string) => Promise<unknown>
   onCommunication: (tipo: 'email_draft' | 'phone_call', resumen: string) => Promise<unknown>
-  onTask: (
-    tipo: 'Tarea' | 'Recordatorio',
-    titulo: string,
-    vencimiento: string | null,
-  ) => Promise<unknown>
   onOpenCase: (input: {
     onboardingId: string
     versionEsperada: number
@@ -913,8 +896,6 @@ export function OnboardingCard({
               pending={pending}
               onSave={onCommunication}
             />
-            <TaskDialog type="Tarea" item={item} pending={pending} onSave={onTask} />
-            <TaskDialog type="Recordatorio" item={item} pending={pending} onSave={onTask} />
           </div>
         </div>
       </CardContent>
@@ -1277,60 +1258,6 @@ function CommunicationDialog({
         required
         multiline
       />
-    </SmallDialog>
-  )
-}
-
-function TaskDialog({
-  type,
-  item,
-  pending,
-  onSave,
-}: {
-  type: 'Tarea' | 'Recordatorio'
-  item: OnboardingPersistido
-  pending: boolean
-  onSave: (type: 'Tarea' | 'Recordatorio', title: string, due: string | null) => Promise<unknown>
-}) {
-  const label = type === 'Tarea' ? 'Crear tarea' : 'Crear recordatorio'
-  const session = useAuthSession()
-  const membership = useActiveMembership(session.user?.id)
-  const [titleValue, setTitleValue] = useState(`${PROXIMO_PASO[item.fase]} · ${item.asunto}`)
-  return (
-    <SmallDialog
-      trigger={
-        <OnboardingIconButton label={label}>
-          {type === 'Tarea' ? (
-            <ListPlus className="size-3.5" aria-hidden="true" />
-          ) : (
-            <Bell className="size-3.5" aria-hidden="true" />
-          )}
-        </OnboardingIconButton>
-      }
-      title={label}
-      pending={pending}
-      primary={label}
-      onSubmit={(form) =>
-        onSave(
-          type,
-          text(form, 'titulo'),
-          text(form, 'vence') ? `${text(form, 'vence')}T09:00:00` : null,
-        )
-      }
-    >
-      <div className="flex items-end gap-1.5">
-        <Field
-          label="Título"
-          name="titulo"
-          className="flex-1"
-          value={titleValue}
-          onChange={(event) => setTitleValue(event.target.value)}
-          required
-        />
-        <PresetPicker firmId={membership.data?.firmId} onPick={setTitleValue} />
-      </div>
-      <Field label="Fecha prevista" name="vence" type="date" />
-      <p className="text-muted-foreground text-xs">La tarea quedará vinculada al Lead asociado.</p>
     </SmallDialog>
   )
 }

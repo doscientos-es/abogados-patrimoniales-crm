@@ -76,6 +76,7 @@ import {
   needsDeadlineValidation,
 } from '@/features/tareas/application/task-visibility'
 import { DeadlineValidationBanner } from '@/features/tareas/ui/deadline-validation-banner'
+import { DirectTaskRecordLink } from '@/features/tareas/ui/direct-task-record-link'
 import { TaskDetailDialog } from '@/features/tareas/ui/task-detail-dialog'
 import { isOverdue } from '@/shared/lib/time-status'
 
@@ -1443,6 +1444,10 @@ function TaskCard({
             <span className="truncate">{leadName ? `Lead: ${leadName}` : 'Lead vinculado'}</span>
           </Link>
         ) : null}
+        <DirectTaskRecordLink
+          task={task}
+          className="text-muted-foreground hover:text-primary relative z-10 flex w-fit max-w-full min-w-0 items-center gap-1.5 text-xs transition-colors"
+        />
         <div className={`flex items-center gap-2 text-xs ${showAssignee ? 'justify-between' : ''}`}>
           {showAssignee ? (
             <span className="text-foreground flex min-w-0 items-center gap-1.5">

@@ -51,6 +51,7 @@ import {
 import { InternalNoteSticker } from '@/features/notas/ui/internal-note-sticker'
 import { useOnboardings } from '@/features/onboarding'
 import { useTareasPersistentes } from '@/features/tareas'
+import { LinkedTasksPanel } from '@/features/tareas/ui/linked-tasks-panel'
 import type { MemberRole } from '@/shared/infrastructure/supabase'
 
 import { spanishDocumentWarning } from '../application/contact-validation'
@@ -62,7 +63,15 @@ import { ContactProfileTab } from './contact-profile-tab'
 import { DraftNote } from './draft-note'
 import { PostalMunicipalitySuggestions, usePostalMunicipality } from './postal-municipality'
 
-export const CONTACT_TABS = ['summary', 'general', 'banking', 'profile', 'files', 'notes'] as const
+export const CONTACT_TABS = [
+  'summary',
+  'general',
+  'banking',
+  'profile',
+  'files',
+  'tasks',
+  'notes',
+] as const
 
 export type ContactTab = (typeof CONTACT_TABS)[number]
 
@@ -150,6 +159,7 @@ export function ContactDetail({
   const caseIds = new Set(cases.map((item) => item.id))
   const tasks = (tasksQuery.data ?? []).filter(
     (item) =>
+      item.contactoId === contactId ||
       (item.expedienteId !== null && caseIds.has(item.expedienteId)) ||
       (item.oportunidadId !== null && opportunityIds.has(item.oportunidadId)),
   )
@@ -362,6 +372,7 @@ export function ContactDetail({
           { id: 'banking', label: 'Datos bancarios' },
           { id: 'profile', label: 'Perfil' },
           { id: 'files', label: 'Archivos personales' },
+          { id: 'tasks', label: 'Tareas' },
           { id: 'notes', label: 'Notas internas' },
         ]}
         value={activeTab}
@@ -491,6 +502,7 @@ export function ContactDetail({
                 <Link
                   key={item.id}
                   to="/onboarding"
+                  search={{ abrir: item.id }}
                   className="flex justify-between border-b py-2 text-sm hover:underline"
                 >
                   <span>
@@ -507,7 +519,17 @@ export function ContactDetail({
               error={tasksQuery.isError}
             >
               {tasks.slice(0, 8).map((item) =>
-                item.expedienteId ? (
+                item.contactoId === contactId ? (
+                  <Link
+                    key={item.id}
+                    to="/tareas/$taskId"
+                    params={{ taskId: item.id }}
+                    className="flex justify-between border-b py-2 text-sm hover:underline"
+                  >
+                    <span>{item.titulo}</span>
+                    <Badge variant="outline">{item.estado}</Badge>
+                  </Link>
+                ) : item.expedienteId ? (
                   <Link
                     key={item.id}
                     to="/expedientes/$id"
@@ -876,6 +898,15 @@ export function ContactDetail({
             contact={contact}
             userId={session.user?.id ?? ''}
             role={membership.data?.role}
+          />
+        </section>
+      ) : null}
+      {activeTab === 'tasks' ? (
+        <section id="contact-panel-tasks" role="tabpanel" aria-labelledby="contact-tab-tasks">
+          <LinkedTasksPanel
+            firmId={firmId}
+            scope={{ contactoId: contactId }}
+            contextLabel={`la ficha de ${displayName(contact)}`}
           />
         </section>
       ) : null}

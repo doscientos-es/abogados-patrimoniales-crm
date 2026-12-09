@@ -105,7 +105,6 @@ describe('CreateOnboardingDialog', () => {
         onAction={vi.fn().mockResolvedValue(undefined)}
         onNextAction={vi.fn().mockResolvedValue(undefined)}
         onCommunication={vi.fn().mockResolvedValue(undefined)}
-        onTask={vi.fn().mockResolvedValue(undefined)}
         onOpenCase={vi.fn().mockResolvedValue(undefined)}
       />,
     )
@@ -120,8 +119,6 @@ describe('CreateOnboardingDialog', () => {
       'size-8',
     )
     expect(screen.getByRole('button', { name: 'Registrar llamada' }).className).toContain('size-8')
-    expect(screen.getByRole('button', { name: 'Crear tarea' }).className).toContain('size-8')
-    expect(screen.getByRole('button', { name: 'Crear recordatorio' }).className).toContain('size-8')
     expect(screen.getByRole('link', { name: 'Ver Lead' })).toBeTruthy()
     expect(screen.getByText('Responsable no disponible')).toBeTruthy()
     expect(screen.queryByText('Ver contacto')).toBeNull()
@@ -165,7 +162,6 @@ describe('CreateOnboardingDialog', () => {
         onAction={vi.fn().mockResolvedValue(undefined)}
         onNextAction={onNextAction}
         onCommunication={vi.fn().mockResolvedValue(undefined)}
-        onTask={vi.fn().mockResolvedValue(undefined)}
         onOpenCase={vi.fn().mockResolvedValue(undefined)}
       />,
     )
