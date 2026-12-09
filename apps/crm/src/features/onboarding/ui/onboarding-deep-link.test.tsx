@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   handoff: vi.fn().mockResolvedValue(undefined),
   manual: null as unknown,
   recordManual: vi.fn().mockResolvedValue(undefined),
+  refresh: vi.fn().mockResolvedValue({ isError: false }),
   empty: () => ({ data: [], isLoading: false, isError: false }),
   mutation: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }))
@@ -46,14 +47,18 @@ vi.mock('@/features/crm', () => ({
     ...mocks.empty(),
     data: [{ id: 'user-1', nombre: 'Receptor', rol: 'lawyer' }],
   }),
-  useOportunidades: mocks.empty,
-  useOportunidadesCompletas: () => ({ ...mocks.empty(), data: mocks.leads }),
-  useRefrescoTablerosEnVivo: vi.fn(),
+  useOportunidadesCompletas: () => ({
+    ...mocks.empty(),
+    data: mocks.leads,
+    refetch: mocks.refresh,
+  }),
 }))
 vi.mock('@/features/facturacion/ui/matter-economy-panel', () => ({
   MatterEconomyPanel: () => null,
 }))
-vi.mock('@/features/expedientes', () => ({ useExpedientesPersistentes: mocks.empty }))
+vi.mock('@/features/expedientes', () => ({
+  useExpedientesPersistentes: () => ({ ...mocks.empty(), refetch: mocks.refresh }),
+}))
 vi.mock('@/features/tareas', () => ({ useCrearTarea: mocks.mutation }))
 vi.mock('@/features/onboarding/ui/payment-evidence', () => ({
   PaymentEvidenceList: () => null,
@@ -62,8 +67,8 @@ vi.mock('@/features/onboarding/ui/payment-evidence', () => ({
 }))
 vi.mock('@/features/onboarding/application', async (importOriginal) => ({
   ...(await importOriginal<typeof OnboardingApplication>()),
-  useOnboardings: () => ({ ...mocks.empty(), data: mocks.onboardings }),
-  useEventosOnboarding: mocks.empty,
+  useOnboardings: () => ({ ...mocks.empty(), data: mocks.onboardings, refetch: mocks.refresh }),
+  useEventosOnboarding: () => ({ ...mocks.empty(), refetch: mocks.refresh }),
   useAbrirExpedienteDesdeOnboarding: () => ({ isPending: false, mutateAsync: mocks.openCase }),
   useActualizarSiguienteAccion: mocks.mutation,
   useCrearOnboarding: mocks.mutation,
@@ -105,6 +110,13 @@ afterEach(() => {
 })
 
 describe('enlace directo a onboarding', () => {
+  it('actualiza las consultas del tablero sin conexión Realtime', async () => {
+    mocks.refresh.mockClear()
+    render(<OnboardingPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }))
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(4))
+  })
+
   it('muestra el onboarding indicado, incluso si está completado y los filtros lo ocultaban', () => {
     mocks.onboardings = [item, { ...item, id: 'onboarding-2', referencia: 'ONB-2' }]
     const page = render(<OnboardingPage />)

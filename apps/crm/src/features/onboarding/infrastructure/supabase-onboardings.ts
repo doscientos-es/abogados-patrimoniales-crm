@@ -58,10 +58,11 @@ const updateCache = (
     queryClient.setQueryData(['onboardings', firmId, 'opportunity', item.oportunidadId], item)
 }
 
-export function useOnboardings(firmId: string | undefined) {
+export function useOnboardings(firmId: string | undefined, refetchOnWindowFocus = false) {
   return useQuery({
     queryKey: ['onboardings', firmId],
     enabled: Boolean(firmId),
+    refetchOnWindowFocus,
     queryFn: async (): Promise<OnboardingPersistido[]> => {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId) return []
@@ -95,10 +96,11 @@ export function useOnboardingDelLead(firmId: string | undefined, opportunityId: 
   })
 }
 
-export function useEventosOnboarding(firmId: string | undefined) {
+export function useEventosOnboarding(firmId: string | undefined, refetchOnWindowFocus = false) {
   return useQuery({
     queryKey: ['onboarding-events', firmId],
     enabled: Boolean(firmId),
+    refetchOnWindowFocus,
     queryFn: async (): Promise<EventoOnboardingPersistido[]> => {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId) return []

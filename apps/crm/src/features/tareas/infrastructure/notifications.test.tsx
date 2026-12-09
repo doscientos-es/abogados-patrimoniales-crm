@@ -49,8 +49,6 @@ beforeEach(() => {
     data: start === 0 ? Array.from({ length: 30 }, (_, id) => ({ id })) : [{ id: 30 }],
     error: null,
   }))
-  const channel = { on: () => channel, subscribe: () => channel }
-  mocks.channel.mockReturnValue(channel)
 })
 afterEach(cleanup)
 
@@ -73,6 +71,19 @@ it('consulta solo cinco recientes y cuenta todos los avisos sin leer del usuario
   expect(mocks.select).toHaveBeenCalledWith('id', { count: 'exact', head: true })
   expect(mocks.eq).toHaveBeenCalledWith('recipient_id', 'user-1')
   expect(mocks.is).toHaveBeenCalledWith('read_at', null)
+  expect(mocks.channel).not.toHaveBeenCalled()
+})
+
+it('no baja los avisos recientes hasta abrir el menú', async () => {
+  const { result, rerender } = renderHook(
+    ({ abierto }) => useNotificacionesTareas('user-1', abierto),
+    { wrapper, initialProps: { abierto: false } },
+  )
+  expect(mocks.from).not.toHaveBeenCalled()
+  rerender({ abierto: true })
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  expect(mocks.from).toHaveBeenCalledOnce()
+  expect(mocks.channel).not.toHaveBeenCalled()
 })
 
 it('pagina y filtra el historial en el servidor', async () => {

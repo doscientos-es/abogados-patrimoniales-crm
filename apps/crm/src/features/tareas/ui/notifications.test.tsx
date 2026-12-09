@@ -13,7 +13,7 @@ vi.mock('@/features/auth', () => ({
   useAuthSession: () => ({ status: 'signed-in', user: { id: 'user-1' } }),
 }))
 vi.mock('@/features/tareas', () => ({
-  useNotificacionesTareas: () => mocks.recent(),
+  useNotificacionesTareas: (userId: string, open: boolean) => mocks.recent(userId, open),
   useNotificacionesSinLeer: () => ({ data: 12 }),
   useHistorialNotificaciones: (userId: string, unreadOnly: boolean) =>
     mocks.history(userId, unreadOnly),
@@ -53,8 +53,10 @@ afterEach(cleanup)
 it('muestra los avisos recientes, el total sin leer y un enlace al historial', async () => {
   const onNavigate = vi.fn()
   render(<TaskNotificationsBell onNavigate={onNavigate} />)
+  expect(mocks.recent).toHaveBeenLastCalledWith('user-1', false)
   fireEvent.click(screen.getByRole('button', { name: 'Avisos (12 sin leer)' }))
   const menu = await screen.findByRole('menu')
+  expect(mocks.recent).toHaveBeenLastCalledWith('user-1', true)
   expect(within(menu).getByText('Tarea 5')).toBeTruthy()
   expect(within(menu).queryByText('Tarea 6')).toBeNull()
   const link = within(menu).getByRole('menuitem', { name: 'Ver todas las notificaciones' })

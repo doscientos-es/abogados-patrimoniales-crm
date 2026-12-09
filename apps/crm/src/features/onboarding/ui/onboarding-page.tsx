@@ -13,6 +13,7 @@ import {
   Pencil,
   Phone,
   Plus,
+  RefreshCw,
   UserRound,
 } from 'lucide-react'
 import {
@@ -50,9 +51,7 @@ import { useContactos, type ContactoPersistido } from '@/features/contactos'
 import {
   useActualizarDetallesOportunidad,
   useMiembrosDespacho,
-  useOportunidades,
   useOportunidadesCompletas,
-  useRefrescoTablerosEnVivo,
   type MiembroDespacho,
   type OportunidadResumen,
 } from '@/features/crm'
@@ -175,12 +174,10 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
   const session = useAuthSession()
   const membership = useActiveMembership(session.user?.id)
   const firmId = membership.data?.firmId
-  const onboardings = useOnboardings(firmId)
-  const eventos = useEventosOnboarding(firmId)
-  useRefrescoTablerosEnVivo(firmId)
+  const onboardings = useOnboardings(firmId, true)
+  const eventos = useEventosOnboarding(firmId, true)
   const contactos = useContactos(firmId)
-  const oportunidades = useOportunidades(firmId)
-  const leadsCompletos = useOportunidadesCompletas(firmId)
+  const leadsCompletos = useOportunidadesCompletas(firmId, true)
   const miembros = useMiembrosDespacho(firmId)
   const crear = useCrearOnboarding(firmId)
   const actualizarAccion = useActualizarSiguienteAccion(firmId)
@@ -191,7 +188,13 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
   const comunicar = useRegistrarComunicacionOnboarding(firmId)
   const crearTarea = useCrearTarea(firmId)
   const abrirExpediente = useAbrirExpedienteDesdeOnboarding(firmId)
-  const expedientes = useExpedientesPersistentes(firmId)
+  const expedientes = useExpedientesPersistentes(firmId, true)
+  const boardQueries = [onboardings, eventos, leadsCompletos, expedientes]
+  const refreshBoard = async () => {
+    const results = await Promise.all(boardQueries.map((query) => query.refetch()))
+    if (results.some((result) => result.isError))
+      toast.error('No se pudo actualizar todo el tablero.')
+  }
   const proximaReferencia = useMemo(
     () => siguienteReferenciaExpediente((expedientes.data ?? []).map((item) => item.referencia)),
     [expedientes.data],
@@ -220,8 +223,8 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
     [miembros.data],
   )
   const oportunidadesDisponiblesParaProforma = useMemo(
-    () => leadsDisponiblesParaProforma(oportunidades.data ?? [], onboardings.data ?? []),
-    [onboardings.data, oportunidades.data],
+    () => leadsDisponiblesParaProforma(leadsCompletos.data ?? [], onboardings.data ?? []),
+    [onboardings.data, leadsCompletos.data],
   )
   if (session.status === 'loading' || membership.isPending)
     return (
@@ -273,7 +276,6 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
     onboardings.isLoading ||
     eventos.isLoading ||
     contactos.isLoading ||
-    oportunidades.isLoading ||
     leadsCompletos.isLoading ||
     miembros.isLoading
   const isPending =
@@ -295,6 +297,15 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
         }
         actions={
           <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!firmId || boardQueries.some((query) => query.isFetching)}
+              onClick={() => void refreshBoard()}
+            >
+              <RefreshCw className="size-4" aria-hidden="true" /> Actualizar
+            </Button>
             <Link
               to="/oportunidades"
               search={{ vista: 'todas', abrir: '' }}
