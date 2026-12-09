@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { isVisibleNextAction, needsDeadlineValidation } from './task-visibility'
+import {
+  findPotentialTaskDuplicates,
+  isVisibleNextAction,
+  needsDeadlineValidation,
+} from './task-visibility'
 
 describe('task presentation', () => {
   it('keeps a proposed legal deadline visible after the task has been completed', () => {
@@ -8,6 +12,29 @@ describe('task presentation', () => {
     expect(needsDeadlineValidation(task)).toBe(true)
     expect(needsDeadlineValidation({ ...task, validacion: 'Validado' })).toBe(false)
     expect(needsDeadlineValidation({ ...task, estado: 'Cancelada' })).toBe(false)
+  })
+
+  it('only warns about open tasks of the same kind in the same record and line', () => {
+    const task = {
+      id: 'current',
+      tipo: 'Tarea',
+      estado: 'Pendiente',
+      expedienteId: 'case-1',
+      oportunidadId: null,
+      lineaId: 'line-1',
+      titulo: 'Preparar  proforma',
+    } as const
+    const candidates = [
+      { ...task, id: 'actual-duplicate', titulo: ' PREPARAR proforma ' },
+      { ...task, id: 'other-case', expedienteId: 'case-2' },
+      { ...task, id: 'other-line', lineaId: null },
+      { ...task, id: 'other-kind', tipo: 'Plazo' as const },
+      { ...task, id: 'already-complete', estado: 'Completada' as const },
+      task,
+    ]
+    expect(findPotentialTaskDuplicates(task, candidates).map(({ id }) => id)).toEqual([
+      'actual-duplicate',
+    ])
   })
 
   it('never promotes a blocked or waiting task into the next-action slot', () => {

@@ -1,6 +1,7 @@
 import { DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from '@doscientos/ui'
 import { Link } from '@tanstack/react-router'
 import {
+  AlertTriangle,
   ArrowLeft,
   Ban,
   BellPlus,
@@ -106,6 +107,7 @@ import {
   leerDetalleEspera,
 } from '@/features/tareas'
 import {
+  findPotentialTaskDuplicates,
   isVisibleNextAction,
   needsDeadlineValidation,
 } from '@/features/tareas/application/task-visibility'
@@ -420,6 +422,8 @@ export function TaskDetail({
   const Root = embedded ? 'div' : 'main'
   const isOpen = !['Completada', 'Cancelada'].includes(task.estado)
   const appointment = isAppointment(task)
+  const possibleDuplicates = findPotentialTaskDuplicates(task, tasks.data ?? [])
+  const firstPossibleDuplicate = possibleDuplicates[0]
   const run = async (operation: () => Promise<unknown>, success: string) => {
     try {
       await operation()
@@ -703,6 +707,35 @@ export function TaskDetail({
           )}
         </div>
       </header>
+      {firstPossibleDuplicate ? (
+        <aside
+          className="border-warning/30 bg-warning/10 flex items-start gap-2 rounded-lg border px-4 py-3"
+          aria-label="Posible duplicado"
+        >
+          <AlertTriangle
+            className="text-warning-foreground mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <div className="min-w-0 space-y-1">
+            <h2 className="text-sm font-semibold">Posible duplicado</h2>
+            <p className="text-muted-foreground text-sm">
+              {possibleDuplicates.length === 1
+                ? 'Hay otra tarea abierta con el mismo título en esta ficha.'
+                : `Hay ${possibleDuplicates.length} tareas abiertas con este título en esta ficha.`}
+            </p>
+            <TaskReference
+              id={firstPossibleDuplicate.id}
+              title={
+                possibleDuplicates.length === 1
+                  ? 'Revisar la otra tarea'
+                  : 'Revisar una coincidencia'
+              }
+              className="text-sm underline underline-offset-2"
+              onOpenTask={onOpenTask}
+            />
+          </div>
+        </aside>
+      ) : null}
       {needsDeadlineValidation(task) ? (
         <section
           className="border-destructive/25 bg-destructive/5 space-y-3 rounded-lg border p-4"

@@ -21,6 +21,36 @@ const renderDialog = (dialog: ReactElement) =>
   render(<QueryClientProvider client={new QueryClient()}>{dialog}</QueryClientProvider>)
 
 describe('TaskCreateDialog', () => {
+  it('guarda una tarea sin ficha en el Inbox propio, incluso sin expedientes', async () => {
+    const onCreate = vi.fn()
+    const onPersonalCapture = vi.fn().mockResolvedValue(undefined)
+    renderDialog(
+      <TaskCreateDialog
+        cases={[]}
+        members={members}
+        pending={false}
+        defaultDueDate="2026-12-09"
+        onCreate={onCreate}
+        onPersonalCapture={onPersonalCapture}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
+    expect(screen.getByText('Asignada a ti')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Título *'), {
+      target: { value: 'Revisar facturación' },
+    })
+    fireEvent.change(screen.getByLabelText('Encargo'), { target: { value: 'Este mes' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar en Inbox' }))
+    await waitFor(() =>
+      expect(onPersonalCapture).toHaveBeenCalledWith({
+        title: 'Revisar facturación',
+        notes: 'Este mes',
+        dueOn: '2026-12-09',
+      }),
+    )
+    expect(onCreate).not.toHaveBeenCalled()
+  })
+
   it('muestra primero la autoasignación y la envía al crear la tarea', async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined)
     renderDialog(

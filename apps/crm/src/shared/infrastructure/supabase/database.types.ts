@@ -439,6 +439,15 @@ export type Database = {
         }
         Returns: TaskRow
       }
+      crm_route_personal_capture: {
+        Args: {
+          target_capture_id: string
+          target_case_id: string
+          target_assignee_id: string
+          target_due_on: string
+        }
+        Returns: TaskRow
+      }
       crm_open_task: { Args: { target_task_id: string }; Returns: TaskRow }
       crm_set_task_status: {
         Args: {
@@ -1811,17 +1820,23 @@ export type TaskInboxItemRow = {
   user_id: string
   task_id: string | null
   capture_text: string
-  stage: 'inbox' | 'clarify' | 'delegate' | 'next' | 'now' | 'waiting' | 'weekly_review'
+  capture_notes: string
+  capture_due_on: string | null
+  resolved_at: string | null
+  resolved_task_id: string | null
+  stage: 'inbox' | 'clarify' | 'delegate' | 'next' | 'now' | 'waiting' | 'weekly_review' | 'later'
   position: number
   created_at: string
   updated_at: string
 }
 
-export type TaskInboxItemInsert = Omit<TaskInboxItemRow, 'id' | 'created_at' | 'updated_at'> & {
-  id?: string
-  created_at?: string
-  updated_at?: string
-}
+export type TaskInboxItemInsert = Pick<TaskInboxItemRow, 'firm_id' | 'user_id' | 'capture_text'> &
+  Partial<
+    Pick<
+      TaskInboxItemRow,
+      'id' | 'task_id' | 'stage' | 'position' | 'capture_notes' | 'capture_due_on'
+    >
+  >
 
 export type NoteRow = {
   id: string

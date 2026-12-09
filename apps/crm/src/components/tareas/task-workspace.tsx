@@ -10,9 +10,7 @@ import {
   ChevronRight,
   Flag,
   GripVertical,
-  Inbox as InboxIcon,
   Link2,
-  Plus,
   Search,
   ShieldAlert,
   Milestone,
@@ -31,6 +29,7 @@ import {
   taskLabelClass,
 } from '@/components/tareas/task-create-dialog'
 import { TaskHoldDialog } from '@/components/tareas/task-hold-dialog'
+import { TaskInbox } from '@/components/tareas/task-inbox'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -55,6 +54,7 @@ import {
   useCapturarInboxTarea,
   useCrearTarea,
   useEditarTarea,
+  useEnrutarCapturaPersonal,
   useEtiquetasTarea,
   useInboxTareas,
   useMoverInboxTarea,
@@ -64,9 +64,12 @@ import {
   useValidarPlazo,
   type CrearTareaInput,
   type RelevanciaTarea,
-  type TaskInboxItemRow,
   type TareaPersistida,
 } from '@/features/tareas'
+import {
+  madridCalendarDate,
+  type PersonalInboxStage,
+} from '@/features/tareas/application/personal-inbox'
 import {
   isOpenTask,
   isVisibleNextAction,
@@ -90,16 +93,6 @@ const QUICK_FILTERS: ReadonlyArray<[QuickFilter, string]> = [
   ['waiting', 'En espera'],
   ['unseen', 'Sin abrir'],
 ]
-
-const INBOX_STAGE_LABELS: Record<TaskInboxItemRow['stage'], string> = {
-  inbox: 'INBOX',
-  clarify: 'Aclarar',
-  delegate: 'Delegar',
-  next: 'Siguiente',
-  now: 'Ahora',
-  waiting: 'En espera',
-  weekly_review: 'Revisión semanal',
-}
 
 const AGENDA_WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const AGENDA_START_HOUR = 8
@@ -335,6 +328,7 @@ export function TaskWorkspace() {
   const inbox = useInboxTareas(firmId, session.user?.id)
   const captureInbox = useCapturarInboxTarea(firmId, session.user?.id)
   const moveInbox = useMoverInboxTarea(firmId, session.user?.id)
+  const routeInbox = useEnrutarCapturaPersonal(firmId, session.user?.id)
   const reorderBoard = useReordenarTableroTareas(firmId)
   const [openTaskId, setOpenTaskId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -529,21 +523,15 @@ export function TaskWorkspace() {
       throw error
     }
   }
-  const addInboxItem = async (captureText: string, taskId: string | null) => {
-    try {
-      await captureInbox.mutateAsync({ captureText, taskId })
-      toast.success('Añadido a tu INBOX personal.')
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo guardar en el INBOX.')
-      throw error
-    }
+  const addInboxItem = async (captureText: string) => {
+    await captureInbox.mutateAsync({ captureText })
+    toast.success('Captura guardada en tu Inbox.')
   }
-  const changeInboxStage = async (itemId: string, stage: TaskInboxItemRow['stage']) => {
+  const changeInboxStage = async (itemId: string, stage: PersonalInboxStage) => {
     try {
       await moveInbox.mutateAsync({ itemId, stage })
-      toast.success('INBOX actualizado sin cambiar el estado de la tarea.')
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo mover la entrada del INBOX.')
+      toast.error(error instanceof Error ? error.message : 'No se pudo mover la captura.')
     }
   }
 
@@ -576,7 +564,11 @@ export function TaskWorkspace() {
             leads={leads.data ?? []}
             members={members.data ?? []}
             labels={labels.data ?? []}
-            pending={createTask.isPending}
+            pending={createTask.isPending || captureInbox.isPending}
+            onPersonalCapture={async ({ title, notes, dueOn }) => {
+              await captureInbox.mutateAsync({ captureText: title, notes, dueOn })
+            }}
+            defaultDueDate={madridCalendarDate()}
             onCreate={async (input) => {
               const task = await createTask.mutateAsync(input)
               setOpenTaskId(task.id)
@@ -649,11 +641,20 @@ export function TaskWorkspace() {
       </div>
       <TaskInbox
         items={inbox.data ?? []}
-        tasks={allTasks}
-        pending={captureInbox.isPending || moveInbox.isPending}
+        cases={[...caseNames].map(([id, label]) => ({ id, label }))}
+        colleagues={[...memberNames].map(([id, label]) => ({ id, label }))}
+        viewerId={session.user?.id ?? ''}
+        pending={captureInbox.isPending || moveInbox.isPending || routeInbox.isPending}
         onCapture={addInboxItem}
         onMove={changeInboxStage}
-        onOpenTask={setOpenTaskId}
+        onRoute={async (input) => {
+          await routeInbox.mutateAsync(input)
+          toast.success(
+            input.assigneeId === session.user?.id
+              ? 'Tarea creada en el expediente.'
+              : 'Tarea delegada.',
+          )
+        }}
       />
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="task-search" className="relative min-w-56 flex-1">
@@ -877,230 +878,6 @@ export function TaskWorkspace() {
         onOpenTask={setOpenTaskId}
       />
     </main>
-  )
-}
-
-export function TaskInbox({
-  items,
-  tasks,
-  pending,
-  onCapture,
-  onMove,
-  onOpenTask,
-  defaultOpen = false,
-}: {
-  items: TaskInboxItemRow[]
-  tasks: TareaPersistida[]
-  pending: boolean
-  onCapture: (captureText: string, taskId: string | null) => Promise<void>
-  onMove: (itemId: string, stage: TaskInboxItemRow['stage']) => Promise<void>
-  onOpenTask?: (taskId: string) => void
-  /** The stage board is folded by default so it does not push the task board down. */
-  defaultOpen?: boolean
-}) {
-  const [open, setOpen] = useState(defaultOpen)
-  const [draggedItemId, setDraggedItemId] = useState<string | null>(null)
-  const [dropStage, setDropStage] = useState<TaskInboxItemRow['stage'] | null>(null)
-  const [captureOpen, setCaptureOpen] = useState(false)
-  const titles = new Map(tasks.map((task) => [task.id, task.titulo]))
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const form = event.currentTarget
-    const data = new FormData(form)
-    const captureText = String(data.get('capture') ?? '')
-    const taskId = String(data.get('task') ?? '') || null
-    try {
-      await onCapture(captureText, taskId)
-      form.reset()
-      setCaptureOpen(false)
-    } catch {
-      // The mutation has already shown its actionable error message.
-    }
-  }
-  return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls="task-inbox-board"
-            onClick={() => setOpen((current) => !current)}
-            className="focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2"
-          >
-            <ChevronRight
-              className={`text-muted-foreground h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`}
-              aria-hidden="true"
-            />
-            <span className="min-w-0">
-              <span className="text-foreground flex items-center gap-2 text-sm font-semibold uppercase">
-                <InboxIcon className="h-4 w-4" /> INBOX personal
-              </span>
-              <span className="text-muted-foreground block text-xs">
-                {items.length} captura{items.length === 1 ? '' : 's'} en proceso. Las etapas son
-                tuyas: no cambian el estado de la tarea.
-              </span>
-            </span>
-          </button>
-          <Button type="button" size="sm" className="gap-1.5" onClick={() => setCaptureOpen(true)}>
-            <Plus className="h-4 w-4" /> Captura rápida
-          </Button>
-        </CardContent>
-      </Card>
-      <Dialog open={captureOpen} onOpenChange={setCaptureOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-            <DialogHeader>
-              <DialogTitle>Captura rápida</DialogTitle>
-              <DialogDescription>
-                Apunta ahora lo que no quieres olvidar. Podrás contextualizarlo después.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-1.5">
-              <Label htmlFor="inbox-capture">Qué hay que hacer</Label>
-              <Input id="inbox-capture" name="capture" autoFocus placeholder="Anota algo…" />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="inbox-task">Tarea vinculada (opcional)</Label>
-              <select
-                id="inbox-task"
-                name="task"
-                defaultValue=""
-                className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
-              >
-                <option value="">Sin tarea vinculada</option>
-                {tasks.map((task) => (
-                  <option key={task.id} value={task.id}>
-                    {task.titulo}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setCaptureOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit" disabled={pending}>
-                Capturar
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-      <p id="task-inbox-drag-help" className="sr-only">
-        Arrastra una entrada a otra etapa o utiliza su selector para cambiarla.
-      </p>
-      <div id="task-inbox-board" hidden={!open} className="-mx-1 overflow-x-auto pb-3">
-        <div className="flex min-w-max flex-row items-start gap-3 px-1">
-          {(Object.keys(INBOX_STAGE_LABELS) as TaskInboxItemRow['stage'][]).map((stage) => {
-            const stageItems = items.filter((item) => item.stage === stage)
-            return (
-              <section
-                key={stage}
-                data-testid={`task-inbox-stage-${stage}`}
-                onDragOver={(event) => {
-                  event.preventDefault()
-                  event.dataTransfer.dropEffect = 'move'
-                  setDropStage(stage)
-                }}
-                onDragLeave={(event) => {
-                  const nextTarget = event.relatedTarget
-                  if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return
-                  setDropStage((current) => (current === stage ? null : current))
-                }}
-                onDrop={(event) => {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  const itemId = event.dataTransfer.getData('text/plain')
-                  setDropStage(null)
-                  setDraggedItemId(null)
-                  if (itemId && items.some((item) => item.id === itemId && item.stage !== stage))
-                    void onMove(itemId, stage)
-                }}
-                className={`border-border/70 bg-muted/70 w-64 shrink-0 rounded-lg border p-2 transition-colors ${dropStage === stage ? 'bg-primary/10 ring-primary/40 ring-1' : ''}`}
-              >
-                <header className="mb-2 flex items-center justify-between gap-2 px-1 py-1">
-                  <span className="truncate text-[11px] font-semibold tracking-wide uppercase">
-                    {INBOX_STAGE_LABELS[stage]}
-                  </span>
-                  <Badge variant="secondary">{stageItems.length}</Badge>
-                </header>
-                <div className="space-y-2">
-                  {stageItems.map((item) => (
-                    <article
-                      key={item.id}
-                      className={`group bg-background space-y-1.5 rounded-md border p-2.5 text-sm ${draggedItemId === item.id ? 'opacity-50' : ''}`}
-                    >
-                      <div className="flex items-start gap-1.5">
-                        <button
-                          type="button"
-                          draggable={!pending}
-                          disabled={pending}
-                          aria-label={`Arrastrar entrada ${item.capture_text || 'del INBOX'}`}
-                          aria-describedby="task-inbox-drag-help"
-                          onDragStart={(event) => {
-                            event.dataTransfer.effectAllowed = 'move'
-                            event.dataTransfer.setData('text/plain', item.id)
-                            setDraggedItemId(item.id)
-                          }}
-                          onDragEnd={() => {
-                            setDraggedItemId(null)
-                            setDropStage(null)
-                          }}
-                          className="text-muted-foreground hover:bg-muted flex h-5 w-4 shrink-0 cursor-grab items-center justify-center rounded active:cursor-grabbing disabled:cursor-not-allowed"
-                        >
-                          <GripVertical className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                        <p className="line-clamp-2 min-w-0 flex-1 leading-snug">
-                          {item.capture_text || titles.get(item.task_id ?? '') || 'Tarea vinculada'}
-                        </p>
-                      </div>
-                      {item.task_id && onOpenTask ? (
-                        <button
-                          type="button"
-                          onClick={() => item.task_id && onOpenTask(item.task_id)}
-                          className="text-primary block max-w-full truncate text-left text-xs underline underline-offset-4"
-                        >
-                          {titles.get(item.task_id) ?? 'Abrir tarea vinculada'}
-                        </button>
-                      ) : item.task_id ? (
-                        <Link
-                          to="/tareas/$taskId"
-                          params={{ taskId: item.task_id }}
-                          className="text-primary block truncate text-xs underline underline-offset-4"
-                        >
-                          {titles.get(item.task_id) ?? 'Abrir tarea vinculada'}
-                        </Link>
-                      ) : null}
-                      <select
-                        aria-label={`Mover ${item.capture_text || 'entrada'} del INBOX`}
-                        value={item.stage}
-                        disabled={pending}
-                        onChange={(event) =>
-                          void onMove(item.id, event.target.value as TaskInboxItemRow['stage'])
-                        }
-                        className="border-input bg-background text-muted-foreground h-6 w-full rounded border px-1 text-[11px] opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-                      >
-                        {(Object.keys(INBOX_STAGE_LABELS) as TaskInboxItemRow['stage'][]).map(
-                          (option) => (
-                            <option key={option} value={option}>
-                              {INBOX_STAGE_LABELS[option]}
-                            </option>
-                          ),
-                        )}
-                      </select>
-                    </article>
-                  ))}
-                  {!stageItems.length ? (
-                    <p className="text-muted-foreground px-1 py-2 text-xs">Vacío.</p>
-                  ) : null}
-                </div>
-              </section>
-            )
-          })}
-        </div>
-      </div>
-    </div>
   )
 }
 

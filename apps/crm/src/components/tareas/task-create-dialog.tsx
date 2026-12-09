@@ -64,6 +64,7 @@ export type TaskCreateDialogProps = {
   defaultDescription?: string | undefined
   pending: boolean
   successMessage?: string
+  onPersonalCapture?: (input: { title: string; notes: string; dueOn: string }) => Promise<unknown>
   onCreate: (input: CrearTareaInput) => Promise<unknown>
   meetingPreset?: MeetingPreset | undefined
 }
@@ -119,6 +120,7 @@ export function TaskCreateDialog({
   pending,
   successMessage,
   onCreate,
+  onPersonalCapture,
   meetingPreset,
 }: TaskCreateDialogProps) {
   const session = useAuthSession()
@@ -142,6 +144,7 @@ export function TaskCreateDialog({
     ? leads?.find((item) => `lead:${item.id}` === linkedRecord)
     : undefined
   const caseId = expedienteId ?? (selectedLead ? '' : linkedRecord)
+  const personal = Boolean(selectContext && !linkedRecord && onPersonalCapture)
   const allowsDeadline = Boolean(expedienteId) || (selectContext && !selectedLead)
   const showAdvanced = advancedOpen || special === 'communication'
   const assigneeDefault =
@@ -172,6 +175,24 @@ export function TaskCreateDialog({
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
+    if (personal && onPersonalCapture) {
+      const title = text(data, 'title').trim()
+      const dueOn = text(data, 'dueDate')
+      if (!title || !dueOn) {
+        toast.error(!title ? 'Indica qué tienes que hacer.' : 'Indica la fecha de la captura.')
+        return
+      }
+      try {
+        await onPersonalCapture({ title, dueOn, notes: text(data, 'description') })
+        toast.success('Captura guardada en tu Inbox.')
+        form.reset()
+        reset()
+        setOpen(false)
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'No se pudo guardar la captura.')
+      }
+      return
+    }
     const details = firstMeeting
       ? firstMeetingDetails(data, members)
       : special === 'meeting'
@@ -245,16 +266,20 @@ export function TaskCreateDialog({
   const contextPicker = selectContext ? (
     <SelectField
       name="linkedRecord"
-      label="Vinculada a *"
-      required
+      label={onPersonalCapture ? 'Vinculada a' : 'Vinculada a *'}
+      required={!onPersonalCapture}
       className="sm:col-span-2"
       value={linkedRecord}
       onChange={(value) => {
         setLinkedRecord(value)
-        if (value.startsWith('lead:') && kind === 'Plazo') setKind('Tarea')
+        if (!value && onPersonalCapture) {
+          setKind('Tarea')
+          setSpecial('none')
+          setLabelIds([])
+        } else if (value.startsWith('lead:') && kind === 'Plazo') setKind('Tarea')
       }}
       options={[
-        ['', 'Selecciona una ficha'],
+        ['', onPersonalCapture ? 'Ninguna · captura personal' : 'Selecciona una ficha'],
         ...(cases ?? []).map((item) => [item.id, `${item.referencia} · ${item.titulo}`] as const),
         ...(leads ?? []).map(
           (item) => [`lead:${item.id}`, `Lead: ${item.titulo} · ${item.referencia}`] as const,
@@ -294,10 +319,12 @@ export function TaskCreateDialog({
                 ? 'Elige quién atenderá la cita y cuándo tendrá lugar.'
                 : contextLabel
                   ? `Quedará vinculada ${contextLabel.startsWith('el ') ? `al ${contextLabel.slice(3)}` : `a ${contextLabel}`}.`
-                  : 'Selecciona la ficha, la persona responsable y la fecha.')}
+                  : onPersonalCapture
+                    ? 'Sin ficha vinculada, se guarda solo en tu Inbox personal.'
+                    : 'Selecciona la ficha, la persona responsable y la fecha.')}
           </DialogDescription>
         </DialogHeader>
-        {selectContext && !(cases?.length || leads?.length) ? (
+        {selectContext && !onPersonalCapture && !(cases?.length || leads?.length) ? (
           <p className="text-muted-foreground py-6 text-sm">
             Crea un expediente o un lead para vincular la tarea. Los recordatorios personales se
             crean en Inbox.
@@ -328,23 +355,27 @@ export function TaskCreateDialog({
             ) : (
               <>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <fieldset className="space-y-2 sm:col-span-2">
-                    <legend className="text-sm font-medium">Tipo</legend>
-                    <div className="flex flex-wrap gap-1">
-                      {KINDS.filter((value) => allowsDeadline || value !== 'Plazo').map((value) => (
-                        <Button
-                          key={value}
-                          type="button"
-                          size="sm"
-                          variant={kind === value ? 'default' : 'outline'}
-                          aria-pressed={kind === value}
-                          onClick={() => setKind(value)}
-                        >
-                          {value}
-                        </Button>
-                      ))}
-                    </div>
-                  </fieldset>
+                  {!personal ? (
+                    <fieldset className="space-y-2 sm:col-span-2">
+                      <legend className="text-sm font-medium">Tipo</legend>
+                      <div className="flex flex-wrap gap-1">
+                        {KINDS.filter((value) => allowsDeadline || value !== 'Plazo').map(
+                          (value) => (
+                            <Button
+                              key={value}
+                              type="button"
+                              size="sm"
+                              variant={kind === value ? 'default' : 'outline'}
+                              aria-pressed={kind === value}
+                              onClick={() => setKind(value)}
+                            >
+                              {value}
+                            </Button>
+                          ),
+                        )}
+                      </div>
+                    </fieldset>
+                  ) : null}
                   <Field
                     name="title"
                     label="Título *"
@@ -355,34 +386,42 @@ export function TaskCreateDialog({
                     value={titleValue}
                     onChange={setTitleValue}
                     action={
-                      <PresetPicker
-                        firmId={firmId}
-                        presets={titleTemplates}
-                        onPick={setTitleValue}
-                        onSpecial={(next) => {
-                          setSpecial(next)
-                          setAdvancedOpen(true)
-                        }}
-                      />
+                      personal ? undefined : (
+                        <PresetPicker
+                          firmId={firmId}
+                          presets={titleTemplates}
+                          onPick={setTitleValue}
+                          onSpecial={(next) => {
+                            setSpecial(next)
+                            setAdvancedOpen(true)
+                          }}
+                        />
+                      )
                     }
                     className="sm:col-span-2"
                   />
 
                   {contextPicker}
-                  <SelectField
-                    key={`${linkedRecord}:${assigneeDefault}`}
-                    name="assignee"
-                    label="Asignada a"
-                    required
-                    defaultValue={assigneeDefault}
-                    options={memberOptions}
-                  />
-                  <SelectField
-                    name="priority"
-                    label="Prioridad"
-                    defaultValue="Media"
-                    options={PRIORITIES.map((value) => [value, value] as const)}
-                  />
+                  {!personal ? (
+                    <>
+                      <SelectField
+                        key={`${linkedRecord}:${assigneeDefault}`}
+                        name="assignee"
+                        label="Asignada a"
+                        required
+                        defaultValue={assigneeDefault}
+                        options={memberOptions}
+                      />
+                      <SelectField
+                        name="priority"
+                        label="Prioridad"
+                        defaultValue="Media"
+                        options={PRIORITIES.map((value) => [value, value] as const)}
+                      />
+                    </>
+                  ) : (
+                    <p className="text-muted-foreground self-end text-sm">Asignada a ti</p>
+                  )}
                   <Field
                     name="dueDate"
                     label="Fecha *"
@@ -390,13 +429,15 @@ export function TaskCreateDialog({
                     required
                     defaultValue={defaultDate}
                   />
-                  <Field
-                    name="dueTime"
-                    label="Hora límite"
-                    type="time"
-                    defaultValue={defaultDueTime}
-                  />
-                  {kind === 'Plazo' ? (
+                  {!personal ? (
+                    <Field
+                      name="dueTime"
+                      label="Hora límite"
+                      type="time"
+                      defaultValue={defaultDueTime}
+                    />
+                  ) : null}
+                  {!personal && kind === 'Plazo' ? (
                     <>
                       <SelectField
                         name="deadlineClass"
@@ -421,48 +462,50 @@ export function TaskCreateDialog({
                     defaultValue={defaultDescription}
                   />
                 </div>
-                <div className="border-t pt-3">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground -ml-2"
-                    aria-expanded={showAdvanced}
-                    aria-controls="task-create-advanced"
-                    disabled={special === 'communication'}
-                    onClick={() => setAdvancedOpen((value) => !value)}
-                  >
-                    <ChevronDown
-                      className={cn('h-4 w-4 transition-transform', showAdvanced && 'rotate-180')}
-                      aria-hidden="true"
-                    />
-                    Más opciones
-                  </Button>
-                  <div
-                    id="task-create-advanced"
-                    className={cn('grid gap-4 pt-3 sm:grid-cols-2', !showAdvanced && 'hidden')}
-                  >
-                    <Field name="reminder" label="Recordatorio" type="datetime-local" />
-                    <SelectField
-                      name="special"
-                      label="Tarea especial"
-                      value={special}
-                      onChange={(value) => setSpecial(value as SpecialTask)}
-                      options={[
-                        ['none', 'Ninguna'],
-                        ['meeting', 'Reunión'],
-                        ['communication', 'Comunicación'],
-                      ]}
-                    />
-                    <LabelPicker
-                      labels={labels}
-                      value={labelIds}
-                      onChange={setLabelIds}
-                      className="sm:col-span-2"
-                    />
-                    {special === 'communication' ? <CommunicationFields /> : null}
+                {!personal ? (
+                  <div className="border-t pt-3">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-muted-foreground -ml-2"
+                      aria-expanded={showAdvanced}
+                      aria-controls="task-create-advanced"
+                      disabled={special === 'communication'}
+                      onClick={() => setAdvancedOpen((value) => !value)}
+                    >
+                      <ChevronDown
+                        className={cn('h-4 w-4 transition-transform', showAdvanced && 'rotate-180')}
+                        aria-hidden="true"
+                      />
+                      Más opciones
+                    </Button>
+                    <div
+                      id="task-create-advanced"
+                      className={cn('grid gap-4 pt-3 sm:grid-cols-2', !showAdvanced && 'hidden')}
+                    >
+                      <Field name="reminder" label="Recordatorio" type="datetime-local" />
+                      <SelectField
+                        name="special"
+                        label="Tarea especial"
+                        value={special}
+                        onChange={(value) => setSpecial(value as SpecialTask)}
+                        options={[
+                          ['none', 'Ninguna'],
+                          ['meeting', 'Reunión'],
+                          ['communication', 'Comunicación'],
+                        ]}
+                      />
+                      <LabelPicker
+                        labels={labels}
+                        value={labelIds}
+                        onChange={setLabelIds}
+                        className="sm:col-span-2"
+                      />
+                      {special === 'communication' ? <CommunicationFields /> : null}
+                    </div>
                   </div>
-                </div>
+                ) : null}
               </>
             )}
             <DialogFooter className="bg-background">
@@ -481,7 +524,9 @@ export function TaskCreateDialog({
                     ? 'Crear primera cita'
                     : special === 'meeting'
                       ? 'Crear reunión'
-                      : 'Crear tarea'}
+                      : personal
+                        ? 'Guardar en Inbox'
+                        : 'Crear tarea'}
               </Button>
             </DialogFooter>
           </form>
