@@ -15,6 +15,7 @@ const capture: TaskInboxItemRow = {
   capture_due_on: '2026-12-09',
   resolved_at: null,
   resolved_task_id: null,
+  resolved_kind: null,
   stage: 'inbox',
   position: 0,
   created_at: '2026-09-20T09:00:00.000Z',
@@ -23,12 +24,14 @@ const capture: TaskInboxItemRow = {
 
 const options = {
   cases: [{ id: 'case-1', label: 'EXP-1 · Asunto' }],
+  leads: [{ id: 'lead-1', label: 'Lead: ACME' }],
   colleagues: [{ id: 'peer', label: 'Otra persona' }],
   viewerId: 'me',
   pending: false,
   onCapture: vi.fn(),
   onMove: vi.fn(),
   onRoute: vi.fn(),
+  onResolve: vi.fn(),
   defaultOpen: true,
 }
 
@@ -94,6 +97,47 @@ describe('TaskInbox', () => {
       caseId: 'case-1',
       assigneeId: 'peer',
       dueOn: '2026-12-09',
+      opportunityId: null,
     })
+  })
+
+  it('pasa una captura a un lead sin expediente', async () => {
+    const onRoute = vi.fn().mockResolvedValue(undefined)
+    render(<TaskInbox {...options} items={[capture]} onRoute={onRoute} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Pasar a tarea$/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lead' }))
+    fireEvent.change(screen.getByLabelText('Lead'), { target: { value: 'lead-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Crear tarea' }))
+    expect(onRoute).toHaveBeenCalledWith({
+      itemId: capture.id,
+      caseId: null,
+      assigneeId: 'me',
+      dueOn: '2026-12-09',
+      opportunityId: 'lead-1',
+    })
+  })
+
+  it('pasa una captura a tarea personal sin expediente ni lead', async () => {
+    const onRoute = vi.fn().mockResolvedValue(undefined)
+    render(<TaskInbox {...options} items={[capture]} onRoute={onRoute} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Pasar a tarea$/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Personal' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Crear tarea' }))
+    expect(onRoute).toHaveBeenCalledWith({
+      itemId: capture.id,
+      caseId: null,
+      assigneeId: 'me',
+      dueOn: '2026-12-09',
+      opportunityId: null,
+    })
+  })
+
+  it('completa o descarta una captura desde la tarjeta', async () => {
+    const onResolve = vi.fn().mockResolvedValue(undefined)
+    render(<TaskInbox {...options} items={[capture]} onResolve={onResolve} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Completar$/ }))
+    expect(onResolve).toHaveBeenCalledWith({ itemId: capture.id, resolution: 'completed' })
+    fireEvent.click(screen.getByRole('button', { name: /^Descartar$/ }))
+    expect(onResolve).toHaveBeenCalledWith({ itemId: capture.id, resolution: 'discarded' })
   })
 })

@@ -37,6 +37,29 @@ describe('task presentation', () => {
     ])
   })
 
+  it('scopes personal duplicates by assignee, never by record', () => {
+    const task = {
+      id: 'current',
+      tipo: 'Tarea',
+      estado: 'Pendiente',
+      expedienteId: null,
+      oportunidadId: null,
+      lineaId: null,
+      titulo: 'Llamar al banco',
+      asignadoId: 'me',
+    } as const
+    const candidates = [
+      { ...task, id: 'same-person', titulo: ' llamar al banco ' },
+      { ...task, id: 'other-person', asignadoId: 'peer' },
+      { ...task, id: 'unassigned', asignadoId: null },
+      { ...task, id: 'linked-case', expedienteId: 'case-1' },
+      task,
+    ]
+    expect(findPotentialTaskDuplicates(task, candidates).map(({ id }) => id)).toEqual([
+      'same-person',
+    ])
+  })
+
   it('never promotes a blocked or waiting task into the next-action slot', () => {
     const task = { estado: 'Pendiente', bloqueada: false, esSiguienteAccion: true } as const
     expect(isVisibleNextAction(task)).toBe(true)

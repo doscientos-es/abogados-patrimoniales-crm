@@ -48,6 +48,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useActiveMembership, useAuthSession } from '@/features/auth'
 import { useMiembrosDespacho, useOportunidades } from '@/features/crm'
 import { useExpedientesPersistentes } from '@/features/expedientes'
+import { useOnboardings } from '@/features/onboarding'
 import {
   RELEVANCIA_TAREA_LABELS,
   useCambiarEstadoTarea,
@@ -60,6 +61,7 @@ import {
   useMoverInboxTarea,
   usePonerTareaEnEspera,
   useReordenarTableroTareas,
+  useResolverCapturaPersonal,
   useTareasPersistentes,
   useValidarPlazo,
   type CrearTareaInput,
@@ -193,6 +195,56 @@ function shiftWeek(value: Date, amount: number) {
   return date
 }
 
+/**
+ * Quick-filter predicates, pure in `now` so the chip counts are testable.
+ * Counts are always computed over the pre-quickFilter list (`filtered`):
+ * activating a chip must not shrink the other chips' counts.
+ */
+export function matchesQuickFilter(task: TareaPersistida, filter: QuickFilter, now = new Date()) {
+  if (filter === 'review') return needsDeadlineValidation(task)
+  if (!isOpenTask(task)) return false
+  const due = taskDateValue(task.venceEn)
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const dayEnd = new Date(dayStart)
+  dayEnd.setDate(dayEnd.getDate() + 1)
+  const thisWeek = weekStart(now)
+  const weekEnd = shiftWeek(thisWeek, 1)
+  switch (filter) {
+    case 'next':
+      return isVisibleNextAction(task)
+    case 'overdue':
+      return isOverdue(task.venceEn, now.getTime())
+    case 'today':
+      return due >= dayStart.getTime() && due < dayEnd.getTime()
+    case 'week':
+      return due >= thisWeek.getTime() && due < weekEnd.getTime()
+    case 'waiting':
+      return task.estado === 'En espera'
+    case 'unseen':
+      return Boolean(task.asignadoId && !task.abiertaEn)
+  }
+}
+
+/** Counts per quick filter over the given list (scoped, quick filter not applied). */
+export function quickFilterCounts(tasks: TareaPersistida[], now = new Date()) {
+  return Object.fromEntries(
+    QUICK_FILTERS.map(([id]) => [
+      id,
+      tasks.filter((task) => matchesQuickFilter(task, id, now)).length,
+    ]),
+  ) as Record<QuickFilter, number>
+}
+
+/** Overdue tasks sorted for the agenda; computed in every view, including calendar. */
+export function overdueTasksForAgenda(tasks: TareaPersistida[], now = new Date()) {
+  return sortTasksForAgenda(tasks.filter((task) => matchesQuickFilter(task, 'overdue', now)))
+}
+
+/** The priority badge only shows for Alta: criticality drives calendar order, not the badge. */
+export function showsPriorityBadge(task: TareaPersistida) {
+  return task.prioridad === 'Alta'
+}
+
 function calendarDateKey(value: string) {
   const date = new Date(value)
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
@@ -320,6 +372,7 @@ export function TaskWorkspace() {
   const cases = useExpedientesPersistentes(firmId)
   const members = useMiembrosDespacho(firmId)
   const leads = useOportunidades(firmId)
+  const onboardings = useOnboardings(firmId)
   const createTask = useCrearTarea(firmId)
   const change = useCambiarEstadoTarea(firmId)
   const hold = usePonerTareaEnEspera(firmId)
@@ -329,6 +382,7 @@ export function TaskWorkspace() {
   const captureInbox = useCapturarInboxTarea(firmId, session.user?.id)
   const moveInbox = useMoverInboxTarea(firmId, session.user?.id)
   const routeInbox = useEnrutarCapturaPersonal(firmId, session.user?.id)
+  const resolveInbox = useResolverCapturaPersonal(firmId, session.user?.id)
   const reorderBoard = useReordenarTableroTareas(firmId)
   const [openTaskId, setOpenTaskId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -385,32 +439,9 @@ export function TaskWorkspace() {
   const canEditTasks = membership.data?.role !== 'paralegal'
   const allTasks = tasks.data ?? []
   const now = new Date()
-  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const dayEnd = new Date(dayStart)
-  dayEnd.setDate(dayEnd.getDate() + 1)
-  const thisWeek = weekStart(now)
-  const weekEnd = shiftWeek(thisWeek, 1)
   const calendarEnd = shiftWeek(calendarWeek, 1)
-  const review = canValidate ? allTasks.filter(needsDeadlineValidation) : []
-  const matchesQuickFilter = (task: TareaPersistida, filter: QuickFilter) => {
-    if (filter === 'review') return needsDeadlineValidation(task)
-    if (!isOpenTask(task)) return false
-    const due = taskDateValue(task.venceEn)
-    switch (filter) {
-      case 'next':
-        return isVisibleNextAction(task)
-      case 'overdue':
-        return isOverdue(task.venceEn, now.getTime())
-      case 'today':
-        return due >= dayStart.getTime() && due < dayEnd.getTime()
-      case 'week':
-        return due >= thisWeek.getTime() && due < weekEnd.getTime()
-      case 'waiting':
-        return task.estado === 'En espera'
-      case 'unseen':
-        return Boolean(task.asignadoId && !task.abiertaEn)
-    }
-  }
+  const matchesQuickFilterNow = (task: TareaPersistida, filter: QuickFilter) =>
+    matchesQuickFilter(task, filter, now)
   const filtered = allTasks.filter((task) => {
     const searchable =
       `${task.titulo} ${task.descripcion} ${task.tipo} ${task.etiquetas.map((label) => label.nombre).join(' ')} ${caseNames.get(task.expedienteId ?? '') ?? ''} ${leadNames.get(task.oportunidadId ?? '') ?? ''}`.toLowerCase()
@@ -434,17 +465,18 @@ export function TaskWorkspace() {
     )
   })
   const visible = filtered.filter((task) => {
-    if (quickFilter && !matchesQuickFilter(task, quickFilter)) return false
+    if (quickFilter && !matchesQuickFilterNow(task, quickFilter)) return false
     if (view === 'calendar') {
       const due = taskDateValue(task.venceEn)
       return !task.venceEn || (due >= calendarWeek.getTime() && due < calendarEnd.getTime())
     }
     return view !== 'kanban' || statusFilter !== 'all' || isOpenTask(task)
   })
-  const overdueTasks =
-    view === 'calendar'
-      ? []
-      : sortTasksForAgenda(visible.filter((task) => matchesQuickFilter(task, 'overdue')))
+  // Counters and the validation banner share the base list (scope + filters),
+  // never the quick filter itself: activating a chip must not shrink the
+  // other chips' counts.
+  const review = canValidate ? filtered.filter(needsDeadlineValidation) : []
+  const overdueTasks = overdueTasksForAgenda(filtered, now)
   const overdueIds = new Set(overdueTasks.map((task) => task.id))
   const orderedVisible =
     view === 'kanban'
@@ -562,6 +594,15 @@ export function TaskWorkspace() {
             firmId={firmId}
             cases={cases.data ?? []}
             leads={leads.data ?? []}
+            onboardings={(onboardings.data ?? []).map((item) => ({
+              id: item.id,
+              referencia: item.referencia,
+              asunto: item.asunto,
+              oportunidadId: item.oportunidadId,
+              expedienteId: item.expedienteId,
+              responsableId: item.responsableId,
+            }))}
+            tasks={allTasks}
             members={members.data ?? []}
             labels={labels.data ?? []}
             pending={createTask.isPending || captureInbox.isPending}
@@ -632,27 +673,40 @@ export function TaskWorkspace() {
             aria-pressed={quickFilter === id}
             onClick={() => setQuickFilter((current) => (current === id ? null : id))}
           >
-            {label}{' '}
-            <span className="tabular-nums">
-              {visible.filter((task) => matchesQuickFilter(task, id)).length}
-            </span>
+            {label} <span className="tabular-nums">{quickFilterCounts(filtered, now)[id]}</span>
           </Button>
         ))}
       </div>
       <TaskInbox
         items={inbox.data ?? []}
         cases={[...caseNames].map(([id, label]) => ({ id, label }))}
+        leads={[...leadNames].map(([id, label]) => ({ id, label: `Lead: ${label}` }))}
         colleagues={[...memberNames].map(([id, label]) => ({ id, label }))}
         viewerId={session.user?.id ?? ''}
-        pending={captureInbox.isPending || moveInbox.isPending || routeInbox.isPending}
+        pending={
+          captureInbox.isPending ||
+          moveInbox.isPending ||
+          routeInbox.isPending ||
+          resolveInbox.isPending
+        }
         onCapture={addInboxItem}
         onMove={changeInboxStage}
         onRoute={async (input) => {
           await routeInbox.mutateAsync(input)
           toast.success(
             input.assigneeId === session.user?.id
-              ? 'Tarea creada en el expediente.'
+              ? input.caseId
+                ? 'Tarea creada en el expediente.'
+                : input.opportunityId
+                  ? 'Tarea creada en el lead.'
+                  : 'Tarea personal creada.'
               : 'Tarea delegada.',
+          )
+        }}
+        onResolve={async (input) => {
+          await resolveInbox.mutateAsync(input)
+          toast.success(
+            input.resolution === 'completed' ? 'Captura completada.' : 'Captura descartada.',
           )
         }}
       />
@@ -1414,12 +1468,12 @@ function TaskCard({
               ) : null}
             </div>
           </div>
-          {task.prioridad === 'Alta' || task.critico ? (
+          {showsPriorityBadge(task) ? (
             <Badge
               className={`h-6 shrink-0 gap-1 rounded-full px-2 text-[11px] ${TASK_PRIORITY_CLASS[task.prioridad]}`}
             >
               <Flag className="h-3 w-3" aria-hidden="true" />
-              {task.critico ? 'Crítica' : task.prioridad}
+              {task.prioridad}
             </Badge>
           ) : null}
         </div>

@@ -33,6 +33,13 @@ const defaultReviewDate = () => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
+/** A task on hold is reviewed at most 30 days out (the server clamps it too). */
+const maxReviewDate = () => {
+  const date = new Date()
+  date.setDate(date.getDate() + 30)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 export function TaskHoldDialog({
   open,
   onOpenChange,
@@ -68,6 +75,7 @@ export function TaskHoldDialog({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!reviewAt) return setError('Indica la fecha de revisión.')
+    if (reviewAt > maxReviewDate()) return setError('La revisión no puede superar los 30 días.')
     if (reason === 'Otro' && !detail.trim()) return setError('Explica el motivo de la espera.')
     if (
       !['Esperando otra tarea', 'Esperando una fecha', 'Decisión interna pendiente'].includes(
@@ -134,9 +142,11 @@ export function TaskHoldDialog({
               id="task-hold-review"
               type="date"
               required
+              max={maxReviewDate()}
               value={reviewAt}
               onChange={(event) => setReviewAt(event.target.value)}
             />
+            <p className="text-muted-foreground text-xs">Como máximo, 30 días.</p>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="task-hold-detail">
