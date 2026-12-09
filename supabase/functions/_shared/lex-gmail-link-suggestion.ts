@@ -89,7 +89,7 @@ function decodeMessage(
   if (from.length !== 1 || !toCc.length) return null
   return {
     direction: sent ? 'sent' : 'received',
-    headers: { complete: true, from, toCc, replyTo: seen.get('reply-to') },
+    headers: { complete: true, from, toCc, replyTo: seen.get('reply-to') ?? [] },
   }
 }
 
