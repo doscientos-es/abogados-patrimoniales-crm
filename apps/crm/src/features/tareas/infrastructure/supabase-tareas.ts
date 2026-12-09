@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import type {
   PersonalInboxStage,
+  ResolvePersonalCaptureInput,
   RoutePersonalCaptureInput,
 } from '@/features/tareas/application/personal-inbox'
 import { combinarTareasLead, leerTodasLasPaginas } from '@/features/tareas/application/task-scopes'
@@ -381,8 +382,6 @@ export function useCrearTarea(firmId: string | undefined) {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId) throw new Error('No hay un despacho activo.')
       if (!input.titulo.trim()) throw new Error('El título es obligatorio.')
-      if (!input.expedienteId && !input.oportunidadId)
-        throw new Error('Vincula la tarea a un expediente u oportunidad.')
       if (input.tipo === 'Plazo' && (!input.venceEn || !input.clasePlazo))
         throw new Error('El plazo requiere vencimiento y clase.')
       const { data, error } = await client.rpc('crm_create_task', {
@@ -995,19 +994,44 @@ export function useMoverInboxTarea(firmId: string | undefined, userId: string | 
 export function useEnrutarCapturaPersonal(firmId: string | undefined, userId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ itemId, caseId, assigneeId, dueOn }: RoutePersonalCaptureInput) => {
+    mutationFn: async ({
+      itemId,
+      caseId,
+      assigneeId,
+      dueOn,
+      opportunityId,
+    }: RoutePersonalCaptureInput) => {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId || !userId) throw new Error('No hay un despacho activo.')
       const { data, error } = await client.rpc('crm_route_personal_capture', {
         target_capture_id: itemId,
-        target_case_id: caseId,
+        target_case_id: caseId ?? null,
         target_assignee_id: assigneeId,
         target_due_on: dueOn,
+        target_opportunity_id: opportunityId ?? null,
       })
       if (error) throw new Error(error.message)
       return fromRow(data)
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tareas', firmId] }),
+  })
+}
+
+export function useResolverCapturaPersonal(firmId: string | undefined, userId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ itemId, resolution }: ResolvePersonalCaptureInput) => {
+      const client = getSupabaseBrowserClient()
+      if (!client || !firmId || !userId) throw new Error('No hay un despacho activo.')
+      const { data, error } = await client.rpc('crm_resolve_personal_capture', {
+        target_capture_id: itemId,
+        resolution,
+      })
+      if (error) throw new Error(error.message)
+      return data as TaskInboxItemRow
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['tareas', firmId, userId, 'inbox'] }),
   })
 }
 

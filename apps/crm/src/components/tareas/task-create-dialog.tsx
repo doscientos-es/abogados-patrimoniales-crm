@@ -19,7 +19,12 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuthSession } from '@/features/auth'
 import { useParticipantesPersistentes } from '@/features/expedientes/infrastructure/supabase-expedientes'
-import type { CrearTareaInput, DetallesReunion } from '@/features/tareas/application/task-types'
+import type {
+  CrearTareaInput,
+  DetallesReunion,
+  TareaPersistida,
+} from '@/features/tareas/application/task-types'
+import { findPotentialTaskDuplicates } from '@/features/tareas/application/task-visibility'
 import { cn } from '@/lib/utils'
 import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
 
@@ -39,6 +44,15 @@ export type MeetingPreset = {
   contactLabel?: string
 }
 
+export type TaskOnboardingOption = {
+  id: string
+  referencia: string
+  asunto: string
+  oportunidadId: string | null
+  expedienteId: string | null
+  responsableId?: string | null
+}
+
 export type TaskCreateDialogProps = {
   firmId?: string | undefined
   expedienteId?: string | null
@@ -46,6 +60,9 @@ export type TaskCreateDialogProps = {
   oportunidadId?: string | null
   cases?: TaskContextOption[]
   leads?: TaskContextOption[]
+  onboardings?: TaskOnboardingOption[]
+  /** Open tasks to warn about possible duplicates (advisory only). */
+  tasks?: TareaPersistida[]
   title?: string
   contextLabel?: string
   defaultAssigneeId?: string | null
@@ -101,6 +118,8 @@ export function TaskCreateDialog({
   oportunidadId,
   cases,
   leads,
+  onboardings,
+  tasks,
   title = 'Nueva tarea',
   contextLabel,
   defaultAssigneeId,
@@ -139,20 +158,58 @@ export function TaskCreateDialog({
   const [labelIds, setLabelIds] = useState<string[]>([])
   const [titleValue, setTitleValue] = useState(defaultTitle)
   const firstMeeting = meetingPreset?.meetingType === 'Primera cita'
-  const selectContext = !expedienteId && !oportunidadId && Boolean(cases || leads)
+  const selectContext = !expedienteId && !oportunidadId && Boolean(cases || leads || onboardings)
+  const selectedOnboarding = linkedRecord.startsWith('onboarding:')
+    ? onboardings?.find((item) => `onboarding:${item.id}` === linkedRecord)
+    : undefined
   const selectedLead = linkedRecord.startsWith('lead:')
     ? leads?.find((item) => `lead:${item.id}` === linkedRecord)
-    : undefined
-  const caseId = expedienteId ?? (selectedLead ? '' : linkedRecord)
+    : selectedOnboarding?.oportunidadId
+      ? leads?.find((item) => item.id === selectedOnboarding.oportunidadId)
+      : undefined
+  const onboardingCaseId = selectedOnboarding?.expedienteId ?? null
+  const caseId =
+    expedienteId ??
+    onboardingCaseId ??
+    (selectedLead || linkedRecord.startsWith('onboarding:') ? '' : linkedRecord)
+  const linkedLeadId =
+    oportunidadId ?? selectedLead?.id ?? selectedOnboarding?.oportunidadId ?? null
   const personal = Boolean(selectContext && !linkedRecord && onPersonalCapture)
-  const allowsDeadline = Boolean(expedienteId) || (selectContext && !selectedLead)
+  // A lead (directly, or through an onboarding without a case yet) cannot
+  // hold a Plazo; an onboarding that already opened a case can.
+  const resolvesToLead = (value: string) =>
+    value.startsWith('lead:') ||
+    (value.startsWith('onboarding:') &&
+      !onboardings?.find((item) => `onboarding:${item.id}` === value)?.expedienteId)
+  const allowsDeadline =
+    Boolean(expedienteId || onboardingCaseId) || (selectContext && !selectedLead)
   const showAdvanced = advancedOpen || special === 'communication'
   const assigneeDefault =
     selectedLead?.asignadoId ??
+    selectedOnboarding?.responsableId ??
     cases?.find((item) => item.id === caseId)?.asignadoId ??
     defaultAssigneeId ??
     currentUserId ??
     ''
+  // Advisory only: same title + kind in the same record (or the same person,
+  // for a personal task). The assignee is the dialog default; changing it in
+  // the form does not recompute the warning.
+  const duplicates =
+    tasks && !personal && titleValue.trim().length >= 3
+      ? findPotentialTaskDuplicates(
+          {
+            id: '',
+            expedienteId: caseId || null,
+            oportunidadId: linkedLeadId,
+            lineaId: lineaId ?? null,
+            tipo: kind,
+            titulo: titleValue,
+            estado: 'Pendiente',
+            asignadoId: assigneeDefault || null,
+          },
+          tasks,
+        )
+      : []
   const defaultDate = defaultDueDate ?? localDateInputValue(new Date())
   const memberOptions = [
     ['', 'Selecciona responsable'] as const,
@@ -232,7 +289,7 @@ export function TaskCreateDialog({
     try {
       await onCreate({
         expedienteId: caseId || null,
-        oportunidadId: oportunidadId ?? selectedLead?.id ?? null,
+        oportunidadId: linkedLeadId,
         ...(lineaId ? { lineaId } : {}),
         tipo: meetingRequest ? 'Evento' : kind,
         titulo,
@@ -266,8 +323,7 @@ export function TaskCreateDialog({
   const contextPicker = selectContext ? (
     <SelectField
       name="linkedRecord"
-      label={onPersonalCapture ? 'Vinculada a' : 'Vinculada a *'}
-      required={!onPersonalCapture}
+      label="Vinculada a"
       className="sm:col-span-2"
       value={linkedRecord}
       onChange={(value) => {
@@ -276,14 +332,20 @@ export function TaskCreateDialog({
           setKind('Tarea')
           setSpecial('none')
           setLabelIds([])
-        } else if (value.startsWith('lead:') && kind === 'Plazo') setKind('Tarea')
+        } else if (kind === 'Plazo' && resolvesToLead(value)) setKind('Tarea')
       }}
       options={[
-        ['', onPersonalCapture ? 'Ninguna · captura personal' : 'Selecciona una ficha'],
+        ['', onPersonalCapture ? 'Ninguna · captura personal' : 'Ninguna · tarea personal'],
         ...(cases ?? []).map((item) => [item.id, `${item.referencia} · ${item.titulo}`] as const),
         ...(leads ?? []).map(
           (item) => [`lead:${item.id}`, `Lead: ${item.titulo} · ${item.referencia}`] as const,
         ),
+        ...(onboardings ?? [])
+          .filter((item) => item.expedienteId || item.oportunidadId)
+          .map(
+            (item) =>
+              [`onboarding:${item.id}`, `Onboarding: ${item.asunto} · ${item.referencia}`] as const,
+          ),
       ]}
     />
   ) : null
@@ -324,10 +386,12 @@ export function TaskCreateDialog({
                     : 'Selecciona la ficha, la persona responsable y la fecha.')}
           </DialogDescription>
         </DialogHeader>
-        {selectContext && !onPersonalCapture && !(cases?.length || leads?.length) ? (
+        {selectContext &&
+        !onPersonalCapture &&
+        !(cases?.length || leads?.length || onboardings?.length) ? (
           <p className="text-muted-foreground py-6 text-sm">
-            Crea un expediente o un lead para vincular la tarea. Los recordatorios personales se
-            crean en Inbox.
+            Crea un expediente, un lead o un onboarding para vincular la tarea. Sin ficha, se crea
+            como tarea personal.
           </p>
         ) : (
           <form className="space-y-4" aria-busy={pending} onSubmit={(event) => void submit(event)}>
@@ -400,6 +464,14 @@ export function TaskCreateDialog({
                     }
                     className="sm:col-span-2"
                   />
+
+                  {duplicates[0] ? (
+                    <output className="text-sm text-amber-700 sm:col-span-2 dark:text-amber-300">
+                      Ya hay una tarea abierta parecida: «{duplicates[0].titulo}»
+                      {duplicates.length > 1 ? ` y ${duplicates.length - 1} más` : ''}. Se creará
+                      igualmente.
+                    </output>
+                  ) : null}
 
                   {contextPicker}
                   {!personal ? (

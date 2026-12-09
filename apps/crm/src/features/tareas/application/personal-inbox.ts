@@ -31,7 +31,13 @@ export function madridCalendarDate(date = new Date()) {
 
 export type RoutePersonalCaptureInput = {
   itemId: string
-  caseId: string
+  caseId: string | null
   assigneeId: string
   dueOn: string
+  opportunityId?: string | null
+}
+
+export type ResolvePersonalCaptureInput = {
+  itemId: string
+  resolution: 'completed' | 'discarded'
 }

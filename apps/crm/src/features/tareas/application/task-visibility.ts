@@ -14,27 +14,29 @@ export const needsDeadlineValidation = ({ tipo, estado, validacion }: Deadline) 
   tipo === 'Plazo' && estado !== 'Cancelada' && validacion === 'Propuesto'
 
 type PotentialDuplicate = State &
-  Pick<TareaPersistida, 'id' | 'expedienteId' | 'oportunidadId' | 'lineaId' | 'tipo' | 'titulo'>
+  Pick<TareaPersistida, 'id' | 'expedienteId' | 'oportunidadId' | 'lineaId' | 'tipo' | 'titulo'> & {
+    asignadoId?: string | null
+  }
 
 function duplicateScope(task: PotentialDuplicate) {
   return task.expedienteId
     ? `case:${task.expedienteId}`
     : task.oportunidadId
       ? `lead:${task.oportunidadId}`
-      : null
+      : `personal:${task.asignadoId ?? 'sin-asignar'}`
 }
 
 const titleKey = (value: string) =>
   value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
 
 /** Advisory only: never prevents creation or guesses which actor originated a task. */
-export function findPotentialTaskDuplicates<T extends PotentialDuplicate>(
-  task: T,
-  candidates: T[],
+export function findPotentialTaskDuplicates(
+  task: PotentialDuplicate,
+  candidates: PotentialDuplicate[],
 ) {
   const scope = duplicateScope(task)
   const title = titleKey(task.titulo)
-  if (!scope || !title || !isOpenTask(task)) return []
+  if (!title || !isOpenTask(task)) return []
 
   return candidates.filter(
     (candidate) =>

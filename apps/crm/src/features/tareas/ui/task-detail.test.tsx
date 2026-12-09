@@ -803,6 +803,24 @@ describe('TaskDetail', () => {
     },
   )
 
+  it('folds empty sections into a single header line instead of a paragraph', () => {
+    render(<TaskDetail taskId="task-1" />)
+
+    expect(screen.getByRole('heading', { name: /Subtareas.*Aún no hay subtareas\./ })).toBeTruthy()
+    expect(
+      screen.getByRole('heading', {
+        name: /Documentos vinculados.*No hay documentos vinculados\./,
+      }),
+    ).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /Dependencias.*Sin dependencias\./ })).toBeTruthy()
+    // The forms stay below the folded header.
+    expect(screen.getByRole('textbox', { name: 'Nueva subtarea' })).toBeTruthy()
+    // A section with content does not fold.
+    expect(screen.getByText('Revisar la documentación.')).toBeTruthy()
+    expect(screen.queryByText('Sin descripción adicional.')).toBeNull()
+    expect(screen.queryByText('Todavía no hay mensajes.')).toBeNull()
+  })
+
   it('saves a meeting internal note linked to the task and lists linked notes', async () => {
     mocks.role = 'owner'
     mocks.meetingDetails = {

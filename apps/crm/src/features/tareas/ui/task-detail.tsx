@@ -155,19 +155,25 @@ function DetailSection({
   icon: Icon,
   title,
   aside,
+  empty,
   children,
 }: {
   icon: LucideIcon
   title: string
   aside?: ReactNode
+  /** Empty state folded into the header line instead of a paragraph below it. */
+  empty?: string | undefined
   children: ReactNode
 }) {
   return (
     <section className="space-y-3">
       <header className="flex items-center justify-between gap-3">
-        <h2 className="text-foreground flex items-center gap-2 text-sm font-semibold">
-          <Icon className="text-muted-foreground h-4 w-4" aria-hidden="true" />
+        <h2 className="text-foreground flex min-w-0 items-center gap-2 text-sm font-semibold">
+          <Icon className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden="true" />
           {title}
+          {empty ? (
+            <span className="text-muted-foreground truncate text-xs font-normal">{empty}</span>
+          ) : null}
         </h2>
         {aside}
       </header>
@@ -949,12 +955,16 @@ export function TaskDetail({
               </p>
             </div>
           ) : null}
-          <DetailSection icon={FileText} title="Encargo">
-            <p
-              className={`text-sm leading-6 whitespace-pre-wrap ${task.descripcion ? 'text-foreground' : 'text-muted-foreground italic'}`}
-            >
-              {task.descripcion || 'Sin descripción adicional.'}
-            </p>
+          <DetailSection
+            icon={FileText}
+            title="Encargo"
+            empty={task.descripcion ? undefined : 'Sin descripción adicional.'}
+          >
+            {task.descripcion ? (
+              <p className="text-foreground text-sm leading-6 whitespace-pre-wrap">
+                {task.descripcion}
+              </p>
+            ) : null}
             {appointmentParent ? <AppointmentLink task={appointmentParent} /> : null}
             {task.origenSubtareaDeId ? (
               <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -1072,6 +1082,7 @@ export function TaskDetail({
           <DetailSection
             icon={ListChecks}
             title="Subtareas"
+            empty={task.subtareas.length ? undefined : 'Aún no hay subtareas.'}
             aside={
               task.subtareas.length ? (
                 <span className="text-muted-foreground text-xs tabular-nums">
@@ -1146,9 +1157,6 @@ export function TaskDetail({
                 </div>
               ))}
             </div>
-            {!task.subtareas.length ? (
-              <p className="text-muted-foreground text-sm">Aún no hay subtareas.</p>
-            ) : null}
             {isOpen ? (
               <form className="flex items-center gap-2" onSubmit={submitSubtask}>
                 <Input
@@ -1172,7 +1180,11 @@ export function TaskDetail({
               </form>
             ) : null}
           </DetailSection>
-          <DetailSection icon={MessageSquare} title="Conversación">
+          <DetailSection
+            icon={MessageSquare}
+            title="Conversación"
+            empty={(messages.data ?? []).length ? undefined : 'Todavía no hay mensajes.'}
+          >
             {(messages.data ?? []).length ? (
               <div className="space-y-4">
                 {(messages.data ?? []).map((message) => {
@@ -1210,9 +1222,7 @@ export function TaskDetail({
                   )
                 })}
               </div>
-            ) : (
-              <p className="text-muted-foreground text-sm">Todavía no hay mensajes.</p>
-            )}
+            ) : null}
             <form
               className="focus-within:ring-ring/40 rounded-lg border focus-within:ring-2"
               onSubmit={submitMessage}
@@ -1239,7 +1249,11 @@ export function TaskDetail({
             </form>
           </DetailSection>
           <TaskCommunications firmId={firmId} task={task} canWork={canWork} />
-          <DetailSection icon={Paperclip} title="Documentos vinculados">
+          <DetailSection
+            icon={Paperclip}
+            title="Documentos vinculados"
+            empty={documents.data?.length ? undefined : 'No hay documentos vinculados.'}
+          >
             {documents.data?.length ? (
               <div className="-mx-2">
                 {documents.data.map((document) => (
@@ -1258,9 +1272,7 @@ export function TaskDetail({
                   </div>
                 ))}
               </div>
-            ) : (
-              <p className="text-muted-foreground text-sm">No hay documentos vinculados.</p>
-            )}
+            ) : null}
           </DetailSection>
         </div>
         <aside className="space-y-6 lg:border-l lg:pl-6">
@@ -1456,7 +1468,11 @@ export function TaskDetail({
               </ol>
             </DetailSection>
           ) : null}
-          <DetailSection icon={GitBranch} title="Dependencias">
+          <DetailSection
+            icon={GitBranch}
+            title="Dependencias"
+            empty={predecessors.length || successors.length ? undefined : 'Sin dependencias.'}
+          >
             <div className="space-y-1 text-sm">
               {predecessors.map((dependency) => (
                 <div
@@ -1513,9 +1529,6 @@ export function TaskDetail({
                   </span>
                 </p>
               ))}
-              {!predecessors.length && !successors.length ? (
-                <p className="text-muted-foreground">Sin dependencias.</p>
-              ) : null}
             </div>
             <form className="flex items-center gap-2" onSubmit={submitDependency}>
               <Label htmlFor="task-predecessor" className="sr-only">

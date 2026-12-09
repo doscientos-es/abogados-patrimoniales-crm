@@ -20,12 +20,14 @@ import {
   personalInboxStage,
   visiblePersonalCaptures,
   type PersonalInboxStage,
+  type ResolvePersonalCaptureInput,
   type RoutePersonalCaptureInput,
 } from '@/features/tareas/application/personal-inbox'
 import type { TaskInboxItemRow } from '@/shared/infrastructure/supabase'
 
 type Option = { id: string; label: string }
 type RouteRequest = { item: TaskInboxItemRow; action: 'link' | 'delegate' }
+type RouteDestination = 'case' | 'lead' | 'personal'
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'No se pudo completar la operación. Inténtalo de nuevo.'
 const fieldValue = (data: FormData, key: string) => {
@@ -36,22 +38,26 @@ const fieldValue = (data: FormData, key: string) => {
 export function TaskInbox({
   items,
   cases,
+  leads = [],
   colleagues,
   viewerId,
   pending,
   onCapture,
   onMove,
   onRoute,
+  onResolve,
   defaultOpen = false,
 }: {
   items: TaskInboxItemRow[]
   cases: Option[]
+  leads?: Option[]
   colleagues: Option[]
   viewerId: string
   pending: boolean
   onCapture: (captureText: string) => Promise<void>
   onMove: (itemId: string, stage: PersonalInboxStage) => Promise<void>
   onRoute: (input: RoutePersonalCaptureInput) => Promise<void>
+  onResolve?: (input: ResolvePersonalCaptureInput) => Promise<void>
   defaultOpen?: boolean
 }) {
   const id = useId()
@@ -59,6 +65,7 @@ export function TaskInbox({
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null)
   const [captureOpen, setCaptureOpen] = useState(false)
   const [route, setRoute] = useState<RouteRequest | null>(null)
+  const [destination, setDestination] = useState<RouteDestination>('case')
   const [error, setError] = useState<string | null>(null)
   const captures = visiblePersonalCaptures(items)
   const delegable = colleagues.filter((option) => option.id !== viewerId)
@@ -83,14 +90,25 @@ export function TaskInbox({
     event.preventDefault()
     if (pending) return
     const data = new FormData(event.currentTarget)
-    const caseId = fieldValue(data, 'case')
+    const caseId = destination === 'case' ? fieldValue(data, 'case') : null
+    const opportunityId = destination === 'lead' ? fieldValue(data, 'lead') : null
     const assigneeId = request.action === 'link' ? viewerId : fieldValue(data, 'assignee')
     const dueOn = fieldValue(data, 'dueOn')
-    if (!caseId || !assigneeId || !dueOn) return
+    if ((destination !== 'personal' && !caseId && !opportunityId) || !assigneeId || !dueOn) return
     setError(null)
     try {
-      await onRoute({ itemId: request.item.id, caseId, assigneeId, dueOn })
+      await onRoute({ itemId: request.item.id, caseId, assigneeId, dueOn, opportunityId })
       setRoute(null)
+    } catch (reason) {
+      setError(errorText(reason))
+    }
+  }
+
+  async function resolveCapture(item: TaskInboxItemRow, resolution: 'completed' | 'discarded') {
+    if (!onResolve || pending) return
+    setError(null)
+    try {
+      await onResolve({ itemId: item.id, resolution })
     } catch (reason) {
       setError(errorText(reason))
     }
@@ -98,6 +116,7 @@ export function TaskInbox({
 
   function startRoute(item: TaskInboxItemRow, action: RouteRequest['action']) {
     setError(null)
+    setDestination('case')
     setRoute({ item, action })
   }
 
@@ -143,7 +162,7 @@ export function TaskInbox({
             <DialogHeader>
               <DialogTitle>Captura rápida</DialogTitle>
               <DialogDescription>
-                Solo la verás tú hasta que la pases a un expediente o la delegues.
+                Solo la verás tú hasta que la conviertas en tarea o la descartes.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
@@ -251,7 +270,7 @@ export function TaskInbox({
                         disabled={pending}
                         onClick={() => startRoute(item, 'link')}
                       >
-                        Pasar a expediente
+                        Pasar a tarea
                       </Button>
                       <Button
                         type="button"
@@ -262,6 +281,28 @@ export function TaskInbox({
                       >
                         Delegar
                       </Button>
+                      {onResolve ? (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={pending}
+                            onClick={() => void resolveCapture(item, 'completed')}
+                          >
+                            Completar
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={pending}
+                            onClick={() => void resolveCapture(item, 'discarded')}
+                          >
+                            Descartar
+                          </Button>
+                        </>
+                      ) : null}
                     </div>
                     <select
                       aria-label={`Mover ${item.capture_text} del Inbox`}
@@ -306,29 +347,79 @@ export function TaskInbox({
             >
               <DialogHeader>
                 <DialogTitle>
-                  {route.action === 'link' ? 'Pasar a expediente' : 'Delegar captura'}
+                  {route.action === 'link' ? 'Pasar a tarea' : 'Delegar captura'}
                 </DialogTitle>
                 <DialogDescription>
                   «{route.item.capture_text}» se convertirá en una tarea y saldrá de tu Inbox.
                 </DialogDescription>
               </DialogHeader>
-              <div className="space-y-1.5">
-                <Label htmlFor={`${id}-case`}>Expediente</Label>
-                <select
-                  id={`${id}-case`}
-                  name="case"
-                  required
-                  defaultValue=""
-                  className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
-                >
-                  <option value="">Selecciona un expediente</option>
-                  {cases.map(({ id: value, label }) => (
-                    <option key={value} value={value}>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Destino</legend>
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      ['case', 'Expediente'],
+                      ['lead', 'Lead'],
+                      ['personal', 'Personal'],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <Button
+                      key={value}
+                      type="button"
+                      size="sm"
+                      variant={destination === value ? 'default' : 'outline'}
+                      aria-pressed={destination === value}
+                      onClick={() => setDestination(value)}
+                    >
                       {label}
-                    </option>
+                    </Button>
                   ))}
-                </select>
-              </div>
+                </div>
+              </fieldset>
+              {destination === 'case' ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor={`${id}-case`}>Expediente</Label>
+                  <select
+                    id={`${id}-case`}
+                    name="case"
+                    required
+                    defaultValue=""
+                    className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+                  >
+                    <option value="">Selecciona un expediente</option>
+                    {cases.map(({ id: value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+              {destination === 'lead' ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor={`${id}-lead`}>Lead</Label>
+                  <select
+                    id={`${id}-lead`}
+                    name="lead"
+                    required
+                    defaultValue=""
+                    className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+                  >
+                    <option value="">Selecciona un lead</option>
+                    {leads.map(({ id: value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+              {destination === 'personal' ? (
+                <p className="text-muted-foreground text-sm">
+                  Se creará como tarea personal, sin expediente ni lead. Solo la verás tú
+                  {route.action === 'delegate' ? ' y la persona a la que la delegues' : ''}.
+                </p>
+              ) : null}
               {route.action === 'delegate' ? (
                 <div className="space-y-1.5">
                   <Label htmlFor={`${id}-assignee`}>Asignar a</Label>
@@ -375,10 +466,13 @@ export function TaskInbox({
                 <Button
                   type="submit"
                   disabled={
-                    pending || !cases.length || (route.action === 'delegate' && !delegable.length)
+                    pending ||
+                    (destination === 'case' && !cases.length) ||
+                    (destination === 'lead' && !leads.length) ||
+                    (route.action === 'delegate' && !delegable.length)
                   }
                 >
-                  {route.action === 'link' ? 'Crear en expediente' : 'Delegar tarea'}
+                  {route.action === 'link' ? 'Crear tarea' : 'Delegar tarea'}
                 </Button>
               </DialogFooter>
             </form>

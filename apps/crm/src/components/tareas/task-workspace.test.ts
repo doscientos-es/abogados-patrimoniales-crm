@@ -4,7 +4,11 @@ import {
   calendarSlotHour,
   canMoveTaskInBoard,
   layoutCalendarEvents,
+  matchesQuickFilter,
+  overdueTasksForAgenda,
+  quickFilterCounts,
   reorderTasksWithFilteredItems,
+  showsPriorityBadge,
   specialMeetingCreationIssue,
   sortTasksForAgenda,
   taskBoardColumn,
@@ -193,5 +197,85 @@ describe('specialMeetingCreationIssue', () => {
         attendeeNames: ['  Cliente  '],
       }),
     ).toBeNull()
+  })
+})
+
+describe('matchesQuickFilter', () => {
+  const now = new Date('2026-12-09T12:00:00')
+
+  it('matches overdue, today and waiting tasks against the reference time', () => {
+    expect(matchesQuickFilter(task({ venceEn: '2026-12-08T10:00:00' }), 'overdue', now)).toBe(true)
+    expect(matchesQuickFilter(task({ venceEn: '2026-12-10T10:00:00' }), 'overdue', now)).toBe(false)
+    expect(
+      matchesQuickFilter(
+        task({ venceEn: '2026-12-08T10:00:00', estado: 'Completada' }),
+        'overdue',
+        now,
+      ),
+    ).toBe(false)
+    expect(matchesQuickFilter(task({ venceEn: '2026-12-09T10:00:00' }), 'today', now)).toBe(true)
+    expect(matchesQuickFilter(task({ venceEn: '2026-12-10T10:00:00' }), 'today', now)).toBe(false)
+    expect(matchesQuickFilter(task({ estado: 'En espera' }), 'waiting', now)).toBe(true)
+  })
+
+  it('matches unvalidated deadlines even for completed tasks', () => {
+    expect(
+      matchesQuickFilter(
+        task({ tipo: 'Plazo', estado: 'Completada', validacion: 'Propuesto' }),
+        'review',
+        now,
+      ),
+    ).toBe(true)
+    expect(
+      matchesQuickFilter(
+        task({ tipo: 'Plazo', estado: 'Pendiente', validacion: 'Validado' }),
+        'review',
+        now,
+      ),
+    ).toBe(false)
+  })
+})
+
+describe('quickFilterCounts', () => {
+  it('counts every filter over the full list, so a chip never shrinks the others', () => {
+    const now = new Date('2026-12-09T12:00:00')
+    const counts = quickFilterCounts(
+      [
+        task({ id: 'overdue', venceEn: '2026-12-08T10:00:00' }),
+        task({ id: 'today', venceEn: '2026-12-09T14:00:00' }),
+        task({ id: 'waiting', estado: 'En espera' }),
+      ],
+      now,
+    )
+    expect(counts.overdue).toBe(1)
+    expect(counts.today).toBe(1)
+    expect(counts.waiting).toBe(1)
+    // The overdue task is also due this week: it counts in both filters.
+    expect(counts.week).toBe(2)
+  })
+})
+
+describe('overdueTasksForAgenda', () => {
+  it('returns only overdue tasks, sorted by due date, whatever the view', () => {
+    const now = new Date('2026-12-09T12:00:00')
+    const ordered = overdueTasksForAgenda(
+      [
+        task({ id: 'later-overdue', venceEn: '2026-12-08T10:00:00' }),
+        task({ id: 'future', venceEn: '2026-12-10T10:00:00' }),
+        task({ id: 'earlier-overdue', venceEn: '2026-12-07T10:00:00' }),
+        task({ id: 'undated', venceEn: null }),
+      ],
+      now,
+    )
+    expect(ordered.map((item) => item.id)).toEqual(['earlier-overdue', 'later-overdue'])
+  })
+})
+
+describe('showsPriorityBadge', () => {
+  it('only shows the badge for Alta, even on critical tasks', () => {
+    expect(showsPriorityBadge(task({ prioridad: 'Alta' }))).toBe(true)
+    expect(showsPriorityBadge(task({ prioridad: 'Media', critico: true }))).toBe(false)
+    expect(showsPriorityBadge(task({ prioridad: 'Baja', critico: true }))).toBe(false)
+    expect(showsPriorityBadge(task({ prioridad: 'Media' }))).toBe(false)
   })
 })

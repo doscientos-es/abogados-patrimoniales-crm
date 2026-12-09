@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { Star } from 'lucide-react'
 
 import { PendingPanel, SectionHeader } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
@@ -76,29 +77,32 @@ function ActuacionesPage() {
         <ol className="space-y-3">
           {activities.data.map((activity) => {
             const caseItem = caseNames.get(activity.expedienteId)
+            const milestone = activity.relevancia === 'milestone'
             return (
               <li key={activity.id}>
-                <Card>
+                <Card className={milestone ? 'border-l-4 border-amber-500/60' : undefined}>
                   <CardContent className="grid gap-3 py-4 sm:grid-cols-[1fr_auto]">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-medium">{activity.titulo}</h2>
                         <Badge
-                          variant={activity.relevancia === 'milestone' ? 'default' : 'secondary'}
+                          variant="secondary"
+                          className={
+                            milestone
+                              ? 'gap-1 bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100'
+                              : undefined
+                          }
                         >
+                          {milestone ? (
+                            <Star className="size-3 fill-current" aria-hidden="true" />
+                          ) : null}
                           {activity.tipo}
                         </Badge>
                       </div>
-                      {activity.descripcion ? (
-                        <p className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">
-                          {activity.descripcion}
-                        </p>
-                      ) : null}
-                      {activity.resultado ? (
-                        <p className="mt-2 text-sm">
-                          <strong>Resultado:</strong> {activity.resultado}
-                        </p>
-                      ) : null}
+                      {/* Como en la ficha del expediente: el resultado manda y el
+                          encargo no se muestra en el listado de actuaciones. */}
+                      <p className="mt-2 text-sm font-medium whitespace-pre-wrap">
+                        {activity.resultado || activity.titulo}
+                      </p>
                       <div className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
                         <span>
                           {new Intl.DateTimeFormat('es-ES', {
@@ -107,6 +111,7 @@ function ActuacionesPage() {
                           }).format(new Date(activity.ocurridaEn))}
                         </span>
                         <span>
+                          {activity.resultado ? `${activity.titulo} · ` : ''}
                           {memberNames.get(activity.asignadoId ?? '') ?? 'Sin responsable'}
                         </span>
                       </div>

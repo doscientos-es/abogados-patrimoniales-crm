@@ -442,11 +442,19 @@ export type Database = {
       crm_route_personal_capture: {
         Args: {
           target_capture_id: string
-          target_case_id: string
+          target_case_id: string | null
           target_assignee_id: string
           target_due_on: string
+          target_opportunity_id?: string | null
         }
         Returns: TaskRow
+      }
+      crm_resolve_personal_capture: {
+        Args: {
+          target_capture_id: string
+          resolution: string
+        }
+        Returns: TaskInboxItemRow
       }
       crm_open_task: { Args: { target_task_id: string }; Returns: TaskRow }
       crm_set_task_status: {
@@ -1824,6 +1832,7 @@ export type TaskInboxItemRow = {
   capture_due_on: string | null
   resolved_at: string | null
   resolved_task_id: string | null
+  resolved_kind: 'completed' | 'discarded' | 'routed' | null
   stage: 'inbox' | 'clarify' | 'delegate' | 'next' | 'now' | 'waiting' | 'weekly_review' | 'later'
   position: number
   created_at: string

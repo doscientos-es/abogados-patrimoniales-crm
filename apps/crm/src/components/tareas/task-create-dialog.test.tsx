@@ -117,7 +117,7 @@ describe('TaskCreateDialog', () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
-    fireEvent.change(screen.getByLabelText('Vinculada a *'), { target: { value: 'lead:lead-1' } })
+    fireEvent.change(screen.getByLabelText('Vinculada a'), { target: { value: 'lead:lead-1' } })
     expect(screen.getByLabelText('Asignada a')).toHaveProperty('value', 'other')
     fireEvent.change(screen.getByLabelText('Título *'), { target: { value: 'Llamar' } })
     fireEvent.change(screen.getByLabelText('Encargo'), {
@@ -152,7 +152,7 @@ describe('TaskCreateDialog', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
-    fireEvent.change(screen.getByLabelText('Vinculada a *'), { target: { value: 'case-1' } })
+    fireEvent.change(screen.getByLabelText('Vinculada a'), { target: { value: 'case-1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Plantilla' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reunión' }))
     fireEvent.change(screen.getByLabelText('Objeto de la reunión *'), {
@@ -227,6 +227,90 @@ describe('TaskCreateDialog', () => {
             mode: 'phone',
           }),
         }),
+      ),
+    )
+  })
+
+  it('avisa de un posible duplicado sin impedir la creación', async () => {
+    const onCreate = vi.fn().mockResolvedValue(undefined)
+    renderDialog(
+      <TaskCreateDialog
+        cases={[{ id: 'case-1', referencia: 'EXP-1', titulo: 'Consulta' }]}
+        tasks={[
+          {
+            id: 'task-1',
+            tipo: 'Tarea',
+            estado: 'Pendiente',
+            expedienteId: 'case-1',
+            oportunidadId: null,
+            lineaId: null,
+            titulo: 'Preparar proforma',
+            asignadoId: 'me',
+          } as never,
+        ]}
+        members={members}
+        pending={false}
+        onCreate={onCreate}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
+    fireEvent.change(screen.getByLabelText('Vinculada a'), { target: { value: 'case-1' } })
+    fireEvent.change(screen.getByLabelText('Título *'), { target: { value: 'Preparar proforma' } })
+    expect(screen.getByRole('status').textContent).toContain('Ya hay una tarea abierta parecida')
+    fireEvent.click(screen.getByRole('button', { name: 'Crear tarea' }))
+    await waitFor(() => expect(onCreate).toHaveBeenCalled())
+  })
+
+  it('resuelve un onboarding sin expediente a su lead', async () => {
+    const onCreate = vi.fn().mockResolvedValue(undefined)
+    renderDialog(
+      <TaskCreateDialog
+        onboardings={[
+          {
+            id: 'ob-1',
+            referencia: 'OB-1',
+            asunto: 'Alta de cliente',
+            oportunidadId: 'lead-1',
+            expedienteId: null,
+            responsableId: 'other',
+          },
+        ]}
+        members={members}
+        pending={false}
+        onCreate={onCreate}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
+    fireEvent.change(screen.getByLabelText('Vinculada a'), {
+      target: { value: 'onboarding:ob-1' },
+    })
+    expect(screen.getByLabelText('Asignada a')).toHaveProperty('value', 'other')
+    fireEvent.change(screen.getByLabelText('Título *'), { target: { value: 'Llamar' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Crear tarea' }))
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ expedienteId: null, oportunidadId: 'lead-1' }),
+      ),
+    )
+  })
+
+  it('crea una tarea personal cuando no se vincula a nada y no hay captura', async () => {
+    const onCreate = vi.fn().mockResolvedValue(undefined)
+    renderDialog(
+      <TaskCreateDialog
+        cases={[{ id: 'case-1', referencia: 'EXP-1', titulo: 'Consulta' }]}
+        members={members}
+        pending={false}
+        onCreate={onCreate}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
+    fireEvent.change(screen.getByLabelText('Vinculada a'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Título *'), { target: { value: 'Llamar al banco' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Crear tarea' }))
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ expedienteId: null, oportunidadId: null }),
       ),
     )
   })
