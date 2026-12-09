@@ -9,3 +9,7 @@ verify_jwt = false
 # Token-scoped public verification request; the function never returns the code.
 [functions.send-quote-verification-code]
 verify_jwt = false
+
+# Google returns directly to this callback; every POST validates Supabase Auth.
+[functions.lex-gmail]
+verify_jwt = false

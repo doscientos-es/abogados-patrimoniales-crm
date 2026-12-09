@@ -30,6 +30,7 @@ import {
   type ExpedientePersistido,
 } from '@/features/expedientes'
 import { formatCurrency, useFacturas, type FacturaPersistida } from '@/features/facturacion'
+import { PersonalGmailCard } from '@/features/gmail'
 import { useOnboardings, type OnboardingPersistido } from '@/features/onboarding'
 import {
   useCambiarEstadoTarea,
@@ -260,6 +261,7 @@ export function Dashboard() {
           <ListTodo className="size-4" aria-hidden="true" /> Ver tareas
         </Link>
       </header>
+      {session.user ? <PersonalGmailCard firmId={firmId} userId={session.user.id} /> : null}
       <DeadlineValidationBanner
         count={reviewCount}
         action={

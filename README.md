@@ -281,3 +281,7 @@ pero `/mcp` permanece desactivado por defecto. Para habilitar el piloto, seguir 
 
 Preparación del contenedor, proxy, límites y conexión en [docs/mcp-runbook.md](docs/mcp-runbook.md).
 La separación del código no aplica migraciones ni publica servicios automáticamente.
+
+### Gmail personal (piloto)
+
+Consulta [la configuración de Gmail en Nuestro](docs/lex-gmail-personal-inbox.md) para activar la bandeja privada.
