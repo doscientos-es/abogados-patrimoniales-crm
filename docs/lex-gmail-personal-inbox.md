@@ -55,7 +55,7 @@ Usa Docker y la CLI de Supabase con una base local vacía y un buzón de prueba 
    supabase functions serve lex-gmail --env-file supabase/functions/.env.lex-gmail.local
    ```
 
-4. En `apps/crm/.env.local` indica el proyecto local:
+4. En `apps/crm/.env.gmail-local.local` indica el proyecto local. Es un modo separado: no cambies tu `apps/crm/.env.local` habitual.
 
    ```dotenv
    VITE_SUPABASE_URL=http://127.0.0.1:54321
@@ -63,7 +63,7 @@ Usa Docker y la CLI de Supabase con una base local vacía y un buzón de prueba 
    VITE_LEX_GMAIL_ENABLED=true
    ```
 
-   Abre otro terminal, ejecuta `pnpm --filter abogados-patrimoniales-crm dev --host 127.0.0.1 --port 8080 --strictPort` y entra en `http://127.0.0.1:8080`. Haz login como el usuario de prueba y pulsa **Conectar Gmail**. Solo usa mensajes sintéticos.
+   Abre otro terminal, ejecuta `pnpm --filter abogados-patrimoniales-crm dev --mode gmail-local --host 127.0.0.1 --port 8080 --strictPort` y entra en `http://127.0.0.1:8080`. Haz login como el usuario de prueba y pulsa **Conectar Gmail**. Solo usa mensajes sintéticos.
 
 5. Comprueba que se puede ver y desconectar ese buzón, y que una cuenta distinta no lo puede conectar. El flag `LEX_GMAIL_LOCAL_DEV=true` solo permite loopback si la función se ejecuta en el runtime local con su gateway local. En Supabase alojado el callback y la aplicación siguen requiriendo HTTPS y no se permiten direcciones loopback. No subas el flag, credenciales ni claves de desarrollo a Nuestro, Vercel ni Sandbox.
 
