@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
 import { z } from 'zod'
 
 import type {
@@ -198,10 +197,14 @@ export function useOportunidades(firmId: string | undefined) {
   })
 }
 
-export function useOportunidadesCompletas(firmId: string | undefined) {
+export function useOportunidadesCompletas(
+  firmId: string | undefined,
+  refetchOnWindowFocus = false,
+) {
   return useQuery({
     queryKey: ['crm', 'oportunidades-completas', firmId],
     enabled: Boolean(firmId),
+    refetchOnWindowFocus,
     queryFn: async (): Promise<OportunidadPersistida[]> => {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId) return []
@@ -647,44 +650,4 @@ export function useAvanzarLeadPorHito(firmId: string | undefined) {
         queryClient.invalidateQueries({ queryKey: ['crm', 'oportunidades-completas', firmId] }),
       ]).then(() => undefined),
   })
-}
-
-/** Subscribes to firm-scoped database changes and refreshes board caches; writes remain RPC/RLS guarded. */
-export function useRefrescoTablerosEnVivo(firmId: string | undefined) {
-  const queryClient = useQueryClient()
-  useEffect(() => {
-    const client = getSupabaseBrowserClient()
-    if (!client || !firmId) return
-    const invalidate = (keys: readonly (readonly unknown[])[]) => () => {
-      for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey: [...queryKey] })
-    }
-    const filter = `firm_id=eq.${firmId}`
-    const channel = client
-      .channel(`tableros:${firmId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'crm_opportunities', filter },
-        invalidate([
-          ['crm', 'oportunidades', firmId],
-          ['crm', 'oportunidades-completas', firmId],
-        ]),
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'crm_onboardings', filter },
-        invalidate([
-          ['onboardings', firmId],
-          ['onboarding-events', firmId],
-        ]),
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'crm_cases', filter },
-        invalidate([['expedientes', firmId]]),
-      )
-      .subscribe()
-    return () => {
-      void client.removeChannel(channel)
-    }
-  }, [firmId, queryClient])
 }

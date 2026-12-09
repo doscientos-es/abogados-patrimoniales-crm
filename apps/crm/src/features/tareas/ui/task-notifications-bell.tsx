@@ -10,7 +10,6 @@ import {
   useMarcarNotificacionesLeidas,
   useNotificacionesSinLeer,
   useNotificacionesTareas,
-  type NotificationRow,
 } from '@/features/tareas'
 import {
   NOTIFICATION_KIND_LABEL,
@@ -22,6 +21,7 @@ import { TaskDetailDialog } from '@/features/tareas/ui/task-detail-dialog'
 export function TaskNotificationsBell({ onNavigate }: { onNavigate?: () => void }) {
   const session = useAuthSession()
   const [taskId, setTaskId] = useState<string | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
   const markRead = useMarcarNotificacionesLeidas()
   const { mutate: markTaskRead } = markRead
 
@@ -35,22 +35,7 @@ export function TaskNotificationsBell({ onNavigate }: { onNavigate?: () => void 
     [markTaskRead],
   )
 
-  const onNueva = useCallback(
-    (notification: NotificationRow) => {
-      toast(
-        `${NOTIFICATION_KIND_LABEL[notification.kind]} · ${notification.task_title || 'Tarea'}`,
-        {
-          description: `${notification.actor_name ? `${notification.actor_name}: ` : ''}${notificationPreview(notification)}`,
-          action: notification.task_id
-            ? { label: 'Abrir', onClick: () => openTask(notification.task_id as string) }
-            : undefined,
-        },
-      )
-    },
-    [openTask],
-  )
-
-  const notifications = useNotificacionesTareas(session.user?.id, onNueva)
+  const notifications = useNotificacionesTareas(session.user?.id, menuOpen)
   const unreadCount = useNotificacionesSinLeer(session.user?.id)
   const items = notifications.data ?? []
   const unread = unreadCount.data ?? 0
@@ -60,6 +45,8 @@ export function TaskNotificationsBell({ onNavigate }: { onNavigate?: () => void 
   return (
     <>
       <DropdownMenu
+        isOpen={menuOpen}
+        onOpenChange={setMenuOpen}
         trigger={
           <Button
             variant="ghost"

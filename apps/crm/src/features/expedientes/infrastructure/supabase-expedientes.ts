@@ -197,10 +197,14 @@ const eventoFromRow = (row: CaseEventRow): EventoExpediente => ({
   creadoEn: row.created_at,
 })
 
-export function useExpedientesPersistentes(firmId: string | undefined) {
+export function useExpedientesPersistentes(
+  firmId: string | undefined,
+  refetchOnWindowFocus = false,
+) {
   return useQuery({
     queryKey: ['expedientes', firmId],
     enabled: Boolean(firmId),
+    refetchOnWindowFocus,
     queryFn: async () => {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId) return []

@@ -58,10 +58,11 @@ const updateCache = (
     queryClient.setQueryData(['onboardings', firmId, 'opportunity', item.oportunidadId], item)
 }
 
-export function useOnboardings(firmId: string | undefined) {
+export function useOnboardings(firmId: string | undefined, refetchOnWindowFocus = false) {
   return useQuery({
     queryKey: ['onboardings', firmId],
     enabled: Boolean(firmId),
+    refetchOnWindowFocus,
     queryFn: async (): Promise<OnboardingPersistido[]> => {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId) return []
@@ -95,10 +96,20 @@ export function useOnboardingDelLead(firmId: string | undefined, opportunityId: 
   })
 }
 
-export function useEventosOnboarding(firmId: string | undefined) {
+const onboardingEventsKey = (firmId: string | undefined) => ['onboarding-events', firmId] as const
+
+function invalidateOnboardingEvents(
+  queryClient: ReturnType<typeof useQueryClient>,
+  firmId: string | undefined,
+) {
+  if (firmId) void queryClient.invalidateQueries({ queryKey: onboardingEventsKey(firmId) })
+}
+
+export function useEventosOnboarding(firmId: string | undefined, refetchOnWindowFocus = false) {
   return useQuery({
-    queryKey: ['onboarding-events', firmId],
+    queryKey: onboardingEventsKey(firmId),
     enabled: Boolean(firmId),
+    refetchOnWindowFocus,
     queryFn: async (): Promise<EventoOnboardingPersistido[]> => {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId) return []
@@ -142,6 +153,7 @@ export function useCrearOnboarding(firmId: string | undefined) {
       ])
       if (item.oportunidadId)
         queryClient.setQueryData(['onboardings', firmId, 'opportunity', item.oportunidadId], item)
+      invalidateOnboardingEvents(queryClient, firmId)
     },
   })
 }
@@ -170,7 +182,11 @@ export function useActualizarSiguienteAccion(firmId: string | undefined) {
       if (error) throw error
       return onboardingFromRow(data)
     },
-    onSuccess: (item) => firmId && updateCache(queryClient, firmId, item),
+    onSuccess: (item) => {
+      if (!firmId) return
+      updateCache(queryClient, firmId, item)
+      invalidateOnboardingEvents(queryClient, firmId)
+    },
   })
 }
 
@@ -193,7 +209,7 @@ export function useRegistrarEnvioProforma(firmId: string | undefined) {
     onSuccess: (item) => {
       if (!firmId) return
       updateCache(queryClient, firmId, item)
-      void queryClient.invalidateQueries({ queryKey: ['onboarding-events', firmId] })
+      invalidateOnboardingEvents(queryClient, firmId)
     },
   })
 }
@@ -240,7 +256,7 @@ export function useTransicionarOnboarding(firmId: string | undefined) {
     onSuccess: (item) => {
       if (!firmId) return
       updateCache(queryClient, firmId, item)
-      void queryClient.invalidateQueries({ queryKey: ['onboarding-events', firmId] })
+      invalidateOnboardingEvents(queryClient, firmId)
       void queryClient.invalidateQueries({ queryKey: ['onboarding-receipts', firmId] })
       void queryClient.invalidateQueries({ queryKey: ['matter-economy', firmId] })
     },
@@ -264,7 +280,10 @@ export function useRegistrarComunicacionOnboarding(firmId: string | undefined) {
       })
       if (error) throw error
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['onboardings', firmId] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['onboardings', firmId] })
+      invalidateOnboardingEvents(queryClient, firmId)
+    },
   })
 }
 
@@ -298,7 +317,7 @@ export function useTraspasoOnboarding(firmId: string | undefined) {
       if (!firmId) return
       updateCache(queryClient, firmId, item)
       void queryClient.invalidateQueries({ queryKey: ['onboardings', firmId] })
-      void queryClient.invalidateQueries({ queryKey: ['onboarding-events', firmId] })
+      invalidateOnboardingEvents(queryClient, firmId)
     },
   })
 }
@@ -349,7 +368,7 @@ export function useRegistrarEntregaManual(firmId: string | undefined) {
       if (!firmId) return
       updateCache(queryClient, firmId, item)
       void queryClient.invalidateQueries({ queryKey: ['onboardings', firmId] })
-      void queryClient.invalidateQueries({ queryKey: ['onboarding-events', firmId] })
+      invalidateOnboardingEvents(queryClient, firmId)
     },
   })
 }
@@ -382,6 +401,7 @@ export function useAbrirExpedienteDesdeOnboarding(firmId: string | undefined) {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['onboardings', firmId] })
+      invalidateOnboardingEvents(queryClient, firmId)
       void queryClient.invalidateQueries({ queryKey: ['expedientes', firmId] })
       void queryClient.invalidateQueries({ queryKey: ['tareas', firmId] })
     },

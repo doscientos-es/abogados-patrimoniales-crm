@@ -1,5 +1,4 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
 
 import type {
   PersonalInboxStage,
@@ -1273,42 +1272,11 @@ export function useValidarPlazo(firmId: string | undefined) {
   })
 }
 
-export function useNotificacionesTareas(
-  userId: string | undefined,
-  onNueva?: (notificacion: NotificationRow) => void,
-) {
-  const queryClient = useQueryClient()
+export function useNotificacionesTareas(userId: string | undefined, abierto = true) {
   const queryKey = ['notificaciones', userId, 'recientes']
-
-  useEffect(() => {
-    const client = getSupabaseBrowserClient()
-    if (!client || !userId) return
-    const channel = client
-      .channel(`notificaciones:${userId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'crm_notifications',
-          filter: `recipient_id=eq.${userId}`,
-        },
-        (payload) => {
-          void queryClient.invalidateQueries({ queryKey: ['notificaciones', userId] })
-          void queryClient.invalidateQueries({ queryKey: ['tareas'] })
-          onNueva?.(payload.new as NotificationRow)
-        },
-      )
-      .subscribe()
-    return () => {
-      void client.removeChannel(channel)
-    }
-  }, [queryClient, userId, onNueva])
-
   return useQuery({
     queryKey,
-    enabled: Boolean(userId),
-    refetchInterval: 60_000,
+    enabled: Boolean(userId && abierto),
     refetchOnWindowFocus: true,
     queryFn: async () => {
       const client = getSupabaseBrowserClient()
@@ -1330,7 +1298,8 @@ export function useNotificacionesSinLeer(userId: string | undefined) {
   return useQuery({
     queryKey: ['notificaciones', userId, 'sin-leer'],
     enabled: Boolean(userId),
-    refetchInterval: 60_000,
+    refetchInterval: 120_000,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     queryFn: async () => {
       const client = getSupabaseBrowserClient()
@@ -1353,6 +1322,7 @@ export function useHistorialNotificaciones(userId: string | undefined, unreadOnl
     queryKey: ['notificaciones', userId, 'historial', unreadOnly],
     enabled: Boolean(userId),
     initialPageParam: 0,
+    refetchOnWindowFocus: true,
     queryFn: async ({ pageParam }) => {
       const client = getSupabaseBrowserClient()
       if (!client || !userId) throw new Error('No hay conexión con el servidor.')
