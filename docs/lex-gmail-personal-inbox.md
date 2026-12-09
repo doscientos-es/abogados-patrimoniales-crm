@@ -26,9 +26,47 @@ No se instalan ni activan aún historial compartido, asociación de expedientes 
    - `LEX_GMAIL_APP_ORIGIN`: origen HTTPS exacto de la aplicación de Nuestro; sin ruta ni query.
    - `LEX_GMAIL_REDIRECT_URI`: URL HTTPS exacta de callback registrada arriba, termina en `/functions/v1/lex-gmail`.
    - `LEX_GMAIL_ENCRYPTION_KEY`: clave nueva de 32 bytes en base64url sin relleno. Generar en un entorno seguro, por ejemplo, `node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64url'))"`. No guardar su salida en logs persistentes. Si se rota esta clave la conexión anterior deberá renovarse.
-3. Establecer `VITE_LEX_GMAIL_ENABLED=true` únicamente en la compilación de Nuestro tras comprobar los secretos y redesplegar la web. Sin esa bandera no aparece la tarjeta.
+3. En el proyecto **Vercel de Nuestro**, establecer `VITE_LEX_GMAIL_ENABLED=true` solo en **Production**, tras comprobar los secretos; luego redesplegar la web. No se configura en Render. Sin esa bandera no aparece la tarjeta.
 4. Validar con una persona del piloto que la cuenta correcta conecta, otra cuenta corporativa o una personal no puede conectarse a su usuario LEX, la tarjeta abre Gmail con la cuenta elegida y desconectar elimina la vista. Probar también el cierre de sesión y el cambio entre dos usuarios. No enviar correos de prueba ni tocar Sandbox.
 
 **Cada persona del despacho:** entrar como siempre, pulsar **Conectar Gmail** y aceptar **lectura** usando su propia cuenta corporativa. No hace falta configurar un cliente OAuth por persona. Si Google revoca el permiso, pulsa **Reconectar Gmail**.
+
+## Prueba local (sin Vercel, Nuestro ni Sandbox)
+
+Usa Docker y la CLI de Supabase con una base local vacía y un buzón de prueba del Workspace autorizado. El correo de ese buzón debe contener únicamente datos ficticios. El login de LEX puede ser por contraseña local: el consentimiento de Gmail es un paso distinto.
+
+1. En Google Cloud crea un **segundo** cliente OAuth de tipo **Aplicación web**, solo para desarrollo. En **URIs de redirección autorizados** introduce exactamente `http://127.0.0.1:54321/functions/v1/lex-gmail`. No lo añadas al cliente de producción. Habilita Gmail API en el proyecto de prueba y usa la audiencia y cuenta de prueba autorizadas por Workspace. Google permite HTTP para esta IP local; el navegador y Google tienen que usar las URLs exactas, sin mezclar `localhost` y `127.0.0.1`.
+2. En la raíz del repo, con Docker activo, ejecuta `supabase start`. Verifica que la URL de API que muestra `supabase status` es loopback. En Studio **local** crea un usuario Auth confirmado cuyo correo coincida con el buzón ficticio, un despacho de prueba y una pertenencia activa; no restaures un volcado real. Ejemplo para el SQL Editor local con el UUID del usuario que acabas de crear:
+
+   ```sql
+   with demo as (
+     insert into public.crm_firms(name)
+     values ('Prueba local de Gmail')
+     returning id
+   )
+   insert into public.crm_firm_members(firm_id, user_id, role, status)
+   select id, '<UUID del usuario Auth local>'::uuid, 'lawyer', 'active' from demo
+   returning firm_id;
+   ```
+
+3. Copia `supabase/functions/lex-gmail/.env.example` a `supabase/functions/.env.lex-gmail.local` (ignorado por Git). Completa el cliente y secreto locales, el `firm_id` devuelto, el dominio del buzón de prueba y una **nueva** clave local de 32 bytes generada con el comando anterior. No declares `SUPABASE_URL` en ese archivo; el runtime local inyecta su gateway interno. Arranca la función:
+
+   ```sh
+   supabase functions serve lex-gmail --env-file supabase/functions/.env.lex-gmail.local
+   ```
+
+4. En `apps/crm/.env.local` indica el proyecto local:
+
+   ```dotenv
+   VITE_SUPABASE_URL=http://127.0.0.1:54321
+   VITE_SUPABASE_PUBLISHABLE_KEY=<clave publicable del Supabase local>
+   VITE_LEX_GMAIL_ENABLED=true
+   ```
+
+   Abre otro terminal, ejecuta `pnpm --filter abogados-patrimoniales-crm dev --host 127.0.0.1 --port 8080 --strictPort` y entra en `http://127.0.0.1:8080`. Haz login como el usuario de prueba y pulsa **Conectar Gmail**. Solo usa mensajes sintéticos.
+
+5. Comprueba que se puede ver y desconectar ese buzón, y que una cuenta distinta no lo puede conectar. El flag `LEX_GMAIL_LOCAL_DEV=true` solo permite loopback si la función se ejecuta en el runtime local con su gateway local. En Supabase alojado el callback y la aplicación siguen requiriendo HTTPS y no se permiten direcciones loopback. No subas el flag, credenciales ni claves de desarrollo a Nuestro, Vercel ni Sandbox.
+
+Referencias locales: [Edge Functions en local](https://supabase.com/docs/guides/functions/development-environment) y [reglas de redirección OAuth de Google](https://developers.google.com/identity/protocols/oauth2/web-server).
 
 Referencias: [OAuth web e identidades Google](https://developers.google.com/identity/openid-connect/openid-connect) y [permisos Gmail](https://developers.google.com/workspace/gmail/api/auth/scopes).
