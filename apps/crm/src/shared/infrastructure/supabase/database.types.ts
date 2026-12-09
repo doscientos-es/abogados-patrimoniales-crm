@@ -892,6 +892,15 @@ export type Database = {
         }
         Returns: OnboardingRow
       }
+      crm_publish_client_manual_pdf: {
+        Args: {
+          target_firm_id: string
+          expected_version: number
+          new_title: string
+          new_pdf_path: string
+        }
+        Returns: ClientManualRow
+      }
       crm_publish_client_manual: {
         Args: {
           target_firm_id: string
@@ -1156,6 +1165,7 @@ export type ClientManualRow = {
   body: string
   office_phone: string
   office_email: string
+  pdf_path: string | null
   created_by: string | null
   created_at: string
 }

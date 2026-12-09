@@ -9,6 +9,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { getSupabaseBrowserClient, type ClientManualRow } from '@/shared/infrastructure/supabase'
 
 import { CLIENT_MANUAL_FIELDS, renderClientManual } from '../application/client-manual'
+import {
+  CLIENT_MANUAL_PDF_BUCKET,
+  downloadClientManualPdf,
+  saveClientManualPdf,
+  validateClientManualPdf,
+} from '../application/client-manual-pdf'
 
 const fields = CLIENT_MANUAL_FIELDS.map((key) => `{${key}}`).join(' · ')
 const when = (date: string) => new Date(date).toLocaleDateString('es-ES')
@@ -70,6 +76,11 @@ function ManualForm({
   const [baseVersion, setBaseVersion] = useState(latest?.version ?? 0)
   const [draft, setDraft] = useState(latest ?? blank)
   const [selected, setSelected] = useState<number | null>(null)
+  const [mode, setMode] = useState<'text' | 'pdf'>(latest?.pdf_path ? 'pdf' : 'text')
+  const [pdf, setPdf] = useState<File | null>(null)
+  const [uploaded, setUploaded] = useState<{ file: File; path: string } | null>(null)
+  const [reading, setReading] = useState(false)
+  const [readError, setReadError] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const queryClient = useQueryClient()
@@ -77,6 +88,27 @@ function ManualForm({
     mutationFn: async () => {
       const client = getSupabaseBrowserClient()
       if (!client) throw new Error('No hay conexión con el despacho.')
+      if (mode === 'pdf') {
+        if (!pdf) throw new Error('Selecciona el PDF que quieres publicar.')
+        await validateClientManualPdf(pdf)
+        let path = uploaded?.file === pdf ? uploaded.path : null
+        if (!path) {
+          path = `${firmId}/${crypto.randomUUID()}.pdf`
+          const result = await client.storage
+            .from(CLIENT_MANUAL_PDF_BUCKET)
+            .upload(path, pdf, { contentType: 'application/pdf', upsert: false })
+          if (result.error) throw new Error('No se pudo subir el PDF. Inténtalo de nuevo.')
+          setUploaded({ file: pdf, path })
+        }
+        const result = await client.rpc('crm_publish_client_manual_pdf', {
+          target_firm_id: firmId,
+          expected_version: baseVersion,
+          new_title: draft.title,
+          new_pdf_path: path,
+        })
+        if (result.error) throw new Error(result.error.message)
+        return result.data
+      }
       const result = await client.rpc('crm_publish_client_manual', {
         target_firm_id: firmId,
         expected_version: baseVersion,
@@ -91,7 +123,9 @@ function ManualForm({
     onSuccess: async (saved) => {
       setBaseVersion(saved.version)
       setDraft(saved)
-      setSelected(null)
+      setPdf(null)
+      setUploaded(null)
+      setSelected(saved.version)
       setNotice(`Versión ${saved.version} publicada.`)
       await queryClient.invalidateQueries({ queryKey: ['client-manual', firmId] })
     },
@@ -106,6 +140,21 @@ function ManualForm({
     abogado_asignado: 'Abogada de ejemplo',
     telefono_despacho: visible.office_phone,
     email_despacho: visible.office_email,
+  }
+
+  const publishedPdf = historic?.pdf_path ?? (historic ? null : latest?.pdf_path)
+  const isDraftPreview = canPublish && !historic && selected === null
+
+  async function openPublishedPdf(path: string, title: string) {
+    setReading(true)
+    setReadError('')
+    try {
+      await downloadClientManualPdf(path, title)
+    } catch (reason) {
+      setReadError(errorText(reason))
+    } finally {
+      setReading(false)
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -140,40 +189,83 @@ function ManualForm({
                 />
               </div>
               <div>
-                <Label htmlFor={`${id}-body`}>Contenido</Label>
-                <Textarea
-                  id={`${id}-body`}
-                  required
-                  maxLength={20000}
-                  rows={10}
-                  value={draft.body}
-                  aria-describedby={`${id}-fields`}
-                  onChange={(event) => setDraft({ ...draft, body: event.target.value })}
-                />
-                <p id={`${id}-fields`} className="text-muted-foreground text-xs">
-                  {fields}
+                <Label htmlFor={`${id}-format`}>Formato</Label>
+                <select
+                  id={`${id}-format`}
+                  className="border-input bg-background w-full rounded-md border p-2 text-sm"
+                  value={mode}
+                  onChange={(event) => {
+                    setMode(event.target.value === 'pdf' ? 'pdf' : 'text')
+                    setSelected(null)
+                  }}
+                >
+                  <option value="text">Texto personalizable</option>
+                  <option value="pdf">PDF del despacho</option>
+                </select>
+              </div>
+              {mode === 'pdf' ? (
+                <div>
+                  <Label htmlFor={`${id}-pdf`}>Manual en PDF</Label>
+                  <Input
+                    id={`${id}-pdf`}
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    required
+                    onChange={(event) => {
+                      setPdf(event.target.files?.[0] ?? null)
+                      setSelected(null)
+                      setReadError('')
+                    }}
+                  />
+                  <p className="text-muted-foreground text-xs">
+                    Máximo 10 MB. Se conserva el documento tal como lo subes.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <Label htmlFor={`${id}-body`}>Contenido</Label>
+                    <Textarea
+                      id={`${id}-body`}
+                      required
+                      maxLength={20000}
+                      rows={10}
+                      value={draft.body}
+                      aria-describedby={`${id}-fields`}
+                      onChange={(event) => setDraft({ ...draft, body: event.target.value })}
+                    />
+                    <p id={`${id}-fields`} className="text-muted-foreground text-xs">
+                      {fields}
+                    </p>
+                  </div>
+                  <div>
+                    <Label htmlFor={`${id}-phone`}>Teléfono del despacho</Label>
+                    <Input
+                      id={`${id}-phone`}
+                      type="tel"
+                      maxLength={64}
+                      value={draft.office_phone}
+                      onChange={(event) => setDraft({ ...draft, office_phone: event.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor={`${id}-email`}>Correo del despacho</Label>
+                    <Input
+                      id={`${id}-email`}
+                      type="email"
+                      maxLength={254}
+                      value={draft.office_email}
+                      onChange={(event) => setDraft({ ...draft, office_email: event.target.value })}
+                    />
+                  </div>
+                </>
+              )}
+              {!latest ? (
+                <p className="text-muted-foreground text-sm">
+                  Al publicar la primera versión, también habrá que registrar su entrega en las
+                  incorporaciones con provisión que aún no tengan expediente.
                 </p>
-              </div>
-              <div>
-                <Label htmlFor={`${id}-phone`}>Teléfono del despacho</Label>
-                <Input
-                  id={`${id}-phone`}
-                  type="tel"
-                  maxLength={64}
-                  value={draft.office_phone}
-                  onChange={(event) => setDraft({ ...draft, office_phone: event.target.value })}
-                />
-              </div>
-              <div>
-                <Label htmlFor={`${id}-email`}>Correo del despacho</Label>
-                <Input
-                  id={`${id}-email`}
-                  type="email"
-                  maxLength={254}
-                  value={draft.office_email}
-                  onChange={(event) => setDraft({ ...draft, office_email: event.target.value })}
-                />
-              </div>
+              ) : null}
               {error ? (
                 <p role="alert" className="text-destructive text-sm">
                   {error}
@@ -231,7 +323,37 @@ function ManualForm({
               </select>
             </div>
           ) : null}
-          {visible.title || visible.body ? (
+          {isDraftPreview && mode === 'pdf' ? (
+            <div className="space-y-2">
+              <p>{pdf?.name ?? 'Selecciona un PDF para revisarlo sin publicarlo.'}</p>
+              {pdf ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setReadError('')
+                    void validateClientManualPdf(pdf)
+                      .then(() => saveClientManualPdf(pdf, draft.title))
+                      .catch((reason: unknown) => setReadError(errorText(reason)))
+                  }}
+                >
+                  Descargar borrador
+                </Button>
+              ) : null}
+            </div>
+          ) : !isDraftPreview && publishedPdf ? (
+            <div className="space-y-2">
+              <h3 className="font-semibold">{visible.title}</h3>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={reading}
+                onClick={() => void openPublishedPdf(publishedPdf, visible.title)}
+              >
+                {reading ? 'Descargando…' : 'Descargar PDF'}
+              </Button>
+            </div>
+          ) : visible.title || visible.body ? (
             <article className="space-y-3">
               <h3 className="font-semibold break-words">
                 {renderClientManual(visible.title, previewValues)}
@@ -243,6 +365,11 @@ function ManualForm({
           ) : (
             <p className="text-muted-foreground text-sm">Todavía no hay un manual publicado.</p>
           )}
+          {readError ? (
+            <p role="alert" className="text-destructive text-sm">
+              {readError}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
     </div>
