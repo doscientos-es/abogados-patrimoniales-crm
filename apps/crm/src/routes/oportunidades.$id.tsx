@@ -461,7 +461,12 @@ function FichaOportunidadPage() {
           <MatterEconomyPanel firmId={membership.data.firmId} scope="lead" id={data.id} />
         ) : null}
         {activeTab === 'onboarding' ? (
-          <LeadOnboardingPanel firmId={membership.data.firmId} opportunity={data} />
+          <LeadOnboardingPanel
+            firmId={membership.data.firmId}
+            opportunity={data}
+            contactEmail={contacto.data?.email ?? null}
+            contactName={contacto.data ? contactName(contacto.data) : null}
+          />
         ) : null}
         {isQuoteTab(activeTab) ? (
           <div className="space-y-4">
