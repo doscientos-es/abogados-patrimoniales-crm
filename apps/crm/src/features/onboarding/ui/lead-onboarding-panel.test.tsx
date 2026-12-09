@@ -20,11 +20,22 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }))
 
-const mockUseOnboardingDelLead = vi.fn()
-const mockUseManualVigente = vi.fn()
-const mockUseEventosOnboarding = vi.fn()
-const mockMutate = vi.fn()
-const mockUseEnviarManualCliente = vi.fn(() => ({ mutate: mockMutate, isPending: false }))
+const {
+  mockUseOnboardingDelLead,
+  mockUseManualVigente,
+  mockUseEventosOnboarding,
+  mockMutate,
+  mockUseEnviarManualCliente,
+} = vi.hoisted(() => {
+  const mockMutate = vi.fn()
+  return {
+    mockUseOnboardingDelLead: vi.fn(),
+    mockUseManualVigente: vi.fn(),
+    mockUseEventosOnboarding: vi.fn(),
+    mockMutate,
+    mockUseEnviarManualCliente: vi.fn(() => ({ mutate: mockMutate, isPending: false })),
+  }
+})
 
 vi.mock('@/features/onboarding', () => ({
   useOnboardingDelLead: mockUseOnboardingDelLead,
