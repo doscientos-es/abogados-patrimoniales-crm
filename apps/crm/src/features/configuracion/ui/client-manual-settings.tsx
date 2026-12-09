@@ -5,10 +5,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { getSupabaseBrowserClient, type ClientManualRow } from '@/shared/infrastructure/supabase'
 
-import { CLIENT_MANUAL_FIELDS, renderClientManual } from '../application/client-manual'
+import { renderClientManual } from '../application/client-manual'
 import {
   CLIENT_MANUAL_PDF_BUCKET,
   downloadClientManualPdf,
@@ -16,11 +15,16 @@ import {
   validateClientManualPdf,
 } from '../application/client-manual-pdf'
 
-const fields = CLIENT_MANUAL_FIELDS.map((key) => `{${key}}`).join(' · ')
 const when = (date: string) => new Date(date).toLocaleDateString('es-ES')
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'No se pudo completar la operación.'
+}
+
+/** El título de la versión es el nombre del archivo, sin la extensión. */
+function titleFromFile(file: File) {
+  const name = file.name.replace(/\.pdf$/i, '').trim()
+  return (name || 'Manual del cliente').slice(0, 120)
 }
 
 export function ClientManualSettings({
@@ -56,13 +60,11 @@ export function ClientManualSettings({
       </div>
     )
   return (
-    <ManualForm key={firmId} firmId={firmId} versions={versions.data} canPublish={canPublish} />
+    <ManualView key={firmId} firmId={firmId} versions={versions.data} canPublish={canPublish} />
   )
 }
 
-const blank = { title: '', body: '', office_phone: '', office_email: '' }
-
-function ManualForm({
+function ManualView({
   firmId,
   versions,
   canPublish,
@@ -74,9 +76,7 @@ function ManualForm({
   const id = useId()
   const latest = versions[0]
   const [baseVersion, setBaseVersion] = useState(latest?.version ?? 0)
-  const [draft, setDraft] = useState(latest ?? blank)
   const [selected, setSelected] = useState<number | null>(null)
-  const [mode, setMode] = useState<'text' | 'pdf'>(latest?.pdf_path ? 'pdf' : 'text')
   const [pdf, setPdf] = useState<File | null>(null)
   const [uploaded, setUploaded] = useState<{ file: File; path: string } | null>(null)
   const [reading, setReading] = useState(false)
@@ -88,41 +88,28 @@ function ManualForm({
     mutationFn: async () => {
       const client = getSupabaseBrowserClient()
       if (!client) throw new Error('No hay conexión con el despacho.')
-      if (mode === 'pdf') {
-        if (!pdf) throw new Error('Selecciona el PDF que quieres publicar.')
-        await validateClientManualPdf(pdf)
-        let path = uploaded?.file === pdf ? uploaded.path : null
-        if (!path) {
-          path = `${firmId}/${crypto.randomUUID()}.pdf`
-          const result = await client.storage
-            .from(CLIENT_MANUAL_PDF_BUCKET)
-            .upload(path, pdf, { contentType: 'application/pdf', upsert: false })
-          if (result.error) throw new Error('No se pudo subir el PDF. Inténtalo de nuevo.')
-          setUploaded({ file: pdf, path })
-        }
-        const result = await client.rpc('crm_publish_client_manual_pdf', {
-          target_firm_id: firmId,
-          expected_version: baseVersion,
-          new_title: draft.title,
-          new_pdf_path: path,
-        })
-        if (result.error) throw new Error(result.error.message)
-        return result.data
+      if (!pdf) throw new Error('Selecciona el PDF que quieres publicar.')
+      await validateClientManualPdf(pdf)
+      let path = uploaded?.file === pdf ? uploaded.path : null
+      if (!path) {
+        path = `${firmId}/${crypto.randomUUID()}.pdf`
+        const result = await client.storage
+          .from(CLIENT_MANUAL_PDF_BUCKET)
+          .upload(path, pdf, { contentType: 'application/pdf', upsert: false })
+        if (result.error) throw new Error('No se pudo subir el PDF. Inténtalo de nuevo.')
+        setUploaded({ file: pdf, path })
       }
-      const result = await client.rpc('crm_publish_client_manual', {
+      const result = await client.rpc('crm_publish_client_manual_pdf', {
         target_firm_id: firmId,
         expected_version: baseVersion,
-        new_title: draft.title,
-        new_body: draft.body,
-        new_office_phone: draft.office_phone,
-        new_office_email: draft.office_email,
+        new_title: titleFromFile(pdf),
+        new_pdf_path: path,
       })
       if (result.error) throw new Error(result.error.message)
       return result.data
     },
     onSuccess: async (saved) => {
       setBaseVersion(saved.version)
-      setDraft(saved)
       setPdf(null)
       setUploaded(null)
       setSelected(saved.version)
@@ -132,18 +119,18 @@ function ManualForm({
   })
 
   const historic = versions.find((version) => version.version === selected)
-  const visible = historic ?? (canPublish ? draft : (latest ?? blank))
+  const visible = historic ?? latest ?? null
+  const publishedPdf = historic?.pdf_path ?? latest?.pdf_path ?? null
+  const isDraftPreview = canPublish && !historic && selected === null && Boolean(pdf)
+  // Solo para previsualizar versiones antiguas publicadas como texto.
   const previewValues = {
     cliente: 'Cliente de ejemplo',
     asunto: 'Asunto de ejemplo',
     referencia: 'ONB-EJEMPLO',
     abogado_asignado: 'Abogada de ejemplo',
-    telefono_despacho: visible.office_phone,
-    email_despacho: visible.office_email,
+    telefono_despacho: visible?.office_phone ?? '',
+    email_despacho: visible?.office_email ?? '',
   }
-
-  const publishedPdf = historic?.pdf_path ?? (historic ? null : latest?.pdf_path)
-  const isDraftPreview = canPublish && !historic && selected === null
 
   async function openPublishedPdf(path: string, title: string) {
     setReading(true)
@@ -174,98 +161,28 @@ function ManualForm({
       {canPublish ? (
         <Card>
           <CardHeader>
-            <CardTitle>{latest ? 'Publicar nueva versión' : 'Crear manual del cliente'}</CardTitle>
+            <CardTitle>{latest ? 'Publicar nuevo PDF' : 'Adjuntar manual del cliente'}</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={(event) => void submit(event)} className="space-y-3">
               <div>
-                <Label htmlFor={`${id}-title`}>Título</Label>
+                <Label htmlFor={`${id}-pdf`}>Manual en PDF</Label>
                 <Input
-                  id={`${id}-title`}
+                  id={`${id}-pdf`}
+                  type="file"
+                  accept=".pdf,application/pdf"
                   required
-                  maxLength={120}
-                  value={draft.title}
-                  onChange={(event) => setDraft({ ...draft, title: event.target.value })}
-                />
-              </div>
-              <div>
-                <Label htmlFor={`${id}-format`}>Formato</Label>
-                <select
-                  id={`${id}-format`}
-                  className="border-input bg-background w-full rounded-md border p-2 text-sm"
-                  value={mode}
                   onChange={(event) => {
-                    setMode(event.target.value === 'pdf' ? 'pdf' : 'text')
+                    setPdf(event.target.files?.[0] ?? null)
                     setSelected(null)
+                    setReadError('')
                   }}
-                >
-                  <option value="text">Texto personalizable</option>
-                  <option value="pdf">PDF del despacho</option>
-                </select>
-              </div>
-              {mode === 'pdf' ? (
-                <div>
-                  <Label htmlFor={`${id}-pdf`}>Manual en PDF</Label>
-                  <Input
-                    id={`${id}-pdf`}
-                    type="file"
-                    accept=".pdf,application/pdf"
-                    required
-                    onChange={(event) => {
-                      setPdf(event.target.files?.[0] ?? null)
-                      setSelected(null)
-                      setReadError('')
-                    }}
-                  />
-                  <p className="text-muted-foreground text-xs">
-                    Máximo 10 MB. Se conserva el documento tal como lo subes.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <div>
-                    <Label htmlFor={`${id}-body`}>Contenido</Label>
-                    <Textarea
-                      id={`${id}-body`}
-                      required
-                      maxLength={20000}
-                      rows={10}
-                      value={draft.body}
-                      aria-describedby={`${id}-fields`}
-                      onChange={(event) => setDraft({ ...draft, body: event.target.value })}
-                    />
-                    <p id={`${id}-fields`} className="text-muted-foreground text-xs">
-                      {fields}
-                    </p>
-                  </div>
-                  <div>
-                    <Label htmlFor={`${id}-phone`}>Teléfono del despacho</Label>
-                    <Input
-                      id={`${id}-phone`}
-                      type="tel"
-                      maxLength={64}
-                      value={draft.office_phone}
-                      onChange={(event) => setDraft({ ...draft, office_phone: event.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor={`${id}-email`}>Correo del despacho</Label>
-                    <Input
-                      id={`${id}-email`}
-                      type="email"
-                      maxLength={254}
-                      value={draft.office_email}
-                      onChange={(event) => setDraft({ ...draft, office_email: event.target.value })}
-                    />
-                  </div>
-                </>
-              )}
-              {!latest ? (
-                <p className="text-muted-foreground text-sm">
-                  Al publicar la primera versión, también habrá que registrar su entrega en las
-                  incorporaciones con provisión que aún no tengan expediente.
+                />
+                <p className="text-muted-foreground text-xs">
+                  Máximo 10 MB. Se conserva el documento tal como lo subes.
                 </p>
-              ) : null}
+              </div>
+              {pdf ? <p className="text-sm">Archivo seleccionado: {pdf.name}</p> : null}
               {error ? (
                 <p role="alert" className="text-destructive text-sm">
                   {error}
@@ -290,9 +207,11 @@ function ManualForm({
               ) : null}
               <Button
                 type="submit"
-                disabled={publish.isPending || (latest ? latest.version !== baseVersion : false)}
+                disabled={
+                  publish.isPending || !pdf || (latest ? latest.version !== baseVersion : false)
+                }
               >
-                {publish.isPending ? 'Publicando…' : 'Publicar manual'}
+                {publish.isPending ? 'Publicando…' : 'Publicar PDF'}
               </Button>
             </form>
           </CardContent>
@@ -300,7 +219,7 @@ function ManualForm({
       ) : null}
       <Card>
         <CardHeader>
-          <CardTitle>Vista previa e histórico</CardTitle>
+          <CardTitle>Vista previa</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {versions.length ? (
@@ -314,7 +233,7 @@ function ManualForm({
                   setSelected(event.target.value ? Number(event.target.value) : null)
                 }
               >
-                <option value="">{canPublish ? 'Borrador actual' : 'Última publicada'}</option>
+                <option value="">Última publicada</option>
                 {versions.map((version) => (
                   <option key={version.version} value={version.version}>
                     v{version.version} · {when(version.created_at)}
@@ -323,27 +242,38 @@ function ManualForm({
               </select>
             </div>
           ) : null}
-          {isDraftPreview && mode === 'pdf' ? (
+          {isDraftPreview && pdf ? (
             <div className="space-y-2">
-              <p>{pdf?.name ?? 'Selecciona un PDF para revisarlo sin publicarlo.'}</p>
-              {pdf ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setReadError('')
-                    void validateClientManualPdf(pdf)
-                      .then(() => saveClientManualPdf(pdf, draft.title))
-                      .catch((reason: unknown) => setReadError(errorText(reason)))
-                  }}
-                >
-                  Descargar borrador
-                </Button>
-              ) : null}
+              <p>{pdf.name}</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setReadError('')
+                  void validateClientManualPdf(pdf)
+                    .then(() => saveClientManualPdf(pdf, titleFromFile(pdf)))
+                    .catch((reason: unknown) => setReadError(errorText(reason)))
+                }}
+              >
+                Descargar borrador
+              </Button>
             </div>
-          ) : !isDraftPreview && publishedPdf ? (
+          ) : visible && publishedPdf ? (
             <div className="space-y-2">
-              <h3 className="font-semibold">{visible.title}</h3>
+              <dl className="space-y-1 text-sm">
+                <div>
+                  <dt className="text-muted-foreground inline">Nombre: </dt>
+                  <dd className="inline font-medium break-words">{visible.title}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground inline">Versión: </dt>
+                  <dd className="inline">v{visible.version}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground inline">Publicado: </dt>
+                  <dd className="inline">{when(visible.created_at)}</dd>
+                </div>
+              </dl>
               <Button
                 type="button"
                 variant="outline"
@@ -353,11 +283,24 @@ function ManualForm({
                 {reading ? 'Descargando…' : 'Descargar PDF'}
               </Button>
             </div>
-          ) : visible.title || visible.body ? (
+          ) : visible ? (
             <article className="space-y-3">
-              <h3 className="font-semibold break-words">
-                {renderClientManual(visible.title, previewValues)}
-              </h3>
+              <dl className="space-y-1 text-sm">
+                <div>
+                  <dt className="text-muted-foreground inline">Nombre: </dt>
+                  <dd className="inline font-medium break-words">
+                    {renderClientManual(visible.title, previewValues)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground inline">Versión: </dt>
+                  <dd className="inline">v{visible.version}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground inline">Publicado: </dt>
+                  <dd className="inline">{when(visible.created_at)}</dd>
+                </div>
+              </dl>
               <p className="text-sm break-words whitespace-pre-wrap">
                 {renderClientManual(visible.body, previewValues)}
               </p>
