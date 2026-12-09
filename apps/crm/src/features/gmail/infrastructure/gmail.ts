@@ -33,6 +33,7 @@ const result = z.discriminatedUnion('state', [
       .string()
       .refine((url) => url.startsWith('https://accounts.google.com/o/oauth2/v2/auth?')),
   }),
+  z.object({ state: z.literal('connection-ready'), email: z.string() }),
   z.object({ state: z.literal('not-connected'), revoked: z.boolean().optional() }),
   z.object({ state: z.literal('reconnect') }),
   z.object({ state: z.literal('forbidden') }),
@@ -40,7 +41,7 @@ const result = z.discriminatedUnion('state', [
 ])
 
 export type Preview = z.infer<typeof result>
-type Action = 'inbox' | 'begin' | 'disconnect'
+type Action = 'status' | 'inbox' | 'begin' | 'disconnect'
 
 export async function callPersonalGmail(
   firmId: string,

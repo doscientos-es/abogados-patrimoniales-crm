@@ -155,7 +155,7 @@ Deno.serve(async (req) => {
         if (!connection) return json({ state: 'not-connected' })
         return json(
           connection.email === member.email
-            ? { state: 'connected', email: connection.email }
+            ? { state: 'connection-ready', email: connection.email }
             : { state: 'reconnect' },
         )
       }

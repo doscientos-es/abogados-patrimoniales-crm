@@ -1,1 +1,1 @@
-export { callPersonalGmail } from '../infrastructure/gmail'
+export { callPersonalGmail, type Preview } from '../infrastructure/gmail'

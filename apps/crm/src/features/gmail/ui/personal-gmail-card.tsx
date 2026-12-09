@@ -23,6 +23,7 @@ export function PersonalGmailCard({ firmId, userId }: { firmId: string; userId: 
 function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string }) {
   const queryClient = useQueryClient()
   const queryKey = ['lex', 'gmail', 'preview', firmId, userId] as const
+  const connectionKey = ['lex', 'gmail', 'connection', firmId, userId] as const
   const [notice, setNotice] = useState<string>(() => {
     if (typeof window === 'undefined') return ''
     const result = new URLSearchParams(window.location.search).get('gmail')
@@ -31,7 +32,16 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
       : ''
   })
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
+  const connection = useQuery({
+    queryKey: connectionKey,
+    queryFn: ({ signal }) => callPersonalGmail(firmId, 'status', signal),
+    staleTime: 90_000,
+    gcTime: 0,
+    retry: false,
+  })
+  const connectionReady = connection.data?.state === 'connection-ready'
   const inbox = useQuery({
+    enabled: connectionReady,
     queryKey,
     queryFn: ({ signal }) => callPersonalGmail(firmId, 'inbox', signal),
     staleTime: 90_000,
@@ -62,7 +72,11 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
         setNotice('No se ha podido desconectar Gmail. Vuelve a intentarlo.')
         return
       }
-      await queryClient.cancelQueries({ queryKey, exact: true })
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey, exact: true }),
+        queryClient.cancelQueries({ queryKey: connectionKey, exact: true }),
+      ])
+      queryClient.setQueryData(connectionKey, value)
       queryClient.setQueryData(queryKey, value)
       setNotice(
         value.revoked === false
@@ -73,7 +87,13 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
     onError: () => setNotice('No se ha podido desconectar Gmail. Vuelve a intentarlo.'),
   })
 
-  const status = inbox.data
+  const status = connectionReady ? inbox.data : connection.data
+  const loading = connection.isPending || (connectionReady && inbox.isPending)
+  const canDisconnect = connectionReady || connection.data?.state === 'reconnect'
+  function retry() {
+    if (connectionReady) void inbox.refetch()
+    else void connection.refetch()
+  }
   const canConnect = status?.state === 'not-connected' || status?.state === 'reconnect'
   return (
     <Card>
@@ -96,7 +116,7 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
       </CardHeader>
       <CardContent className="space-y-3">
         {notice ? <output className="text-muted-foreground block text-sm">{notice}</output> : null}
-        {inbox.isPending ? (
+        {loading ? (
           <output className="text-muted-foreground block text-sm">Comprobando Gmail…</output>
         ) : null}
         {canConnect ? (
@@ -123,15 +143,15 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
         {status?.state === 'forbidden' ? (
           <p className="text-muted-foreground text-sm">Usa la cuenta autorizada del despacho.</p>
         ) : null}
-        {status?.state === 'unavailable' || inbox.isError ? (
+        {status?.state === 'unavailable' || connection.isError || inbox.isError ? (
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-muted-foreground text-sm">No se ha podido consultar Gmail.</p>
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              disabled={inbox.isFetching}
-              onClick={() => void inbox.refetch()}
+              disabled={inbox.isFetching || connection.isFetching}
+              onClick={retry}
             >
               Reintentar
             </Button>
@@ -185,7 +205,7 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
             </p>
           </>
         ) : null}
-        {status?.state === 'connected' || status?.state === 'reconnect' ? (
+        {canDisconnect ? (
           confirmDisconnect ? (
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-muted-foreground text-sm">
