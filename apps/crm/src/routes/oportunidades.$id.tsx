@@ -276,8 +276,8 @@ function FichaOportunidadPage() {
             <ArrowLeft className="h-3.5 w-3.5" /> Volver a Leads
           </Link>
         </div>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
+        <div className="flex flex-col items-start gap-3 xl:flex-row xl:items-end xl:justify-between xl:gap-6">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl leading-tight font-semibold text-balance break-words">
                 {data.titulo}
@@ -604,7 +604,7 @@ export function LeadHeroActions({
 
   return (
     <div
-      className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end"
+      className="flex min-w-0 flex-wrap items-center gap-2 xl:shrink-0 xl:justify-end"
       aria-label="Acciones rápidas del Lead"
     >
       <a
