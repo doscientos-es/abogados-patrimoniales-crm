@@ -26,7 +26,15 @@ const vars: Record<string, string> = {
   LEX_GMAIL_REDIRECT_URI: 'https://api.lex.test/functions/v1/lex-gmail',
   LEX_GMAIL_ENCRYPTION_KEY: base64Url(new Uint8Array(32).fill(13)),
 }
-const config = readGmailConfig((name) => vars[name] ?? '', 'https://api.lex.test')!
+const configured = readGmailConfig((name) => vars[name] ?? '', 'https://api.lex.test')
+if (!configured) throw new Error('Invalid synthetic Gmail configuration')
+const config = configured
+function requestUrl(value: RequestInfo | URL | undefined) {
+  if (typeof value === 'string') return new URL(value)
+  if (value instanceof URL) return value
+  if (value instanceof Request) return new URL(value.url)
+  throw new Error('Missing fixture URL')
+}
 const inboxEmail = 'ejemplo@despacho.test'
 const member = '20000000-0000-4000-8000-000000000001'
 const browserTokenHash = 'state-hash'
@@ -192,16 +200,16 @@ describe('Vista privada de recibidos', () => {
         }),
       )
       .mockImplementation(async (input) => {
-        const url = new URL(String(input))
+        const url = requestUrl(input)
         const id = url.pathname.split('/').at(-1)
         return id === 'm9' ? reply({}, 404) : reply({ ...sample, id })
       })
     const result = await readGmailInbox(inboxEmail, 'synthetic-access-token', fetcher)
-    const url = new URL(String(fetcher.mock.calls[0]?.[0]))
+    const url = requestUrl(fetcher.mock.calls[0]?.[0])
     expect(url.searchParams.get('labelIds')).toBe('INBOX')
     expect(url.searchParams.get('q')).toBe('newer_than:30d')
     for (const [detail, opts] of fetcher.mock.calls.slice(1)) {
-      const params = new URL(String(detail)).searchParams
+      const params = requestUrl(detail).searchParams
       expect(params.get('format')).toBe('full')
       expect(params.get('fields')).toContain('snippet')
       expect(params.get('fields')).not.toMatch(/body|raw|attachmentId/)

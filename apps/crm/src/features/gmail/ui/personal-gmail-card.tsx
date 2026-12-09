@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
-import { callPersonalGmail } from '../infrastructure/gmail'
+import { callPersonalGmail } from '../application/inbox'
 
 const dateFormatter = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' })
 const oauthMessages = {
@@ -23,7 +23,13 @@ export function PersonalGmailCard({ firmId, userId }: { firmId: string; userId: 
 function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string }) {
   const queryClient = useQueryClient()
   const queryKey = ['lex', 'gmail', 'preview', firmId, userId] as const
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(() => {
+    if (typeof window === 'undefined') return ''
+    const result = new URLSearchParams(window.location.search).get('gmail')
+    return result === 'connected' || result === 'cancelled' || result === 'failed'
+      ? oauthMessages[result]
+      : ''
+  })
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
   const inbox = useQuery({
     queryKey,
@@ -39,7 +45,6 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
     if (result !== 'connected' && result !== 'cancelled' && result !== 'failed') return
     url.searchParams.delete('gmail')
     window.history.replaceState(window.history.state, '', url.href)
-    setNotice(oauthMessages[result])
   }, [])
   const begin = useMutation({
     mutationFn: () => callPersonalGmail(firmId, 'begin'),
@@ -90,15 +95,9 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
         ) : null}
       </CardHeader>
       <CardContent className="space-y-3">
-        {notice ? (
-          <p className="text-muted-foreground text-sm" role="status">
-            {notice}
-          </p>
-        ) : null}
+        {notice ? <output className="text-muted-foreground block text-sm">{notice}</output> : null}
         {inbox.isPending ? (
-          <p className="text-muted-foreground text-sm" role="status">
-            Comprobando Gmail…
-          </p>
+          <output className="text-muted-foreground block text-sm">Comprobando Gmail…</output>
         ) : null}
         {canConnect ? (
           <div className="space-y-2">
