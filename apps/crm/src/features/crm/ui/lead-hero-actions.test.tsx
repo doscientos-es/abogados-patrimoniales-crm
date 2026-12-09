@@ -396,9 +396,8 @@ describe('LeadHeroActions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
     expect(screen.getByText('Quedará vinculada a OP-2026-0008.')).toBeTruthy()
     expect(screen.getByLabelText('Título *')).toBeTruthy()
-    expect(screen.getByLabelText('Mensaje inicial').getAttribute('aria-describedby')).toBe(
-      'task-create-initialMessage-help',
-    )
+    expect(screen.getByLabelText('Encargo')).toBeTruthy()
+    expect(screen.queryByLabelText('Mensaje inicial')).toBeNull()
 
     fireEvent.change(screen.getByLabelText('Título *'), { target: { value: 'Llamar al cliente' } })
     fireEvent.click(screen.getByRole('button', { name: 'Crear tarea' }))
@@ -408,7 +407,7 @@ describe('LeadHeroActions', () => {
           titulo: 'Llamar al cliente',
           asignadoId: 'member-1',
           tipo: 'Tarea',
-          venceEn: null,
+          venceEn: expect.any(String),
         }),
       ),
     )

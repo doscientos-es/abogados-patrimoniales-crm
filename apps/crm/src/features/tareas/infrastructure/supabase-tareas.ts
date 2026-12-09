@@ -1,6 +1,10 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
+import type {
+  PersonalInboxStage,
+  RoutePersonalCaptureInput,
+} from '@/features/tareas/application/personal-inbox'
 import { combinarTareasLead, leerTodasLasPaginas } from '@/features/tareas/application/task-scopes'
 import type {
   CompletarTareaInput,
@@ -137,6 +141,7 @@ const fromRow = (row: TaskRow, bloqueada = false): TareaPersistida => ({
   esSiguienteAccion: row.is_next_action,
   motivoEspera: row.waiting_reason,
   revisarEn: row.waiting_until,
+  esperaDesde: row.waiting_started_at,
   detalleEspera: row.waiting_detail,
   resultadoCierre: row.completion_result,
   relevancia: row.relevance ?? 'normal',
@@ -559,16 +564,27 @@ export function usePonerTareaEnEspera(firmId: string | undefined) {
 export function useCompletarTarea(firmId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ task, resultado, continuidad, relevancia }: CompletarTareaInput) => {
+    mutationFn: async ({
+      task,
+      resultado,
+      continuidad,
+      relevancia,
+      siguiente,
+    }: CompletarTareaInput) => {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId) throw new Error('No hay un despacho activo.')
-      if (!resultado.trim()) throw new Error('El resultado es obligatorio.')
-      const { data, error } = await client.rpc('crm_complete_task', {
+      if (relevancia && relevancia !== 'normal' && !resultado.trim()) {
+        throw new Error('Añade el resultado de la actuación o el hito.')
+      }
+      const { data, error } = await client.rpc('crm_complete_task_with_continuation', {
         target_task_id: task.id,
         target_expected_version: task.version,
         result_text: resultado.trim(),
         continuity_decision: continuidad ?? null,
         task_relevance: relevancia ?? 'normal',
+        next_title: siguiente?.titulo.trim() ?? null,
+        next_assignee_id: siguiente?.asignadoId ?? null,
+        next_due_on: siguiente?.fecha ?? null,
       })
       if (error?.code === '40001')
         throw new Error('Otro usuario modificó la tarea. Recarga antes de guardar.')
@@ -905,6 +921,8 @@ export function useInboxTareas(firmId: string | undefined, userId: string | unde
         .select('*')
         .eq('firm_id', firmId)
         .eq('user_id', userId)
+        .is('task_id', null)
+        .is('resolved_at', null)
         .order('stage')
         .order('position')
         .order('created_at')
@@ -919,22 +937,25 @@ export function useCapturarInboxTarea(firmId: string | undefined, userId: string
   return useMutation({
     mutationFn: async ({
       captureText,
-      taskId,
+      notes,
+      dueOn,
     }: {
       captureText: string
-      taskId?: string | null
+      notes?: string
+      dueOn?: string | null
     }) => {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId || !userId) throw new Error('No hay un despacho activo.')
-      if (!captureText.trim() && !taskId)
-        throw new Error('Escribe una captura o selecciona una tarea.')
+      if (!captureText.trim()) throw new Error('Escribe qué tienes que hacer.')
       const { data, error } = await client
         .from('crm_task_inbox_items')
         .insert({
           firm_id: firmId,
           user_id: userId,
-          task_id: taskId ?? null,
+          task_id: null,
           capture_text: captureText.trim(),
+          capture_notes: notes?.trim() ?? '',
+          capture_due_on: dueOn ?? null,
           stage: 'inbox',
           position: 0,
         })
@@ -951,19 +972,43 @@ export function useCapturarInboxTarea(firmId: string | undefined, userId: string
 export function useMoverInboxTarea(firmId: string | undefined, userId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ itemId, stage }: { itemId: string; stage: TaskInboxItemRow['stage'] }) => {
+    mutationFn: async ({ itemId, stage }: { itemId: string; stage: PersonalInboxStage }) => {
       const client = getSupabaseBrowserClient()
       if (!client || !firmId || !userId) throw new Error('No hay un despacho activo.')
-      const { error } = await client
+      const { data, error } = await client
         .from('crm_task_inbox_items')
         .update({ stage })
         .eq('id', itemId)
         .eq('firm_id', firmId)
         .eq('user_id', userId)
+        .is('task_id', null)
+        .is('resolved_at', null)
+        .select('id')
+        .maybeSingle()
       if (error) throw error
+      if (!data) throw new Error('Esta captura ya no está disponible en el Inbox.')
     },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ['tareas', firmId, userId, 'inbox'] }),
+  })
+}
+
+export function useEnrutarCapturaPersonal(firmId: string | undefined, userId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ itemId, caseId, assigneeId, dueOn }: RoutePersonalCaptureInput) => {
+      const client = getSupabaseBrowserClient()
+      if (!client || !firmId || !userId) throw new Error('No hay un despacho activo.')
+      const { data, error } = await client.rpc('crm_route_personal_capture', {
+        target_capture_id: itemId,
+        target_case_id: caseId,
+        target_assignee_id: assigneeId,
+        target_due_on: dueOn,
+      })
+      if (error) throw new Error(error.message)
+      return fromRow(data)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tareas', firmId] }),
   })
 }
 

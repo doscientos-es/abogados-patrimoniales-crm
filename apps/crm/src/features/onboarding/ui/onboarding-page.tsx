@@ -45,6 +45,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
 import { renderClientManual } from '@/features/configuracion/application/client-manual'
+import { downloadClientManualPdf } from '@/features/configuracion/application/client-manual-pdf'
 import { useContactos, type ContactoPersistido } from '@/features/contactos'
 import {
   useActualizarDetallesOportunidad,
@@ -1357,12 +1358,24 @@ function ClientManualDeliveryDialog({
     telefono_despacho: manual.office_phone,
     email_despacho: manual.office_email,
   }
-  const title = renderClientManual(manual.title, values)
+  const [downloading, setDownloading] = useState(false)
+  const title = manual.pdf_path ? manual.title : renderClientManual(manual.title, values)
   const body = renderClientManual(manual.body, values)
   const currentDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(
     new Date(),
   )
-  const print = () => {
+  const print = async () => {
+    if (manual.pdf_path) {
+      setDownloading(true)
+      try {
+        await downloadClientManualPdf(manual.pdf_path, title)
+      } catch {
+        toast.error('No se pudo descargar el manual. Inténtalo de nuevo.')
+      } finally {
+        setDownloading(false)
+      }
+      return
+    }
     const target = window.open('', '_blank')
     if (!target) {
       toast.error('Permite ventanas emergentes para preparar el PDF.')
@@ -1399,15 +1412,25 @@ function ClientManualDeliveryDialog({
       }
     >
       <div className="space-y-2">
-        <p className="text-sm font-semibold">1. Revisa el manual personalizado</p>
-        <details className="bg-muted/50 max-h-56 overflow-y-auto rounded-md border p-2 text-sm">
-          <summary className="cursor-pointer">Ver {title}</summary>
-          <p className="mt-2 break-words whitespace-pre-wrap">{body}</p>
-        </details>
-        <p className="text-sm font-semibold">2. Prepara el PDF y entrégalo por tu cuenta</p>
-        <Button type="button" variant="outline" onClick={print}>
-          Imprimir o guardar como PDF
+        {manual.pdf_path ? (
+          <p className="text-sm font-semibold">1. Descarga y revisa {title}</p>
+        ) : (
+          <>
+            <p className="text-sm font-semibold">1. Revisa el manual personalizado</p>
+            <details className="bg-muted/50 max-h-56 overflow-y-auto rounded-md border p-2 text-sm">
+              <summary className="cursor-pointer">Ver {title}</summary>
+              <p className="mt-2 break-words whitespace-pre-wrap">{body}</p>
+            </details>
+          </>
+        )}
+        <Button type="button" variant="outline" onClick={() => void print()} disabled={downloading}>
+          {downloading
+            ? 'Descargando…'
+            : manual.pdf_path
+              ? 'Descargar PDF original'
+              : 'Imprimir o guardar como PDF'}
         </Button>
+        <p className="text-sm font-semibold">2. Entrégalo por el canal habitual del cliente</p>
         <p className="text-sm font-semibold">3. Registra cómo y cuándo lo entregaste</p>
       </div>
       <Field

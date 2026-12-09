@@ -3,7 +3,6 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
 import { PendingPanel } from '@/components/common'
-import { TaskWorkspace } from '@/components/tareas/task-workspace'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
 import { useJuzgados } from '@/features/configuracion'
 import { courtLabel } from '@/features/configuracion/application/judicial-courts'
@@ -16,7 +15,6 @@ import {
   CaseEditForm,
   CaseRelatedForms,
   useComunicacionesExpediente,
-  useActualizarVisibilidadActuacion,
   useActualizarLinea,
   useReordenarLineas,
   useRegistrarReporteCliente,
@@ -168,7 +166,6 @@ function CaseRoute() {
   const updateWorkstream = useActualizarLinea(firmId)
   const reorderWorkstreams = useReordenarLineas(firmId)
   const createCommunication = useCrearComunicacionExpediente(firmId, id)
-  const updateActivityVisibility = useActualizarVisibilidadActuacion(firmId, id)
   const registerReport = useRegistrarReporteCliente(firmId, id)
   const createTask = useCrearTarea(firmId)
   const setNextAction = useMarcarSiguienteAccion(firmId)
@@ -262,14 +259,6 @@ function CaseRoute() {
             canEdit={!expediente.fechaCierre}
           />
         }
-        tasksPanel={
-          <TaskWorkspace
-            expedienteId={expediente.id}
-            expedienteLabel={expediente.referencia}
-            defaultAssigneeId={expediente.asignadoId}
-            titleTemplates={titleTemplates.data ?? []}
-          />
-        }
         clienteNombre={
           nombreCompletoContacto(
             contacts.data?.find((contact) => contact.id === expediente.contactoPrincipalId),
@@ -291,8 +280,6 @@ function CaseRoute() {
         nextActionPending={setNextAction.isPending}
         communicationPending={createCommunication.isPending}
         onCreateCommunication={(input) => createCommunication.mutateAsync(input)}
-        activityVisibilityPending={updateActivityVisibility.isPending}
-        onUpdateActivityVisibility={(input) => updateActivityVisibility.mutateAsync(input)}
         reportPending={registerReport.isPending}
         onRegisterClientReport={(input) => registerReport.mutateAsync(input)}
         courtName={showJudicial && currentCourt ? courtLabel(currentCourt) : undefined}

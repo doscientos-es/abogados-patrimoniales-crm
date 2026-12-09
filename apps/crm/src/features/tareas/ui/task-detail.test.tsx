@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   saveNote: vi.fn().mockResolvedValue(undefined),
   notes: [] as Array<Record<string, unknown>>,
   waitingMode: false,
+  completedDeadline: false,
+  validateDeadline: vi.fn().mockResolvedValue(undefined),
   taskEvents: [] as Array<{
     event_type: string
     payload: Record<string, unknown>
@@ -95,6 +97,7 @@ vi.mock('@/features/auth', () => ({
   useActiveMembership: () => ({ data: { firmId: 'firm-1', role: mocks.role }, isPending: false }),
 }))
 vi.mock('@/features/crm', () => ({
+  useOportunidades: () => ({ data: [] }),
   useMiembrosDespacho: () => ({
     data: [
       { id: 'user-1', nombre: 'Ana Responsable' },
@@ -147,10 +150,17 @@ vi.mock('@/features/tareas', () => ({
         id: 'task-1',
         expedienteId: mocks.caseId,
         oportunidadId: mocks.caseId ? null : 'lead-1',
-        tipo: 'Evento',
+        tipo: mocks.completedDeadline ? 'Plazo' : 'Evento',
+        validacion: mocks.completedDeadline ? 'Propuesto' : 'No aplica',
+        fuentePlazo: '',
+        notaValidacion: '',
         titulo: 'Preparar borrador',
         descripcion: 'Revisar la documentación.',
-        estado: mocks.waitingMode ? 'En espera' : 'Pendiente',
+        estado: mocks.completedDeadline
+          ? 'Completada'
+          : mocks.waitingMode
+            ? 'En espera'
+            : 'Pendiente',
         prioridad: 'Alta',
         venceEn: '2026-09-20T09:00:00Z',
         recordarEn: '2026-09-19T09:00:00Z',
@@ -197,6 +207,7 @@ vi.mock('@/features/tareas', () => ({
   useAbrirTarea: () => ({ mutateAsync: mocks.openTask }),
   useCambiarEstadoTarea: () => ({ mutateAsync: mocks.changeStatus, isPending: false }),
   useCancelarTarea: () => ({ mutateAsync: mocks.cancelTask, isPending: false }),
+  useValidarPlazo: () => ({ mutateAsync: mocks.validateDeadline, isPending: false }),
   useRechazarTarea: () => ({ mutateAsync: mocks.rejectTask, isPending: false }),
   useActualizarReunionTarea: () => ({ mutateAsync: mocks.updateMeeting, isPending: false }),
   useActualizarReunionEspecial: () => ({
@@ -232,6 +243,7 @@ afterEach(() => {
   mocks.subtasks = []
   mocks.notes = []
   mocks.waitingMode = false
+  mocks.completedDeadline = false
   mocks.taskEvents = []
   mocks.role = 'paralegal'
   mocks.caseId = 'case-1'
@@ -376,6 +388,32 @@ describe('TaskDetail', () => {
     ).toBeNull()
   })
 
+  it('lets a lawyer correct and validate a proposed deadline after the task is complete', async () => {
+    mocks.completedDeadline = true
+    mocks.role = 'lawyer'
+    render(<TaskDetail taskId="task-1" />)
+    const review = within(screen.getByRole('region', { name: 'Plazo por validar' }))
+    expect(
+      review.getByText('La tarea está completada, pero el plazo aún necesita revisión.'),
+    ).toBeTruthy()
+    fireEvent.change(review.getByLabelText('Fecha y hora confirmadas'), {
+      target: { value: '2026-09-21T11:30' },
+    })
+    fireEvent.change(review.getByLabelText('Fuente jurídica'), {
+      target: { value: 'Notificación ficticia' },
+    })
+    fireEvent.click(review.getByRole('button', { name: 'Validar plazo' }))
+    await expect.poll(() => mocks.validateDeadline.mock.calls.length).toBe(1)
+    expect(mocks.validateDeadline).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'task-1',
+        decision: 'Validado',
+        venceEn: new Date('2026-09-21T11:30').toISOString(),
+        fuente: 'Notificación ficticia',
+      }),
+    )
+  })
+
   it('shows task traceability and lets the responsible user work without managing protected fields', async () => {
     render(<TaskDetail taskId="task-1" />)
 
@@ -383,17 +421,22 @@ describe('TaskDetail', () => {
     expect(screen.getAllByText('Luis Encargante')).not.toHaveLength(0)
     expect(screen.getByText('Urgente')).toBeTruthy()
     expect(screen.getByText('Asignada para revisar.')).toBeTruthy()
-    expect(screen.getByText('Siguiente acción:')).toBeTruthy()
+    expect(screen.getByText('Siguiente acción', { exact: true })).toBeTruthy()
+    expect(screen.queryByText('Siguiente acción:')).toBeNull()
+    expect(screen.getByRole('link', { name: 'EXP-001 · Sucesión' }).getAttribute('href')).toBe(
+      '/expedientes/case-1',
+    )
     expect(
       screen.getByRole('button', { name: 'Quitar siguiente acción' }).hasAttribute('disabled'),
     ).toBe(true)
-    expect(screen.getByRole('button', { name: 'Cancelar' }).hasAttribute('disabled')).toBe(true)
 
     fireEvent.click(screen.getByRole('button', { name: 'Empezar' }))
     await expect.poll(() => mocks.changeStatus.mock.calls.length).toBe(1)
     expect(mocks.changeStatus).toHaveBeenCalledWith(expect.objectContaining({ estado: 'En curso' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rechazar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Más acciones' }))
+    expect(screen.queryByRole('menuitem', { name: 'Cancelar' })).toBeNull()
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Rechazar' }))
     fireEvent.change(screen.getByLabelText('Motivo del rechazo'), {
       target: { value: 'Falta documentación' },
     })
@@ -404,19 +447,23 @@ describe('TaskDetail', () => {
     )
   })
 
-  it('completes a task marked as a milestone when selected', async () => {
+  it('requires an outcome for a milestone and saves the explicit next action', async () => {
     render(<TaskDetail taskId="task-1" />)
-
     fireEvent.click(screen.getByRole('button', { name: 'Completar' }))
-    const dialog = screen.getByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText('Resultado'), {
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.click(dialog.getByRole('radio', { name: 'Hito' }))
+    fireEvent.change(dialog.getByLabelText('Qué hay que hacer'), {
+      target: { value: 'Presentar alegaciones' },
+    })
+    fireEvent.change(dialog.getByLabelText('Quién'), { target: { value: 'user-2' } })
+    fireEvent.change(dialog.getByLabelText('Fecha'), { target: { value: '2026-12-10' } })
+    const form = dialog.getByRole('button', { name: 'Completar' }).closest('form')
+    if (!form) throw new Error('No se encontró el formulario para completar la tarea.')
+    fireEvent.submit(form)
+    expect(mocks.completeTask).not.toHaveBeenCalled()
+    fireEvent.change(dialog.getByLabelText('Resultado'), {
       target: { value: 'Escritura revisada.' },
     })
-    fireEvent.change(within(dialog).getByLabelText('Relevancia'), {
-      target: { value: 'milestone' },
-    })
-    const form = dialog.querySelector('form')
-    if (!form) throw new Error('No se encontró el formulario para completar la tarea.')
     fireEvent.submit(form)
 
     await expect.poll(() => mocks.completeTask.mock.calls.length).toBe(1)
@@ -425,70 +472,37 @@ describe('TaskDetail', () => {
       resultado: 'Escritura revisada.',
       continuidad: 'create_next_task',
       relevancia: 'milestone',
+      siguiente: { titulo: 'Presentar alegaciones', asignadoId: 'user-2', fecha: '2026-12-10' },
     })
   })
 
-  it('keeps ordinary task completion as the default', async () => {
+  it('allows ordinary completion without result or continuation by explicit choice', async () => {
     render(<TaskDetail taskId="task-1" />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Completar' }))
-    const dialog = screen.getByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText('Resultado'), {
-      target: { value: 'Revisión terminada.' },
-    })
-    const form = dialog.querySelector('form')
+    const dialog = within(screen.getByRole('dialog'))
+    const form = dialog.getByRole('button', { name: 'Completar' }).closest('form')
     if (!form) throw new Error('No se encontró el formulario para completar la tarea.')
+    fireEvent.submit(form)
+    expect(mocks.completeTask).not.toHaveBeenCalled()
+    expect((dialog.getByLabelText('Quién') as HTMLSelectElement).value).toBe('user-1')
+    expect((dialog.getByLabelText('Fecha') as HTMLInputElement).value).toMatch(
+      /^\d{4}-\d{2}-\d{2}$/,
+    )
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Cerrar sin continuidad' }))
+    expect(dialog.queryByLabelText('Qué hay que hacer')).toBeNull()
     fireEvent.submit(form)
 
     await expect.poll(() => mocks.completeTask.mock.calls.length).toBe(1)
     expect(mocks.completeTask).toHaveBeenCalledWith({
       task: expect.objectContaining({ id: 'task-1' }),
-      resultado: 'Revisión terminada.',
-      continuidad: 'create_next_task',
+      resultado: '',
+      continuidad: 'close_without_continuity',
       relevancia: 'normal',
     })
   })
 
-  it('requires acknowledging pending subtasks before completing', async () => {
-    mocks.subtasks = [
-      {
-        id: 'sub-1',
-        texto: 'Pedir escritura',
-        hecha: false,
-        creadaPorId: null,
-        creadaEn: '',
-        convertidaEnId: null,
-      },
-      {
-        id: 'sub-2',
-        texto: 'Revisar correo',
-        hecha: true,
-        creadaPorId: null,
-        creadaEn: '',
-        convertidaEnId: null,
-      },
-    ]
-    render(<TaskDetail taskId="task-1" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Completar' }))
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText('Pedir escritura')).toBeTruthy()
-    expect(within(dialog).queryByText('Revisar correo')).toBeNull()
-    fireEvent.change(within(dialog).getByLabelText('Resultado'), {
-      target: { value: 'Terminado' },
-    })
-    const form = dialog.querySelector('form')
-    if (!form) throw new Error('Falta el formulario de cierre')
-    fireEvent.submit(form)
-    expect(mocks.completeTask).not.toHaveBeenCalled()
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /He revisado las subtareas/ }))
-    fireEvent.submit(form)
-    await expect.poll(() => mocks.completeTask.mock.calls.length).toBe(1)
-    expect(mocks.completeTask).toHaveBeenCalledWith(
-      expect.objectContaining({ continuidad: 'create_next_task' }),
-    )
-  })
-
-  it('permite copiar las subtareas pendientes a la continuación sin incluir las convertidas', async () => {
+  it('requires acknowledgment before copying pending subtasks to the next action', async () => {
     mocks.subtasks = [
       {
         id: 'sub-1',
@@ -506,24 +520,37 @@ describe('TaskDetail', () => {
         creadaEn: '',
         convertidaEnId: 'task-2',
       },
+      {
+        id: 'sub-3',
+        texto: 'Revisar correo',
+        hecha: true,
+        creadaPorId: null,
+        creadaEn: '',
+        convertidaEnId: null,
+      },
     ]
     render(<TaskDetail taskId="task-1" />)
     fireEvent.click(screen.getByRole('button', { name: 'Completar' }))
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText('Solicitar informe (convertida en tarea)')).toBeTruthy()
-    fireEvent.change(within(dialog).getByLabelText('Resultado'), {
-      target: { value: 'Terminado' },
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText('Pedir escritura')).toBeTruthy()
+    expect(dialog.getByText('Solicitar informe (convertida en tarea)')).toBeTruthy()
+    expect(dialog.queryByText('Revisar correo')).toBeNull()
+    fireEvent.change(dialog.getByLabelText('Qué hay que hacer'), {
+      target: { value: 'Pedir los originales' },
     })
-    fireEvent.change(within(dialog).getByLabelText('Continuidad'), {
-      target: { value: 'create_next_task_with_subtasks' },
-    })
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /He revisado las subtareas/ }))
-    const form = dialog.querySelector('form')
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Copiar las subtareas pendientes/ }))
+    const form = dialog.getByRole('button', { name: 'Completar' }).closest('form')
     if (!form) throw new Error('Falta el formulario de cierre')
+    fireEvent.submit(form)
+    expect(mocks.completeTask).not.toHaveBeenCalled()
+    fireEvent.click(dialog.getByRole('checkbox', { name: /He revisado las subtareas/ }))
     fireEvent.submit(form)
     await expect.poll(() => mocks.completeTask.mock.calls.length).toBe(1)
     expect(mocks.completeTask).toHaveBeenCalledWith(
-      expect.objectContaining({ continuidad: 'create_next_task_with_subtasks' }),
+      expect.objectContaining({
+        continuidad: 'create_next_task_with_subtasks',
+        siguiente: expect.objectContaining({ titulo: 'Pedir los originales' }),
+      }),
     )
   })
 

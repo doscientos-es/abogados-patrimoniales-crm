@@ -88,7 +88,9 @@ function renderDetail(
               titulo: 'Revisión inicial',
               tipo: 'Análisis',
               ocurridaEn: '2026-08-07T09:15:00Z',
-              relevancia: 'activity',
+              relevancia: 'milestone',
+              descripcion: 'Encargo interno que no debería salir en el diario.',
+              resultado: 'La revisión ha quedado cerrada sin incidencias.',
             },
           ] as never
         }
@@ -148,6 +150,23 @@ function renderDetail(
 
 describe('CaseDetail', () => {
   afterEach(cleanup)
+
+  it('shows the outcome in the journal and leaves the private task assignment out', () => {
+    renderDetail()
+    fireEvent.click(screen.getByRole('tab', { name: /actuaciones/i }))
+    expect(screen.getByText('La revisión ha quedado cerrada sin incidencias.')).toBeTruthy()
+    expect(screen.queryByText('Encargo interno que no debería salir en el diario.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Marcar visible al cliente' })).toBeNull()
+  })
+
+  it('keeps a line-level next action in its task group without promoting it to the case header', () => {
+    renderDetail()
+    fireEvent.click(screen.getByRole('tab', { name: /tareas\s*1/i }))
+    expect(screen.getByRole('heading', { name: 'Pendientes (1)' })).toBeTruthy()
+    expect(screen.getByText(/Siguiente acción de línea/)).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Siguiente acción del expediente' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mis tareas' })).toBeNull()
+  })
 
   it('updates the economic tab count when expenses and extra work change', () => {
     const { updateCase } = renderDetail()

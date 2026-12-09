@@ -36,6 +36,8 @@ import {
   useTareasPersistentes,
   type TareaPersistida,
 } from '@/features/tareas'
+import { needsDeadlineValidation } from '@/features/tareas/application/task-visibility'
+import { DeadlineValidationBanner } from '@/features/tareas/ui/deadline-validation-banner'
 import { isOverdue } from '@/shared/lib/time-status'
 
 import { PendingHandoffs } from './pending-handoffs'
@@ -217,6 +219,10 @@ export function Dashboard() {
     ),
   )
 
+  const canValidate = ['owner', 'admin', 'lawyer'].includes(membership.data?.role ?? '')
+  const reviewCount = canValidate
+    ? (tasksQuery.data ?? []).filter(needsDeadlineValidation).length
+    : 0
   const summary = dashboardSummary(dashboard)
   const todayActions = buildTodayActions(dashboard, dashboardTime)
   const risks = [
@@ -254,6 +260,18 @@ export function Dashboard() {
           <ListTodo className="size-4" aria-hidden="true" /> Ver tareas
         </Link>
       </header>
+      <DeadlineValidationBanner
+        count={reviewCount}
+        action={
+          <Link
+            to="/tareas"
+            hash="plazos-por-validar"
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          >
+            Ver plazos por validar
+          </Link>
+        }
+      />
       <section
         aria-label="Resumen del despacho"
         className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4"

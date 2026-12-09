@@ -90,9 +90,9 @@ describe('CalendarPage', () => {
     )
 
     expect(screen.getByRole('dialog', { name: 'Crear evento' })).toBeTruthy()
-    expect((screen.getByLabelText('Vencimiento') as HTMLInputElement).value).toBe('2026-09-14')
+    expect((screen.getByLabelText('Fecha *') as HTMLInputElement).value).toBe('2026-09-14')
     expect((screen.getByLabelText('Hora límite') as HTMLInputElement).value).toBe('09:00')
-    expect((screen.getByLabelText('Tipo') as HTMLSelectElement).value).toBe('Evento')
+    expect(screen.getByRole('button', { name: 'Evento' }).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('opens event details, updates the shared task date, and links to its task detail', async () => {

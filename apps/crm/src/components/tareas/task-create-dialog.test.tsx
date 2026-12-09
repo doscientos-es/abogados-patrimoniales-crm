@@ -21,6 +21,36 @@ const renderDialog = (dialog: ReactElement) =>
   render(<QueryClientProvider client={new QueryClient()}>{dialog}</QueryClientProvider>)
 
 describe('TaskCreateDialog', () => {
+  it('guarda una tarea sin ficha en el Inbox propio, incluso sin expedientes', async () => {
+    const onCreate = vi.fn()
+    const onPersonalCapture = vi.fn().mockResolvedValue(undefined)
+    renderDialog(
+      <TaskCreateDialog
+        cases={[]}
+        members={members}
+        pending={false}
+        defaultDueDate="2026-12-09"
+        onCreate={onCreate}
+        onPersonalCapture={onPersonalCapture}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
+    expect(screen.getByText('Asignada a ti')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Título *'), {
+      target: { value: 'Revisar facturación' },
+    })
+    fireEvent.change(screen.getByLabelText('Encargo'), { target: { value: 'Este mes' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar en Inbox' }))
+    await waitFor(() =>
+      expect(onPersonalCapture).toHaveBeenCalledWith({
+        title: 'Revisar facturación',
+        notes: 'Este mes',
+        dueOn: '2026-12-09',
+      }),
+    )
+    expect(onCreate).not.toHaveBeenCalled()
+  })
+
   it('muestra primero la autoasignación y la envía al crear la tarea', async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined)
     renderDialog(
@@ -35,9 +65,9 @@ describe('TaskCreateDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
     const assignee = screen.getByLabelText('Asignada a') as HTMLSelectElement
     expect(Array.from(assignee.options, (option) => [option.value, option.text])).toEqual([
+      ['', 'Selecciona responsable'],
       ['me', 'Asignarme a mí mismo'],
       ['other', 'Otra persona'],
-      ['', 'Sin asignar'],
     ])
     expect(assignee.value).toBe('me')
 
@@ -48,7 +78,7 @@ describe('TaskCreateDialog', () => {
     )
   })
 
-  it('respeta el responsable explícito y permite dejar la tarea sin asignar', async () => {
+  it('respeta el responsable explícito y no permite crear una tarea sin asignar', async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined)
     renderDialog(
       <TaskCreateDialog
@@ -66,12 +96,48 @@ describe('TaskCreateDialog', () => {
     fireEvent.change(assignee, { target: { value: '' } })
     fireEvent.change(screen.getByLabelText('Título *'), { target: { value: 'Sin responsable' } })
     fireEvent.click(screen.getByRole('button', { name: 'Crear tarea' }))
+    expect(onCreate).not.toHaveBeenCalled()
+
+    fireEvent.change(assignee, { target: { value: 'other' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Crear tarea' }))
     await waitFor(() =>
-      expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ asignadoId: null })),
+      expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ asignadoId: 'other' })),
     )
   })
 
-  it('crea una solicitud de reunión sin fecha confirmada y vinculada al expediente elegido', async () => {
+  it('puede vincular una tarea a un Lead y carga su responsable', async () => {
+    const onCreate = vi.fn().mockResolvedValue(undefined)
+    renderDialog(
+      <TaskCreateDialog
+        leads={[{ id: 'lead-1', referencia: 'OP-1', titulo: 'Consulta', asignadoId: 'other' }]}
+        members={members}
+        defaultDueDate="2026-12-15"
+        pending={false}
+        onCreate={onCreate}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
+    fireEvent.change(screen.getByLabelText('Vinculada a *'), { target: { value: 'lead:lead-1' } })
+    expect(screen.getByLabelText('Asignada a')).toHaveProperty('value', 'other')
+    fireEvent.change(screen.getByLabelText('Título *'), { target: { value: 'Llamar' } })
+    fireEvent.change(screen.getByLabelText('Encargo'), {
+      target: { value: 'Confirmar fecha con el cliente' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Crear tarea' }))
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          expedienteId: null,
+          oportunidadId: 'lead-1',
+          descripcion: 'Confirmar fecha con el cliente',
+          asignadoId: 'other',
+          venceEn: new Date('2026-12-15T23:59').toISOString(),
+        }),
+      ),
+    )
+  })
+
+  it('guarda el vencimiento de preparación sin agendar la reunión', async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined)
     renderDialog(
       <TaskCreateDialog
@@ -86,8 +152,8 @@ describe('TaskCreateDialog', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
-    fireEvent.change(screen.getByLabelText('Expediente *'), { target: { value: 'case-1' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Tareas preestablecidas' }))
+    fireEvent.change(screen.getByLabelText('Vinculada a *'), { target: { value: 'case-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Plantilla' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reunión' }))
     fireEvent.change(screen.getByLabelText('Objeto de la reunión *'), {
       target: { value: 'Seguimiento' },
@@ -102,7 +168,7 @@ describe('TaskCreateDialog', () => {
           expedienteId: 'case-1',
           tipo: 'Evento',
           asignadoId: 'other',
-          venceEn: null,
+          venceEn: new Date('2026-12-01T23:59').toISOString(),
           clasePlazo: null,
           detallesReunion: expect.objectContaining({
             specialType: 'meeting',

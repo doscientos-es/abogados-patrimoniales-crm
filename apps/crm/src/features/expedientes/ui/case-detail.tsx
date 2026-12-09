@@ -19,6 +19,7 @@ import {
   Pencil,
   Plus,
   ShieldAlert,
+  Star,
 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -60,7 +61,6 @@ import type {
   ActualizarLineaInput,
   ExpedientePersistido,
   LineaPersistida,
-  ActualizarVisibilidadActuacionInput,
 } from '@/features/expedientes/application/case-types'
 import type { FacturaPersistida } from '@/features/facturacion/application/factura-types'
 import { MatterEconomyPanel } from '@/features/facturacion/ui/matter-economy-panel'
@@ -71,6 +71,10 @@ import {
   type CrearTareaInput,
   type TareaPersistida,
 } from '@/features/tareas'
+import {
+  isVisibleNextAction,
+  needsDeadlineValidation,
+} from '@/features/tareas/application/task-visibility'
 import { REMINDER_PREFIX, RemindAssigneeDialog } from '@/features/tareas/ui/task-detail'
 import type { CaseCommunicationRow, CaseDocumentRow, Json } from '@/shared/infrastructure/supabase'
 import { NoteAuthor } from '@/shared/ui/note-author'
@@ -129,8 +133,6 @@ export function CaseDetail({
   nextActionPending,
   communicationPending = false,
   onCreateCommunication = async () => undefined,
-  activityVisibilityPending = false,
-  onUpdateActivityVisibility = async () => undefined,
   reportPending = false,
   onRegisterClientReport = async () => undefined,
   workstreamPending = false,
@@ -142,7 +144,6 @@ export function CaseDetail({
   taskTitleTemplates = [],
   firmId,
   taskLabels = [],
-  tasksPanel,
   appointmentsPanel,
   onOpenTask,
   currentUserId,
@@ -164,7 +165,6 @@ export function CaseDetail({
   onOpenTask?: ((taskId: string) => void) | undefined
   firmId?: string | undefined
   taskLabels?: TaskLabelOption[]
-  tasksPanel?: ReactNode
   appointmentsPanel?: ReactNode
   expediente: ExpedientePersistido
   activeTab?: CaseDetailTab
@@ -189,8 +189,6 @@ export function CaseDetail({
   nextActionPending: boolean
   communicationPending?: boolean
   onCreateCommunication?: (input: RegistrarComunicacionExpedienteInput) => Promise<unknown>
-  activityVisibilityPending?: boolean
-  onUpdateActivityVisibility?: (input: ActualizarVisibilidadActuacionInput) => Promise<unknown>
   reportPending?: boolean
   onRegisterClientReport?: (input: RegistrarReporteClienteInput) => Promise<unknown>
   editor: ReactNode
@@ -325,15 +323,6 @@ export function CaseDetail({
                   key={activity.id}
                   activity={activity}
                   memberName={memberNames.get(activity.asignadoId ?? '')}
-                  visibilityPending={activityVisibilityPending}
-                  onToggleVisibility={() => {
-                    void onUpdateActivityVisibility({
-                      actuacionId: activity.id,
-                      expedienteId: item.id,
-                      versionEsperada: activity.version,
-                      visibleCliente: !activity.visibleCliente,
-                    })
-                  }}
                 />
               ))}
             </div>
@@ -388,20 +377,19 @@ export function CaseDetail({
           />
         ) : null}
         {activeTab === 'appointments' ? appointmentsPanel : null}
-        {activeTab === 'tasks'
-          ? (tasksPanel ?? (
-              <TasksSection
-                firmId={firmId}
-                tasks={caseTasks}
-                expediente={item}
-                miembros={miembros}
-                labels={taskLabels}
-                pending={taskPending}
-                onCreate={onCreateTask}
-                titleTemplates={taskTitleTemplates}
-              />
-            ))
-          : null}
+        {activeTab === 'tasks' ? (
+          <TasksSection
+            firmId={firmId}
+            tasks={caseTasks}
+            expediente={item}
+            miembros={miembros}
+            labels={taskLabels}
+            pending={taskPending}
+            onCreate={onCreateTask}
+            onOpenTask={onOpenTask}
+            titleTemplates={taskTitleTemplates}
+          />
+        ) : null}
         {activeTab === 'deadlines' ? (
           <AgendaSection
             tasks={deadlines}
@@ -1198,7 +1186,7 @@ function DetailSection({
   children,
 }: {
   title: string
-  subtitle: string
+  subtitle?: string
   actions?: ReactNode
   children: ReactNode
 }) {
@@ -1207,7 +1195,7 @@ function DetailSection({
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-64">
           <h2 className="text-base font-semibold">{title}</h2>
-          <p className="text-muted-foreground text-xs">{subtitle}</p>
+          {subtitle ? <p className="text-muted-foreground text-xs">{subtitle}</p> : null}
         </div>
         {actions ? <div className="ml-auto flex flex-wrap justify-end gap-2">{actions}</div> : null}
       </header>
@@ -1836,50 +1824,37 @@ function TaskOpenLink({
 function ActivityCard({
   activity,
   memberName,
-  visibilityPending,
-  onToggleVisibility,
 }: {
   activity: ActuacionPersistida
   memberName: string | undefined
-  visibilityPending: boolean
-  onToggleVisibility: () => void
 }) {
+  const milestone = activity.relevancia === 'milestone'
   return (
-    <Card>
-      <CardContent className="space-y-2 pt-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <p className="font-medium">{activity.titulo}</p>
-            {activity.descripcion ? (
-              <p className="text-muted-foreground mt-1 text-sm">{activity.descripcion}</p>
-            ) : null}
-          </div>
-          <span className="text-muted-foreground text-xs">
-            {formatDate(activity.ocurridaEn, true)}
-          </span>
-        </div>
-        <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-          <Badge variant={activity.relevancia === 'milestone' ? 'default' : 'secondary'}>
+    <Card className={milestone ? 'border-l-4 border-amber-500/60' : undefined}>
+      <CardContent className="space-y-2 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Badge
+            variant="secondary"
+            className={
+              milestone
+                ? 'gap-1 bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100'
+                : undefined
+            }
+          >
+            {milestone ? <Star className="size-3 fill-current" aria-hidden="true" /> : null}
             {activity.tipo}
           </Badge>
-          <span>Responsable: {memberName ?? 'Sin asignar'}</span>
+          <time dateTime={activity.ocurridaEn} className="text-muted-foreground text-xs">
+            {formatDate(activity.ocurridaEn, true)}
+          </time>
         </div>
-        {activity.resultado ? (
-          <p className="border-primary/15 bg-muted/30 rounded-md border px-3 py-2 text-sm">
-            Resultado: {activity.resultado}
-          </p>
-        ) : null}
-        <div className="flex justify-end">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={visibilityPending}
-            onClick={onToggleVisibility}
-          >
-            {activity.visibleCliente ? 'Dejar como interna' : 'Marcar visible al cliente'}
-          </Button>
-        </div>
+        <p className="text-sm font-medium whitespace-pre-wrap">
+          {activity.resultado || activity.titulo}
+        </p>
+        <p className="text-muted-foreground text-xs">
+          {activity.resultado ? `${activity.titulo} · ` : ''}
+          {memberName ?? 'Sin asignar'}
+        </p>
       </CardContent>
     </Card>
   )
@@ -2008,6 +1983,7 @@ function TasksSection({
   pending,
   onCreate,
   titleTemplates,
+  onOpenTask,
 }: {
   firmId?: string | undefined
   tasks: TareaPersistida[]
@@ -2017,11 +1993,37 @@ function TasksSection({
   pending: boolean
   onCreate: (input: CrearTareaInput) => Promise<unknown>
   titleTemplates: string[]
+  onOpenTask?: ((taskId: string) => void) | undefined
 }) {
+  const memberNames = new Map(miembros.map((member) => [member.id, member.nombre]))
+  const next = tasks.find((task) => !task.lineaId && isVisibleNextAction(task))
+  const groups = [
+    { status: 'Pendiente', title: 'Pendientes' },
+    { status: 'En curso', title: 'En curso' },
+    { status: 'En espera', title: 'En espera' },
+    { status: 'Completada', title: 'Completadas' },
+    { status: 'Cancelada', title: 'Canceladas' },
+  ] as const
+  const taskItem = (task: TareaPersistida) => (
+    <li key={task.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
+      <TaskOpenLink
+        task={task}
+        onOpenTask={onOpenTask}
+        className="hover:text-primary text-left text-sm font-medium hover:underline"
+      />
+      <span className="text-muted-foreground text-xs">
+        {memberNames.get(task.asignadoId ?? '') ?? 'Sin asignar'} ·{' '}
+        {task.venceEn ? formatDate(task.venceEn, true) : 'Sin fecha'}
+        {task.lineaId && isVisibleNextAction(task) ? ' · Siguiente acción de línea' : ''}
+        {needsDeadlineValidation(task) ? (
+          <span className="text-destructive ml-2 font-semibold">Validar plazo</span>
+        ) : null}
+      </span>
+    </li>
+  )
   return (
     <DetailSection
       title="Tareas"
-      subtitle="Trabajo pendiente y completado vinculado a este expediente."
       actions={
         <CaseTaskCreateDialog
           firmId={firmId}
@@ -2039,14 +2041,48 @@ function TasksSection({
         />
       }
     >
-      <Card>
-        <CardContent className="divide-y pt-2">
-          {tasks.map((task) => (
-            <TaskRow key={task.id} task={task} />
-          ))}
-          {!tasks.length ? <EmptyState message="No hay tareas registradas." /> : null}
-        </CardContent>
-      </Card>
+      {next ? (
+        <div className="border-primary/30 bg-primary/5 mb-4 rounded-lg border px-4 py-3">
+          <h3 className="text-primary flex items-center gap-2 text-sm font-semibold">
+            <Star className="size-4 fill-current" aria-hidden="true" />
+            Siguiente acción del expediente
+          </h3>
+          <ul>{taskItem(next)}</ul>
+        </div>
+      ) : null}
+      {!tasks.length ? (
+        <EmptyState message="No hay tareas registradas." />
+      ) : (
+        <div className="space-y-3">
+          {groups.map(({ status, title }) => {
+            const items = tasks.filter((task) => task.estado === status && task.id !== next?.id)
+            if (status === 'Completada' || status === 'Cancelada') {
+              return items.length ? (
+                <details key={status} className="rounded-lg border px-4 py-3">
+                  <summary className="cursor-pointer text-sm font-medium">
+                    {title} ({items.length})
+                  </summary>
+                  <ul className="divide-y">{items.map(taskItem)}</ul>
+                </details>
+              ) : null
+            }
+            return (
+              <section key={status} className="rounded-lg border px-4 py-3">
+                <h3 className="text-sm font-semibold">
+                  {title} ({items.length})
+                </h3>
+                {items.length ? (
+                  <ul className="divide-y">{items.map(taskItem)}</ul>
+                ) : (
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    No hay tareas en este estado.
+                  </p>
+                )}
+              </section>
+            )
+          })}
+        </div>
+      )}
     </DetailSection>
   )
 }
@@ -2152,34 +2188,6 @@ function RemindTaskButton({
         }}
       />
     </>
-  )
-}
-
-function TaskRow({
-  task,
-  showValidation = false,
-  action = null,
-}: {
-  task: TareaPersistida
-  showValidation?: boolean
-  action?: ReactNode
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-3 py-3">
-      <CalendarClock className="text-muted-foreground h-4 w-4" />
-      <div className="min-w-48 flex-1">
-        <p className="text-sm font-medium">{task.titulo}</p>
-        <p className="text-muted-foreground text-xs">
-          {task.tipo} · {task.estado}
-          {task.venceEn ? ` · ${formatDate(task.venceEn, true)}` : ''}
-        </p>
-      </div>
-      <Badge variant="outline">{task.prioridad}</Badge>
-      {showValidation && task.tipo === 'Plazo' ? (
-        <Badge variant="secondary">{task.validacion}</Badge>
-      ) : null}
-      {action}
-    </div>
   )
 }
 

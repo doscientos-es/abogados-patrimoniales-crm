@@ -75,6 +75,8 @@ const task: TaskRow = {
   is_next_action: false,
   waiting_reason: null,
   waiting_until: null,
+  waiting_started_at: null,
+  waiting_for_dependencies: false,
   waiting_detail: '',
   completion_result: '',
   relevance: 'normal',

@@ -126,6 +126,7 @@ export type TareaPersistida = {
   esSiguienteAccion: boolean
   motivoEspera: string | null
   revisarEn: string | null
+  esperaDesde?: string | null
   detalleEspera: string
   resultadoCierre: string
   relevancia: RelevanciaTarea
@@ -175,6 +176,11 @@ export type CompletarTareaInput = {
   resultado: string
   continuidad?: 'create_next_task' | 'create_next_task_with_subtasks' | 'close_without_continuity'
   relevancia?: RelevanciaTarea
+  siguiente?: {
+    titulo: string
+    asignadoId: string
+    fecha: string
+  }
 }
 
 export type ValidarPlazoInput = {

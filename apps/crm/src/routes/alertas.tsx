@@ -43,20 +43,22 @@ function AlertasPage() {
 
   const alerts = allAlerts.filter((item) => level === 'all' || item.level === level)
   const affectedCases = new Set(allAlerts.map((item) => item.caseId)).size
+  const noNextActionCount = allAlerts.filter((item) => item.source === 'next-action').length
   const criticalCount = allAlerts.filter((item) => item.level === 'critical').length
 
   return (
     <main className="mx-auto max-w-6xl space-y-5">
       <SectionHeader title="Alertas y control" />
       <p className="text-muted-foreground text-sm">
-        Cuenta avisos de expedientes por falta de actividad, plazos sin validar y tareas vencidas.
-        No incluye incidencias de Leads, documentos ni facturas; no sustituye el criterio del
-        equipo.
+        Avisos de expedientes sin siguiente acción, sin actividad, con plazos sin validar o con
+        tareas vencidas. No incluye incidencias de Leads, documentos ni facturas; no sustituye el
+        criterio del equipo.
       </p>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile label="Alertas activas" value={allAlerts.length} />
         <StatTile label="Críticas" value={criticalCount} tono="riesgo" />
         <StatTile label="Expedientes afectados" value={affectedCases} />
+        <StatTile label="Sin siguiente acción" value={noNextActionCount} />
       </div>
       <div className="flex flex-wrap gap-2" aria-label="Filtrar alertas">
         {(

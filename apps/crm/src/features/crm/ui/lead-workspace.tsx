@@ -58,9 +58,11 @@ import {
   useCompletarTarea,
   useCrearTarea,
   useTareasLead,
+  type CompletarTareaInput,
   type CrearTareaInput,
   type TareaPersistida,
 } from '@/features/tareas'
+import { TaskCompleteDialog } from '@/features/tareas/ui/task-complete-dialog'
 import { TaskDetailDialog } from '@/features/tareas/ui/task-detail-dialog'
 import { getSupabaseBrowserClient, type Json } from '@/shared/infrastructure/supabase'
 
@@ -855,18 +857,21 @@ export function LeadWorkspace({
           tasks={relatedTasks}
           pending={completeTask.isPending}
           memberNames={memberNames}
-          onComplete={(task) =>
-            completeTask
-              .mutateAsync({ task, resultado: 'Completada desde la ficha del Lead.' })
-              .then(() => toast.success('Tarea completada.'))
-              .catch((error: unknown) =>
-                toast.error(
-                  error instanceof Error && error.message
-                    ? error.message
-                    : 'No se pudo completar la tarea.',
-                ),
-              )
-          }
+          currentUserId={session.user?.id}
+          onComplete={async (input) => {
+            try {
+              await completeTask.mutateAsync(input)
+              toast.success('Tarea completada.')
+              return true
+            } catch (error) {
+              const message =
+                error && typeof error === 'object' && 'message' in error
+                  ? String(error.message)
+                  : ''
+              toast.error(message || 'No se pudo completar la tarea.')
+              return false
+            }
+          }}
           createDialog={
             <LeadTaskCreateDialog
               firmId={firmId}
@@ -1837,6 +1842,7 @@ export function LeadNoteDialog({
 export function LeadTasksTable({
   tasks,
   memberNames,
+  currentUserId,
   pending,
   loading,
   createDialog,
@@ -1844,12 +1850,14 @@ export function LeadTasksTable({
 }: {
   tasks: TareaPersistida[]
   memberNames: ReadonlyMap<string, string>
+  currentUserId?: string | undefined
   pending: boolean
   loading: boolean
   createDialog: ReactNode
-  onComplete: (task: TareaPersistida) => Promise<unknown>
+  onComplete: (input: CompletarTareaInput) => Promise<boolean>
 }) {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
+  const [completingTask, setCompletingTask] = useState<TareaPersistida | null>(null)
 
   return (
     <section aria-labelledby="lead-tasks-heading" className="space-y-4">
@@ -1939,13 +1947,13 @@ export function LeadTasksTable({
                       >
                         <Eye className="h-4 w-4" aria-hidden="true" /> Detalles
                       </Button>
-                      {task.estado !== 'Completada' ? (
+                      {task.estado !== 'Completada' && task.estado !== 'Cancelada' ? (
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
-                          disabled={pending}
-                          onClick={() => void onComplete(task)}
+                          disabled={pending || task.bloqueada}
+                          onClick={() => setCompletingTask(task)}
                         >
                           <Check className="h-4 w-4" aria-hidden="true" /> Completar
                         </Button>
@@ -1969,6 +1977,23 @@ export function LeadTasksTable({
         }}
         onOpenTask={setSelectedTaskId}
       />
+      {completingTask ? (
+        <TaskCompleteDialog
+          open
+          task={completingTask}
+          memberNames={memberNames}
+          currentUserId={currentUserId}
+          pending={pending}
+          onOpenChange={(open) => {
+            if (!open) setCompletingTask(null)
+          }}
+          onSubmit={(input) => {
+            void onComplete(input).then((saved) => {
+              if (saved) setCompletingTask(null)
+            })
+          }}
+        />
+      ) : null}
     </section>
   )
 }
