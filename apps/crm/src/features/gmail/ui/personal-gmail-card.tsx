@@ -3,7 +3,7 @@ import { ArrowUpRight, Mail, Paperclip, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 import { callPersonalGmail } from '../application/inbox'
 
@@ -14,13 +14,30 @@ const oauthMessages = {
   failed: 'No se ha podido conectar Gmail. Comprueba que has elegido tu cuenta del despacho.',
 } as const
 
-export function PersonalGmailCard({ firmId, userId }: { firmId: string; userId: string }) {
-  // Gating has no secrets; OAuth secrets and enablement are separate on the server.
-  if (import.meta.env['VITE_LEX_GMAIL_ENABLED'] !== 'true') return null
-  return <PersonalGmailInbox key={`${firmId}:${userId}`} firmId={firmId} userId={userId} />
+type PersonalGmailCardProps = {
+  firmId: string
+  userId: string
+  view?: 'inbox' | 'connection'
 }
 
-function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string }) {
+export function PersonalGmailCard({ firmId, userId, view = 'inbox' }: PersonalGmailCardProps) {
+  // Gating has no secrets; OAuth secrets and enablement are separate on the server.
+  if (import.meta.env['VITE_LEX_GMAIL_ENABLED'] !== 'true') return null
+  return (
+    <PersonalGmailContent
+      key={`${firmId}:${userId}:${view}`}
+      firmId={firmId}
+      userId={userId}
+      showInbox={view === 'inbox'}
+    />
+  )
+}
+
+function PersonalGmailContent({
+  firmId,
+  userId,
+  showInbox,
+}: Pick<PersonalGmailCardProps, 'firmId' | 'userId'> & { showInbox: boolean }) {
   const queryClient = useQueryClient()
   const queryKey = ['lex', 'gmail', 'preview', firmId, userId] as const
   const connectionKey = ['lex', 'gmail', 'connection', firmId, userId] as const
@@ -40,8 +57,9 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
     retry: false,
   })
   const connectionReady = connection.data?.state === 'connection-ready'
+  const readInbox = showInbox && connectionReady
   const inbox = useQuery({
-    enabled: connectionReady,
+    enabled: readInbox,
     queryKey,
     queryFn: ({ signal }) => callPersonalGmail(firmId, 'inbox', signal),
     staleTime: 90_000,
@@ -87,22 +105,33 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
     onError: () => setNotice('No se ha podido desconectar Gmail. Vuelve a intentarlo.'),
   })
 
-  const status = connectionReady ? inbox.data : connection.data
-  const loading = connection.isPending || (connectionReady && inbox.isPending)
+  const status = readInbox ? inbox.data : connection.data
+  const loading = connection.isPending || (readInbox && inbox.isPending)
   const canDisconnect = connectionReady || connection.data?.state === 'reconnect'
   function retry() {
-    if (connectionReady) void inbox.refetch()
+    if (readInbox) void inbox.refetch()
     else void connection.refetch()
   }
-  const canConnect = status?.state === 'not-connected' || status?.state === 'reconnect'
+  const canConnect =
+    status?.state === 'not-connected' ||
+    status?.state === 'reconnect' ||
+    (!showInbox && status?.state === 'connection-ready')
+  const reconnect = status?.state === 'reconnect' || status?.state === 'connection-ready'
   return (
-    <Card>
+    <Card className={showInbox ? undefined : 'border-border/80 shadow-sm'}>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Mail className="size-4" aria-hidden="true" />
-          Correo reciente
-        </CardTitle>
-        {status?.state === 'connected' ? (
+        <div>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Mail className={showInbox ? 'size-4' : 'text-primary size-4'} aria-hidden="true" />
+            {showInbox ? 'Correo reciente' : 'Gmail'}
+          </CardTitle>
+          {!showInbox ? (
+            <CardDescription className="mt-1">
+              Conexión personal y de solo lectura. Solo tú verás tus correos en Inicio.
+            </CardDescription>
+          ) : null}
+        </div>
+        {showInbox && status?.state === 'connected' ? (
           <Button
             type="button"
             size="sm"
@@ -119,31 +148,44 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
         {loading ? (
           <output className="text-muted-foreground block text-sm">Comprobando Gmail…</output>
         ) : null}
-        {canConnect ? (
+        {!showInbox && status?.state === 'connection-ready' ? (
+          <p className="text-muted-foreground text-sm break-words">
+            Conectado como {status.email}.
+          </p>
+        ) : null}
+        {canConnect && !confirmDisconnect ? (
           <div className="space-y-2">
-            <p className="text-muted-foreground text-sm">
-              {status?.state === 'reconnect'
-                ? 'Google necesita renovar el permiso de lectura.'
-                : 'Conecta tu correo corporativo. Solo tú verás esta bandeja.'}
-            </p>
+            {status?.state === 'reconnect' ? (
+              <p className="text-muted-foreground text-sm">
+                Google necesita renovar el permiso de lectura.
+              </p>
+            ) : status?.state === 'not-connected' ? (
+              <p className="text-muted-foreground text-sm">
+                {showInbox
+                  ? 'Conecta tu correo corporativo. Solo tú verás esta bandeja.'
+                  : 'Usa la misma cuenta del despacho con la que accedes a LEX.'}
+              </p>
+            ) : null}
             <Button
               type="button"
               size="sm"
               variant="outline"
-              disabled={begin.isPending || begin.data?.state === 'authorize'}
+              disabled={
+                begin.isPending || disconnect.isPending || begin.data?.state === 'authorize'
+              }
               onClick={() => {
                 setNotice('')
                 begin.mutate()
               }}
             >
-              {status?.state === 'reconnect' ? 'Reconectar Gmail' : 'Conectar Gmail'}
+              {reconnect ? 'Reconectar Gmail' : 'Conectar Gmail'}
             </Button>
           </div>
         ) : null}
         {status?.state === 'forbidden' ? (
           <p className="text-muted-foreground text-sm">Usa la cuenta autorizada del despacho.</p>
         ) : null}
-        {status?.state === 'unavailable' || connection.isError || inbox.isError ? (
+        {status?.state === 'unavailable' || connection.isError || (readInbox && inbox.isError) ? (
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-muted-foreground text-sm">No se ha podido consultar Gmail.</p>
             <Button
@@ -157,7 +199,7 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
             </Button>
           </div>
         ) : null}
-        {status?.state === 'connected' ? (
+        {showInbox && status?.state === 'connected' ? (
           <>
             {status.messages.length ? (
               <ul className="divide-border divide-y">
@@ -235,6 +277,7 @@ function PersonalGmailInbox({ firmId, userId }: { firmId: string; userId: string
               type="button"
               variant="ghost"
               size="sm"
+              disabled={begin.isPending || begin.data?.state === 'authorize'}
               onClick={() => setConfirmDisconnect(true)}
             >
               Desconectar Gmail

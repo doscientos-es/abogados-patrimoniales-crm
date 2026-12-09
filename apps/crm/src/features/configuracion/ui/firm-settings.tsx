@@ -12,6 +12,7 @@ import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import { requestPasswordReset, useActiveMembership, useAuthSession } from '@/features/auth'
 import { DocumentTypesCatalog } from '@/features/configuracion/ui/document-types-catalog'
 import { QuoteCatalogAdmin } from '@/features/crm/ui/quote-catalog-admin'
+import { PersonalGmailCard } from '@/features/gmail'
 import {
   getSupabaseBrowserClient,
   type FirmSettingsRow,
@@ -437,6 +438,9 @@ export function FirmSettings({
             actorRole={membership.data?.role ?? 'paralegal'}
             firmId={firmId ?? ''}
           />
+          {firmId && userId ? (
+            <PersonalGmailCard firmId={firmId} userId={userId} view="connection" />
+          ) : null}
         </div>
       ) : null}
 
