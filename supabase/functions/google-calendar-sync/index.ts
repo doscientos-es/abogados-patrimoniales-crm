@@ -18,13 +18,11 @@ Deno.serve(async (request) => {
   const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY')
   const firmId = env('GOOGLE_CALENDAR_FIRM_ID')
   const calendarId = env('GOOGLE_CALENDAR_ID')
-  const staffDomain = env('GOOGLE_CALENDAR_STAFF_DOMAIN').toLowerCase()
   if (
     !url ||
     !serviceKey ||
     !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(firmId) ||
-    !isDedicatedCalendar(calendarId) ||
-    !/^[a-z\d-]+(?:\.[a-z\d-]+)+$/.test(staffDomain)
+    !isDedicatedCalendar(calendarId)
   )
     return new Response(null, { status: 503 })
 
@@ -43,7 +41,7 @@ Deno.serve(async (request) => {
     if (!authorized) return new Response(null, { status: 401 })
     const { data, error } = await client.rpc('crm_claim_google_calendar_jobs', {
       target_firm: firmId,
-      staff_domain: staffDomain,
+      staff_domain: null,
     })
     if (error || !Array.isArray(data)) return new Response(null, { status: 503 })
     const jobs = data as CalendarJob[]
@@ -68,7 +66,6 @@ Deno.serve(async (request) => {
             {
               calendarId,
               accessToken: token,
-              staffDomain,
               crmBaseUrl: env('CRM_PUBLIC_URL') || undefined,
             },
           )

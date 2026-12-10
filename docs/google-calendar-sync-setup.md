@@ -1,6 +1,6 @@
 # Google Calendar · Citas del despacho
 
-El CRM crea un evento privado al confirmar la fecha y hora de una cita. El evento incluye el título de la cita, los nombres del responsable y del equipo, y enlaces a la cita y a sus fichas de lead o expediente. El título puede contener datos introducidos por el equipo; no se envían notas ni el contenido del expediente. Google invita a los asistentes del despacho con una cuenta activa y un correo corporativo verificado en el CRM. Preparar una cita no envía invitaciones; reprogramarla o cancelarla desde el CRM actualiza o retira el evento. Los cambios que se hagan en Google no se importan al CRM.
+El CRM crea un evento privado al confirmar la fecha y hora de una cita. El evento incluye el título de la cita, los nombres del responsable y del equipo, y enlaces a la cita y a sus fichas de lead o expediente. El título puede contener datos introducidos por el equipo; no se envían notas ni el contenido del expediente. Google invita a los asistentes del despacho con una cuenta activa y un correo verificado en el CRM, sin restricción de dominio. No se invita automáticamente a clientes ni contactos. Preparar una cita no envía invitaciones; reprogramarla o cancelarla desde el CRM actualiza o retira el evento. Los cambios que se hagan en Google no se importan al CRM. Las citas ya terminadas no se vuelven a invitar.
 
 ## 1. Google: crear un calendario y autorizar el acceso
 
@@ -15,13 +15,12 @@ No copiar secretos a Git, tickets, chat ni comandos. Introducirlos directamente 
 
 Verificar el proyecto Supabase enlazado para **Nuestro** antes de hacer cambios. En **Edge Functions → Secrets**, crear:
 
-| Nombre                              | Valor                                                           |
-| ----------------------------------- | --------------------------------------------------------------- |
-| `GOOGLE_CALENDAR_REFRESH_TOKEN`     | Token offline autorizado por la cuenta propietaria              |
-| `GOOGLE_CALENDAR_ID`                | ID de `LEX · Citas`                                             |
-| `GOOGLE_CALENDAR_FIRM_ID`           | UUID exacto del despacho (`crm_firms.id`)                       |
-| `GOOGLE_CALENDAR_STAFF_DOMAIN`      | Dominio corporativo exacto, sin `@`; no usar un dominio público |
-| `CRM_GOOGLE_CALENDAR_WORKER_SECRET` | Secreto aleatorio y exclusivo, de 32 a 256 caracteres ASCII     |
+| Nombre                              | Valor                                                       |
+| ----------------------------------- | ----------------------------------------------------------- |
+| `GOOGLE_CALENDAR_REFRESH_TOKEN`     | Token offline autorizado por la cuenta propietaria          |
+| `GOOGLE_CALENDAR_ID`                | ID de `LEX · Citas`                                         |
+| `GOOGLE_CALENDAR_FIRM_ID`           | UUID exacto del despacho (`crm_firms.id`)                   |
+| `CRM_GOOGLE_CALENDAR_WORKER_SECRET` | Secreto aleatorio y exclusivo, de 32 a 256 caracteres ASCII |
 
 Si Calendar usa el mismo cliente OAuth de Drive, la función reutiliza `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`. Para usar un cliente OAuth distinto, configurar juntos `GOOGLE_CALENDAR_CLIENT_ID` y `GOOGLE_CALENDAR_CLIENT_SECRET`; ambos tienen prioridad sobre los de Drive.
 
@@ -37,11 +36,11 @@ Abrir **CRM → Configuración → Conexiones → Google Calendar** como adminis
 
 Como alternativa administrativa, las entradas de Vault son `crm_google_calendar_worker_url` y `crm_google_calendar_worker_secret`. La primera es la URL HTTPS de `google-calendar-sync`; la segunda es un secreto aleatorio independiente que solo utiliza la base de datos para emitir y verificar credenciales de un solo uso. Al activar desde el CRM se establece a partir de `CRM_GOOGLE_CALENDAR_WORKER_SECRET`; también puede generarse directamente en la base de datos sin mostrarlo. No copiarlas a tickets ni chat. El trabajo de Cron también debe activarse explícitamente.
 
-Al confirmar, modificar o cancelar una cita, la base de datos solicita la sincronización después de guardar los cambios. Cron revisa la cola cada minuto como respaldo para reintentar errores. La migración encola también las citas futuras ya confirmadas, así que al activar la sincronización se pueden enviar invitaciones de citas existentes. Para pausar los nuevos envíos inmediatos y los reintentos, desactivar **`crm-google-calendar-sync`** en Supabase Cron; los cambios del CRM seguirán quedando en cola. Una llamada que ya esté en curso podría terminar después de la pausa. Evitar cambiar el ID del calendario después de empezar a sincronizar: cambiarlo no retira los eventos del calendario anterior.
+Al confirmar, modificar o cancelar una cita, la base de datos solicita la sincronización después de guardar los cambios. Cron revisa la cola cada 15 minutos como respaldo para reintentar errores. La migración encola también las citas futuras ya confirmadas, así que al activar la sincronización se pueden enviar invitaciones de citas existentes. Para pausar los nuevos envíos inmediatos y los reintentos, desactivar **`crm-google-calendar-sync`** en Supabase Cron; los cambios del CRM seguirán quedando en cola. Una llamada que ya esté en curso podría terminar después de la pausa. Evitar cambiar el ID del calendario después de empezar a sincronizar: cambiarlo no retira los eventos del calendario anterior.
 
 ## 3. Prueba de puesta en marcha
 
-1. Confirmar una cita de prueba con uno o dos asistentes cuyo correo verificado del CRM coincida con su cuenta corporativa de Google. Comprobar el evento en `LEX · Citas` y la invitación en el correo de cada asistente.
+1. Confirmar una cita de prueba con dos miembros activos cuyo correo verificado pertenezca a dominios distintos. Comprobar el evento en `LEX · Citas` y la invitación en el correo de cada asistente.
 2. **Comprueba la agenda personal:** Google decide si muestra la cita automáticamente según **Añadir invitaciones a mi calendario**. Si no se muestra, aceptar la invitación o añadir la cuenta de integración como remitente conocido. No hace falta conectar cada cuenta al CRM.
 3. Reprogramar, reconfirmar y luego cancelar desde el CRM. Comprobar que no quedan duplicados y que Google notifica los cambios. Para evitar duplicados, no guardar también la misma cita con el botón manual de Google Calendar del CRM.
-4. Si no se crea el evento, revisar el historial de Cron y `crm_google_calendar_jobs`: `last_error = 'google_auth'` indica que hay que revisar el OAuth; `calendar_request` apunta al calendario, sus permisos o una petición rechazada; `staff_email` indica que falta un correo verificado en el dominio configurado. Si el evento existe pero alguien no recibe invitación, revisar primero su cuenta activa, su correo verificado, el dominio y la configuración de invitaciones de Google.
+4. Si no se crea el evento, revisar el historial de Cron y `crm_google_calendar_jobs`: `last_error = 'google_auth'` indica que hay que revisar el OAuth; `calendar_request` apunta al calendario, sus permisos o una petición rechazada; `staff_email` indica que algún asistente asignado no tiene una cuenta activa del despacho con un correo válido y verificado. Si el evento existe pero alguien no recibe invitación, revisar primero su cuenta activa, su correo verificado y la configuración de invitaciones de Google.
