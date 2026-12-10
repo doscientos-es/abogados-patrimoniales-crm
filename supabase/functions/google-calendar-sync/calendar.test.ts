@@ -6,7 +6,6 @@ import { synchronizeCalendarJob, type CalendarJob } from './calendar.ts'
 const config = {
   calendarId: 'firm-calendar@group.calendar.google.com',
   accessToken: 'mock',
-  staffDomain: 'despacho.example',
 }
 const job: CalendarJob = {
   id: '10000000-0000-4000-8000-000000000001',
@@ -15,7 +14,7 @@ const job: CalendarJob = {
   ends_at: '2026-12-01T11:00:00+01:00',
   revision: 1,
   lease_id: 'test-lease',
-  emails: ['HELENA@despacho.example', 'helena@despacho.example', 'external@example.com'],
+  emails: ['HELENA@despacho.example', 'helena@despacho.example', 'incorrect-email'],
   staff_count: 1,
   details: {
     task_id: '20000000-0000-4000-8000-000000000002',
@@ -88,7 +87,7 @@ test('a retry with an already synchronized event sends no new invitation', async
   )
 })
 
-test('rescheduling replaces the guest list and preserves responses of guests who remain', async () => {
+test('rescheduling allows another domain and preserves responses of guests who remain', async () => {
   const { calls, fetcher } = mockGoogle(
     Response.json({
       ...event,
@@ -99,7 +98,7 @@ test('rescheduling replaces the guest list and preserves responses of guests who
   await synchronizeCalendarJob(
     {
       ...job,
-      emails: [...job.emails, 'new@despacho.example'],
+      emails: [...job.emails, 'new@other.example'],
       ends_at: '2026-12-01T12:00:00+01:00',
     },
     config,
@@ -119,7 +118,7 @@ test('rescheduling replaces the guest list and preserves responses of guests who
     guestsCanSeeOtherGuests: false,
     start: event.start,
     end: { dateTime: '2026-12-01T11:00:00.000Z', timeZone: 'Europe/Madrid' },
-    attendees: [...event.attendees, { email: 'new@despacho.example' }],
+    attendees: [...event.attendees, { email: 'new@other.example' }],
     extendedProperties: event.extendedProperties,
   })
 })

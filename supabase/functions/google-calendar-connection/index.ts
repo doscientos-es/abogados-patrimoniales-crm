@@ -46,12 +46,10 @@ Deno.serve(async (req) => {
       return response({ error: 'Forbidden' }, 403)
 
     const calendarId = env('GOOGLE_CALENDAR_ID')
-    const staffDomain = env('GOOGLE_CALENDAR_STAFF_DOMAIN').toLowerCase()
     const workerSecret = env('CRM_GOOGLE_CALENDAR_WORKER_SECRET')
     if (
       firmId !== env('GOOGLE_CALENDAR_FIRM_ID') ||
       !isDedicatedCalendar(calendarId) ||
-      !/^[a-z\d-]+(?:\.[a-z\d-]+)+$/.test(staffDomain) ||
       workerSecret.length < 32 ||
       workerSecret.length > 256
     )

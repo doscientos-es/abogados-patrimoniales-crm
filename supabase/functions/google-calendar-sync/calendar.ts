@@ -41,7 +41,6 @@ type RemoteEvent = {
 type CalendarConfig = {
   calendarId: string
   accessToken: string
-  staffDomain: string
   crmBaseUrl?: string
 }
 
@@ -55,12 +54,9 @@ export function isDedicatedCalendar(calendarId: string) {
   return /^[^@/\s]+@group\.calendar\.google\.com$/i.test(calendarId)
 }
 
-function corporateEmails(emails: string[], staffDomain: string) {
+function verifiedStaffEmails(emails: string[]) {
   return [...new Set(emails.map((email) => email.trim().toLowerCase()))]
-    .filter((email) => {
-      const parts = email.split('@')
-      return parts.length === 2 && /^[^\s]+$/.test(parts[0] ?? '') && parts[1] === staffDomain
-    })
+    .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     .sort()
 }
 
@@ -109,7 +105,7 @@ function eventFields(job: CalendarJob, config: CalendarConfig, previous: Attende
   const responses = new Map(
     previous.map((attendee) => [attendee.email.toLowerCase(), attendee.responseStatus]),
   )
-  const attendees = corporateEmails(job.emails, config.staffDomain).map((email) => {
+  const attendees = verifiedStaffEmails(job.emails).map((email) => {
     const responseStatus = responses.get(email)
     return responseStatus ? { email, responseStatus } : { email }
   })
