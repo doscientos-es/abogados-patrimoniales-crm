@@ -12,8 +12,9 @@ declare
   actor uuid := gen_random_uuid(); other_actor uuid := gen_random_uuid();
   firm uuid := gen_random_uuid(); other_firm uuid := gen_random_uuid();
   contact uuid := gen_random_uuid(); other_contact uuid := gen_random_uuid();
-  own_case uuid := gen_random_uuid(); hidden_case uuid := gen_random_uuid();
+  own_case uuid := gen_random_uuid(); hidden_case uuid := gen_random_uuid(); foreign_case uuid := gen_random_uuid();
   lead uuid := gen_random_uuid(); foreign_lead uuid := gen_random_uuid();
+  visible_doc uuid := gen_random_uuid(); restricted_doc uuid := gen_random_uuid(); hidden_doc uuid := gen_random_uuid();
   key_result jsonb; token text; scoped_token text; result jsonb;
   saved_claims text; saved_sub text;
 begin
@@ -29,11 +30,12 @@ begin
     values(lead, firm, contact, 'MCP lead'), (foreign_lead, other_firm, other_contact, 'Foreign lead');
   insert into public.crm_cases(id, firm_id, primary_contact_id, case_number, title, nature, assigned_to)
     values(own_case, firm, contact, 901, 'Assigned case', 'extrajudicial', actor),
-      (hidden_case, firm, contact, 902, 'Unassigned case', 'extrajudicial', other_actor);
-  insert into public.crm_case_documents(firm_id, case_id, name, original_name, storage_path, mime_type, size_bytes, confidentiality, content_status)
-    values(firm, own_case, 'Visible', 'Visible.pdf', firm::text || '/fixture-visible', 'application/pdf', 10, 'normal', 'validated'),
-      (firm, own_case, 'Restricted', 'Restricted.pdf', firm::text || '/fixture-restricted', 'application/pdf', 10, 'restricted', 'validated'),
-      (firm, hidden_case, 'Hidden', 'Hidden.pdf', firm::text || '/fixture-hidden', 'application/pdf', 10, 'normal', 'validated');
+      (hidden_case, firm, contact, 902, 'Unassigned case', 'extrajudicial', other_actor),
+      (foreign_case, other_firm, other_contact, 903, 'Other firm case', 'extrajudicial', other_actor);
+  insert into public.crm_case_documents(id, logical_document_id, firm_id, case_id, name, original_name, storage_path, mime_type, size_bytes, confidentiality, content_status)
+    values(visible_doc, visible_doc, firm, own_case, 'Visible', 'Visible.pdf', firm::text || '/fixture-visible', 'application/pdf', 10, 'normal', 'validated'),
+      (restricted_doc, restricted_doc, firm, own_case, 'Restricted', 'Restricted.pdf', firm::text || '/fixture-restricted', 'application/pdf', 10, 'restricted', 'validated'),
+      (hidden_doc, hidden_doc, firm, hidden_case, 'Hidden', 'Hidden.pdf', firm::text || '/fixture-hidden', 'application/pdf', 10, 'normal', 'validated');
 
   perform set_config('request.jwt.claims', jsonb_build_object('sub', actor, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', actor::text, true);
@@ -65,6 +67,8 @@ begin
   perform pg_temp.assert_mcp(jsonb_array_length(result#>'{data,items}') = 1 and result#>>'{data,items,0,id}' = own_case::text, 'case assignment enforced');
   result := public.crm_mcp_read(token, 'lex_get_case', jsonb_build_object('id', hidden_case));
   perform pg_temp.assert_mcp(result#>'{data,record}' = 'null'::jsonb, 'unassigned case is invisible');
+  result := public.crm_mcp_read(token, 'lex_get_case', jsonb_build_object('id', foreign_case));
+  perform pg_temp.assert_mcp(result#>'{data,record}' = 'null'::jsonb, 'other firm case is invisible');
   result := public.crm_mcp_read(token, 'lex_list_case_documents', jsonb_build_object('caseId', own_case));
   perform pg_temp.assert_mcp(jsonb_array_length(result#>'{data,items}') = 1, 'document confidentiality enforced');
   perform pg_temp.assert_mcp(not (result::text like '%storage_path%') and not (result::text like '%fixture-visible%'), 'storage paths not exposed');
@@ -77,6 +81,16 @@ begin
   perform pg_temp.assert_mcp(public.crm_mcp_read(token, 'lex_search_leads', '{"query":"%"}')#>'{data,items}' = '[]'::jsonb, 'wildcards are literal');
   perform pg_temp.assert_mcp(public.crm_mcp_read(token, 'delete from crm_contacts')->>'error' = 'forbidden', 'arbitrary SQL rejected');
   perform pg_temp.assert_mcp(public.crm_mcp_read('invalid', 'lex_whoami')->>'error' = 'unauthorized', 'invalid credential rejected');
+
+  -- As the fixture owner, remove access while leaving the same key active.
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', other_actor, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', other_actor::text, true);
+  update public.crm_cases set assigned_to = other_actor where id = own_case;
+  perform set_config('request.jwt.claims', saved_claims, true);
+  perform set_config('request.jwt.claim.sub', saved_sub, true);
+  perform pg_temp.assert_mcp(public.crm_mcp_read(token, 'lex_whoami')->>'ok' = 'true', 'the key remains active after unassignment');
+  result := public.crm_mcp_read(token, 'lex_get_case', jsonb_build_object('id', own_case));
+  perform pg_temp.assert_mcp(result#>'{data,record}' = 'null'::jsonb, 'unassignment denies the case immediately');
 
   update public.crm_firm_members set status = 'disabled' where firm_id = firm and user_id = actor;
   perform pg_temp.assert_mcp(public.crm_mcp_read(token, 'lex_whoami')->>'error' = 'unauthorized', 'disabled member blocked immediately');

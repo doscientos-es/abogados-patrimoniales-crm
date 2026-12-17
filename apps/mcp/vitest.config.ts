@@ -7,5 +7,6 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     pool: 'forks',
     testTimeout: 5000,
+    server: { deps: { inline: ['@cloudflare/workers-oauth-provider'] } },
   },
 })

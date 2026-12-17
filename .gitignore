@@ -39,3 +39,6 @@ dist-ssr
 
 # Local test reports
 /apps/crm/notification-test-results.json
+
+# Private LEX chat pilot deployment configuration
+apps/mcp/wrangler.oauth.local.jsonc

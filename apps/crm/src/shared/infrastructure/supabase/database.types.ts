@@ -1032,6 +1032,10 @@ export type Database = {
         }
         Returns: InvoiceRow
       }
+      crm_mcp_oauth_revoke: {
+        Args: { p_firm_id: string; p_user_id?: string }
+        Returns: boolean
+      }
       crm_global_search: {
         Args: { target_firm_id: string; search_term: string }
         Returns: {

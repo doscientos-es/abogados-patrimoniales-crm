@@ -46,6 +46,24 @@ describe('cabeceras de seguridad', () => {
     expect(builtPolicy).toContain('upgrade-insecure-requests')
   })
 
+  it('limita el origen OAuth exacto solo al consentimiento de ChatGPT', async () => {
+    vi.stubEnv('VITE_LEX_MCP_ORIGIN', 'https://mcp.lex.example')
+    const read = (path: string) =>
+      server.fetch(new Request('https://lex.example' + path), null, null)
+    const consent = await read('/conexion-chatgpt')
+    expect(consent.headers.get('content-security-policy')).toContain(' https://mcp.lex.example')
+    expect(consent.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
+    expect(consent.headers.get('referrer-policy')).toBe('no-referrer')
+    expect(consent.headers.get('cache-control')).toBe('private, no-store')
+    expect((await read('/')).headers.get('content-security-policy')).not.toContain(
+      'mcp.lex.example',
+    )
+    vi.stubEnv('VITE_LEX_MCP_ORIGIN', 'https://mcp.lex.example/here')
+    expect((await read('/conexion-chatgpt')).headers.get('content-security-policy')).not.toContain(
+      'mcp.lex.example',
+    )
+  })
+
   it('no abre la política de red a un gateway HTTP que no sea local', async () => {
     vi.stubEnv('DEV', true)
     vi.stubEnv('VITE_SUPABASE_URL', 'http://192.168.1.2:54321')
