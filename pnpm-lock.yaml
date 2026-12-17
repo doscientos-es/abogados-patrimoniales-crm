@@ -168,6 +168,8 @@ importers:
         specifier: 5.0.0
         version: 5.0.0(@types/node@22.20.1)(jsdom@30.0.1)(vite@8.2.6(@types/node@22.20.1)(jiti@2.7.0))
 
+  apps/mcp-gateway: {}
+
 packages:
 
   '@asamuzakjp/css-color@6.0.7':

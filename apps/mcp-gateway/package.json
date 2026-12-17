@@ -1,0 +1,6 @@
+{
+  "name": "@lex/mcp-gateway",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" }
+}
