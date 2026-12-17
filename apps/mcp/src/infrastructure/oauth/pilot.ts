@@ -186,7 +186,8 @@ export function rpcRequest(config: PilotConfig, rpc: string, args: object, beare
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(args),
-    redirect: 'error',
+    // Manual redirects work on the deployed Worker compatibility date; callers reject non-2xx.
+    redirect: 'manual',
     cache: 'no-store',
     signal: AbortSignal.timeout(8_000),
   })
@@ -197,7 +198,8 @@ export async function createGrant(config: PilotConfig, firmId: string, accessTok
   if (firmId !== config.firmId) return null
   const user = await fetch(config.db + '/auth/v1/user', {
     headers: { apikey: config.publicKey, Authorization: 'Bearer ' + accessToken },
-    redirect: 'error',
+    // Manual redirects work on the deployed Worker compatibility date; callers reject non-2xx.
+    redirect: 'manual',
     cache: 'no-store',
     signal: AbortSignal.timeout(8_000),
   })
