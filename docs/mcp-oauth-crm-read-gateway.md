@@ -4,13 +4,13 @@ This migration only introduces scope persistence and a database gateway with **n
 
 ## Read operations
 
-| Operation | Exact required consent | Database visibility |
-| --- | --- | --- |
-| lex_search_leads, lex_get_lead | leads:read | Active firm membership; non-archived leads only |
-| lex_search_contacts, lex_get_contact | contacts:read | Active firm membership; non-archived contacts only; email and phone on detail only |
-| lex_search_cases, lex_get_case | cases:read | Active firm membership and current assignment/author/admin rules in crm_can_access_case |
-| lex_list_linked_documents for case or task | cases:read + documents:read | Current case ACL and crm_can_read_case_document; task links must be recorded explicitly and match the case and firm |
-| lex_list_linked_documents for contact | contacts:read + documents:read | Active owner, admin or lawyer; contact and document must belong to the same firm |
+| Operation                                  | Exact required consent         | Database visibility                                                                                                 |
+| ------------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| lex_search_leads, lex_get_lead             | leads:read                     | Active firm membership; non-archived leads only                                                                     |
+| lex_search_contacts, lex_get_contact       | contacts:read                  | Active firm membership; non-archived contacts only; email and phone on detail only                                  |
+| lex_search_cases, lex_get_case             | cases:read                     | Active firm membership and current assignment/author/admin rules in crm_can_access_case                             |
+| lex_list_linked_documents for case or task | cases:read + documents:read    | Current case ACL and crm_can_read_case_document; task links must be recorded explicitly and match the case and firm |
+| lex_list_linked_documents for contact      | contacts:read + documents:read | Active owner, admin or lawyer; contact and document must belong to the same firm                                    |
 
 Documents are metadata only. File names, raw contents, storage paths, signed URLs, fiscal/bank fields, notes and narrative are outside this increment. LEX has no validated direct lead-document association here: the gateway rejects subject lead rather than guessing from the contact, draft or case. Search uses literal matching, scoped to the credential's firm. Caller-supplied firm or user IDs are not accepted. The identifier and record version can support an edit preview later; this function never mutates CRM records.
 
