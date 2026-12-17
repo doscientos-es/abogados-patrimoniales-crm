@@ -134,6 +134,8 @@ function setup(signedClient = false) {
       })
     }
     if (url.origin !== db) throw new Error('Unmocked network request')
+    // Cloudflare before 2026-12-22 rejects redirect: 'error' before making the request.
+    expect(request.redirect).toBe('manual')
     if (url.pathname === '/auth/v1/user') {
       return request.headers.get('authorization') === 'Bearer ' + upstream
         ? Response.json({ id: actor })
