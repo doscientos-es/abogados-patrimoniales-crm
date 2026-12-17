@@ -323,6 +323,58 @@ afterEach(() => {
 })
 
 describe('LEX private ChatGPT OAuth pilot', () => {
+  it('keeps canonical metadata and token requests behind the authenticated gateway', async () => {
+    const { env, ctx, mockFetch } = setup()
+    const upstream = 'https://worker.example'
+    const gate = 'f'.repeat(64)
+    const proxiable = {
+      ...env,
+      LEX_OAUTH_GATEWAY_ORIGIN: upstream,
+      LEX_OAUTH_GATEWAY_SECRET: gate,
+    }
+    const resource = '/.well-known/oauth-protected-resource/mcp'
+    const call = (origin: string, value?: string) =>
+      worker.fetch(
+        new Request(origin + resource, {
+          headers: value ? { 'X-Lex-Gateway-Secret': value } : {},
+        }),
+        proxiable,
+        ctx,
+      )
+    expect((await call(upstream)).status).toBe(404)
+    expect((await call(upstream, 'a'.repeat(64))).status).toBe(404)
+    expect((await call(mcp, gate)).status).toBe(404)
+    expect(await (await call(upstream, gate)).json()).toMatchObject({
+      resource: mcp + '/mcp',
+      authorization_servers: [mcp],
+    })
+    expect(
+      await (
+        await worker.fetch(
+          new Request(upstream + '/.well-known/oauth-authorization-server', {
+            headers: { 'X-Lex-Gateway-Secret': gate },
+          }),
+          proxiable,
+          ctx,
+        )
+      ).json(),
+    ).toMatchObject({ issuer: mcp, token_endpoint: mcp + '/token' })
+    const tokenFailure = await worker.fetch(
+      new Request(upstream + '/token', {
+        method: 'POST',
+        headers: {
+          'X-Lex-Gateway-Secret': gate,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: 'grant_type=unauthorized_fixture',
+      }),
+      proxiable,
+      ctx,
+    )
+    expect(tokenFailure.status).toBe(401)
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
+
   it('is disabled by default; anonymous tool discovery reads no LEX data', async () => {
     const { env, ctx, rpc, request, mockFetch } = setup()
     const off = await worker.fetch(

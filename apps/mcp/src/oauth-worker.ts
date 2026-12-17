@@ -1,3 +1,5 @@
+import { timingSafeEqual } from 'node:crypto'
+
 import OAuthProvider, {
   GrantType,
   OAuthError,
@@ -39,6 +41,8 @@ import { createMcpHttpHandler } from './infrastructure/server/http-handler.ts'
 
 type Env = PilotEnv & {
   OAUTH_PROVIDER?: OAuthHelpers
+  LEX_OAUTH_GATEWAY_ORIGIN?: string
+  LEX_OAUTH_GATEWAY_SECRET?: string
   OAUTH_KV: unknown
   MCP_RATE_LIMITER: { limit: (options: { key: string }) => Promise<{ success: boolean }> }
 }
@@ -225,8 +229,33 @@ type Context = Parameters<OAuthProvider<Env>['fetch']>[2]
 export default {
   async fetch(request: Request, env: Env, ctx: Context) {
     const config = readConfig(env)
+    if (!config) return json({ error: 'not_found' }, 404)
+    const incoming = new URL(request.url)
+    const gatewayOrigin = env.LEX_OAUTH_GATEWAY_ORIGIN
+    const gatewaySecret = env.LEX_OAUTH_GATEWAY_SECRET
+    if (gatewayOrigin !== undefined || gatewaySecret !== undefined) {
+      const provided = request.headers.get('X-Lex-Gateway-Secret') ?? ''
+      if (
+        !gatewayOrigin ||
+        gatewayOrigin !== incoming.origin ||
+        gatewayOrigin === config.mcp ||
+        !gatewaySecret ||
+        !/^[0-9a-f]{64}$/.test(gatewaySecret) ||
+        !/^[0-9a-f]{64}$/.test(provided) ||
+        !timingSafeEqual(Buffer.from(provided), Buffer.from(gatewaySecret))
+      ) {
+        return json({ error: 'not_found' }, 404)
+      }
+      const headers = new Headers(request.headers)
+      headers.delete('X-Lex-Gateway-Secret')
+      const external = new URL(config.mcp)
+      external.pathname = incoming.pathname
+      external.search = incoming.search
+      request = new Request(external, new Request(request, { headers }))
+    } else if (incoming.origin !== config.mcp) {
+      return json({ error: 'not_found' }, 404)
+    }
     const url = new URL(request.url)
-    if (!config || url.origin !== config.mcp) return json({ error: 'not_found' }, 404)
     if (url.pathname === '/healthz' && request.method === 'GET') return json({ ok: true })
 
     try {
