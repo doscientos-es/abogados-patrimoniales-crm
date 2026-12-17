@@ -862,7 +862,7 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
     else if (documentId) void moveDocument(documentId, targetFolderId)
   }
   return (
-    <main className="mx-auto max-w-6xl space-y-4 p-6">
+    <main className="space-y-4">
       <output className="sr-only" aria-live="polite" aria-atomic="true">
         {statusMessage}
       </output>

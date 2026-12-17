@@ -219,7 +219,7 @@ export function NuevaOportunidadPage() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl space-y-5 p-6">
+    <main className="max-w-3xl space-y-5">
       <Link
         to="/oportunidades"
         search={{ vista: 'todas', abrir: '' }}

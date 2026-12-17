@@ -219,17 +219,37 @@ function CommandRow({
 export function GlobalSearchTrigger({
   onOpen,
   compact = false,
+  variant = 'sidebar',
 }: {
   onOpen: () => void
   compact?: boolean
+  variant?: 'sidebar' | 'header'
 }) {
+  if (variant === 'header')
+    return (
+      <Button
+        aria-label="Buscar en LEX"
+        aria-haspopup="dialog"
+        className="text-muted-foreground hover:text-foreground border-border bg-muted/40 hover:bg-muted h-9 w-full max-w-sm min-w-0 justify-start gap-2 rounded-lg border px-3 font-normal"
+        variant="ghost"
+        onClick={onOpen}
+      >
+        <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="flex-1 truncate text-left text-sm">
+          Buscar contactos, expedientes, tareas…
+        </span>
+        <kbd className="border-border bg-background text-muted-foreground hidden rounded border px-1.5 py-0.5 text-[10px] font-medium sm:inline">
+          Ctrl K
+        </kbd>
+      </Button>
+    )
   return (
     <span className="block w-full" title={compact ? 'Buscar en LEX' : undefined}>
       <Button
         aria-label="Buscar en LEX"
         aria-haspopup="dialog"
         className={cn(
-          'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-10 w-full min-w-0 gap-2 rounded-lg border border-white/10 bg-white/5 font-normal shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]',
+          'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-9 w-full min-w-0 gap-2 rounded-lg border border-white/10 bg-white/5 font-normal shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]',
           compact ? 'justify-center px-0' : 'justify-start px-3',
         )}
         variant="ghost"

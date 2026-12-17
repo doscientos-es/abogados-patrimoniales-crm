@@ -1,4 +1,13 @@
-import { CheckCircle2, FileText, LoaderCircle, Upload, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  FileText,
+  LoaderCircle,
+  Upload,
+  X,
+} from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -12,6 +21,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { CONTACT_DOCUMENT_MIME } from '@/features/contactos'
+import { cn } from '@/lib/utils'
 import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
 import { LexiaIcon } from '@/shared/ui/lexia'
 
@@ -59,8 +69,10 @@ export function ContactAIIntake({
   const proposalId = useId()
   const fileInput = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
+  const [step, setStep] = useState<'upload' | 'review'>('upload')
   const [attachDocuments, setAttachDocuments] = useState(true)
   const [processing, setProcessing] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const [fields, setFields] = useState<ExtractedField[]>([])
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [documents, setDocuments] = useState<File[]>([])
@@ -69,6 +81,7 @@ export function ContactAIIntake({
     if (!nextOpen && processing) return
     setOpen(nextOpen)
     if (!nextOpen) {
+      setStep('upload')
       setAttachDocuments(true)
       setFields([])
       setSelected(new Set())
@@ -90,6 +103,7 @@ export function ContactAIIntake({
       return
     }
     setProcessing(true)
+    let readCount = 0
     let nextFields = [...fields]
     for (const file of Array.from(files)) {
       const mime = mimeFor(file)
@@ -124,6 +138,7 @@ export function ContactAIIntake({
             ? file
             : new File([file], file.name, { type: mime, lastModified: file.lastModified })
         setDocuments((current) => [...current, document])
+        readCount += 1
         const extracted = (data?.fields ?? []).flatMap((item, index) => {
           if (
             typeof item.field !== 'string' ||
@@ -163,6 +178,7 @@ export function ContactAIIntake({
     }
     setProcessing(false)
     if (fileInput.current) fileInput.current.value = ''
+    if (readCount) setStep('review')
   }
 
   const toggleField = (field: ExtractedField) => {
@@ -197,48 +213,125 @@ export function ContactAIIntake({
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <Button type="button" className="gap-2">
-          <LexiaIcon /> Dar de alta con LEXIA
+        <Button type="button" size="lg" className="h-11 gap-2 rounded-lg px-5 text-base shadow-sm">
+          <LexiaIcon className="h-5 w-5" /> Dar de alta con LEXIA
         </Button>
       </DialogTrigger>
       <DialogContent
-        size="5xl"
-        className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92vw,68rem)]"
+        size="sm"
+        className={cn(
+          'flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0',
+          'sm:max-w-sm',
+        )}
       >
-        <DialogHeader className="shrink-0 border-b px-5 py-5 pr-12 text-left sm:px-7">
+        <DialogHeader className="shrink-0 space-y-3 border-b px-5 py-4 pr-12 text-left">
           <DialogTitle className="text-base font-semibold tracking-normal normal-case">
             Datos del contacto
           </DialogTitle>
+          <ol className="flex items-center gap-2 text-xs" aria-label="Pasos">
+            {(
+              [
+                ['upload', 'Subir documento'],
+                ['review', 'Comprobar datos'],
+              ] as const
+            ).map(([key, label], index) => {
+              const current = step === key
+              const done = step === 'review' && key === 'upload'
+              return (
+                <li
+                  key={key}
+                  className="flex items-center gap-2"
+                  aria-current={current ? 'step' : undefined}
+                >
+                  {index > 0 ? <span className="bg-border h-px w-6" aria-hidden="true" /> : null}
+                  <span
+                    className={cn(
+                      'flex size-5 items-center justify-center rounded-full text-[11px] font-semibold',
+                      current
+                        ? 'bg-primary text-primary-foreground'
+                        : done
+                          ? 'bg-success/15 text-success'
+                          : 'bg-muted text-muted-foreground',
+                    )}
+                  >
+                    {done ? <Check className="size-3" aria-hidden="true" /> : index + 1}
+                  </span>
+                  <span
+                    className={cn(
+                      current ? 'text-foreground font-medium' : 'text-muted-foreground',
+                    )}
+                  >
+                    {label}
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
         </DialogHeader>
 
-        <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <section className="space-y-5 p-5 sm:p-7 md:border-r" aria-label="Carga de documentos">
-            <div className="flex items-center gap-3">
-              <span className="bg-muted text-muted-foreground flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
-                1
+        <input
+          ref={fileInput}
+          aria-label="Seleccionar documentos PDF o imágenes"
+          type="file"
+          accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
+          multiple
+          className="sr-only"
+          onChange={(event) => void readFiles(event.currentTarget.files)}
+        />
+
+        {step === 'upload' ? (
+          <section
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5"
+            aria-label="Carga de documentos"
+          >
+            <div
+              className={cn(
+                'flex flex-col items-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors',
+                dragging ? 'border-primary bg-primary/5' : 'bg-muted/30 border-border',
+              )}
+              aria-live="polite"
+              data-testid="lexia-dropzone"
+              onDragEnter={(event) => {
+                event.preventDefault()
+                if (!processing) setDragging(true)
+              }}
+              onDragOver={(event) => {
+                event.preventDefault()
+                event.dataTransfer.dropEffect = processing ? 'none' : 'copy'
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+                  setDragging(false)
+              }}
+              onDrop={(event) => {
+                event.preventDefault()
+                setDragging(false)
+                if (!processing) void readFiles(event.dataTransfer.files)
+              }}
+            >
+              <span className="bg-background text-primary mb-3 flex h-11 w-11 items-center justify-center rounded-xl border shadow-sm">
+                {processing ? (
+                  <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Upload className="h-5 w-5" aria-hidden="true" />
+                )}
               </span>
-              <h3 className="text-sm font-semibold">Añade la documentación</h3>
-            </div>
-            <input
-              ref={fileInput}
-              aria-label="Seleccionar documentos PDF o imágenes"
-              type="file"
-              accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
-              multiple
-              className="sr-only"
-              onChange={(event) => void readFiles(event.currentTarget.files)}
-            />
-            <div className="bg-muted/30 flex flex-col items-center rounded-2xl border border-dashed px-5 py-7 text-center sm:py-9">
-              <span className="bg-background text-primary mb-4 flex h-12 w-12 items-center justify-center rounded-xl border shadow-sm">
-                <Upload className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <p className="text-sm font-semibold">Selecciona tus archivos</p>
-              <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
-                PDF, JPG, PNG o WEBP · hasta 4 MB por archivo
+              <p className="text-sm font-semibold">
+                {processing
+                  ? 'LEXIA está leyendo los documentos…'
+                  : dragging
+                    ? 'Suelta el archivo aquí'
+                    : 'Sube una imagen o PDF del documento'}
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+                {processing
+                  ? 'Esto puede tardar unos segundos.'
+                  : 'Arrastra aquí el DNI, NIE o escritura, o selecciónalo · PDF, JPG, PNG o WEBP · hasta 4 MB'}
               </p>
               <Button
                 type="button"
-                className="mt-5"
+                size="sm"
+                className="mt-4"
                 disabled={processing}
                 onClick={() => fileInput.current?.click()}
               >
@@ -249,81 +342,38 @@ export function ContactAIIntake({
                 )}
                 {processing ? 'Leyendo documentos…' : 'Añadir PDF o imagen'}
               </Button>
-              <p className="text-muted-foreground mt-3 text-xs">Hasta 5 archivos por selección</p>
             </div>
 
-            {documents.length ? (
-              <div className="space-y-2" aria-label="Documentos procesados">
-                <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-                  Documentos leídos · {documents.length}
-                </p>
-                <ul className="space-y-2">
-                  {documents.map((document, index) => (
-                    <li
-                      key={`${document.name}-${index}`}
-                      className="bg-muted/30 flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
-                    >
-                      <FileText
-                        className="text-muted-foreground h-4 w-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span className="min-w-0 flex-1 truncate" title={document.name}>
-                        {document.name}
-                      </span>
-                      <CheckCircle2
-                        className="text-primary h-4 w-4 shrink-0"
-                        aria-label="Lectura completada"
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            <div className="bg-muted/30 rounded-xl border p-3">
-              <label className="flex cursor-pointer items-start gap-3 text-sm font-medium">
-                <input
-                  type="checkbox"
-                  checked={attachDocuments}
-                  onChange={(event) => setAttachDocuments(event.target.checked)}
-                  className="accent-primary mt-0.5 h-4 w-4 shrink-0"
-                />
-                <span>Adjuntar los documentos a la ficha</span>
-              </label>
-              <p className="text-muted-foreground mt-1 pl-7 text-xs leading-relaxed">
-                Se guardarán al crear el contacto. Solo PDF, JPG o PNG; WEBP es solo para lectura.
-              </p>
-            </div>
+            {documents.length ? <DocumentList documents={documents} /> : null}
+            <AttachDocumentsOption checked={attachDocuments} onChange={setAttachDocuments} />
           </section>
-
+        ) : (
           <section
             aria-label="Datos propuestos"
-            className="bg-muted/10 min-w-0 space-y-5 border-t p-5 sm:p-7 md:border-t-0"
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="bg-muted text-muted-foreground flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
-                  2
-                </span>
-                <h3 className="text-sm font-semibold">Revisa los datos</h3>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-muted-foreground text-sm">
+                Marca los datos que quieres trasladar a la ficha.
+              </p>
               <span
-                className="bg-background text-muted-foreground rounded-full border px-2.5 py-1 text-xs font-medium"
+                className="bg-background text-muted-foreground rounded-full border px-2.5 py-0.5 text-xs font-medium"
                 aria-live="polite"
               >
                 {selected.size} {selected.size === 1 ? 'seleccionado' : 'seleccionados'}
               </span>
             </div>
             {fields.length ? (
-              <div className="space-y-2" aria-label="Propuestas encontradas">
+              <div className="grid gap-2" aria-label="Propuestas encontradas">
                 {fields.map((field, index) => (
                   <div
                     key={field.id}
-                    className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 rounded-xl border p-3 text-sm transition-colors ${
+                    className={cn(
+                      'grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 rounded-lg border p-2.5 text-sm transition-colors',
                       selected.has(field.id)
                         ? 'border-primary/30 bg-primary/5'
-                        : 'bg-background hover:border-primary/30'
-                    }`}
+                        : 'bg-background hover:border-primary/30',
+                    )}
                   >
                     <label
                       className="contents"
@@ -336,29 +386,27 @@ export function ContactAIIntake({
                         onChange={() => toggleField(field)}
                         className="border-input accent-primary mt-0.5 h-4 w-4 rounded"
                       />
-                      <span className="min-w-0 cursor-pointer space-y-1">
+                      <span className="min-w-0 cursor-pointer">
                         <span
                           id={`${proposalId}-label-${index}`}
-                          className="text-muted-foreground block text-xs leading-snug font-medium"
+                          className="text-muted-foreground block text-xs font-medium"
                         >
                           {field.label}
                         </span>
                         <span
                           id={`${proposalId}-value-${index}`}
-                          className="text-foreground block text-base leading-snug font-semibold break-words"
+                          className="text-foreground block text-sm leading-snug font-semibold break-words"
                         >
                           {field.value}
                         </span>
-                        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                          {field.excerpt ? (
-                            <span className="text-muted-foreground min-w-0 text-xs leading-snug">
-                              «{field.excerpt}»
-                            </span>
-                          ) : null}
-                          <span className="text-muted-foreground inline-flex max-w-full min-w-0 items-center gap-1 text-[11px] leading-snug">
-                            <span className="shrink-0">Fuente:</span>
-                            <span className="truncate">{field.source}</span>
-                          </span>
+                        <span
+                          className="text-muted-foreground block truncate text-[11px]"
+                          title={
+                            field.excerpt ? `«${field.excerpt}» · ${field.source}` : field.source
+                          }
+                        >
+                          {field.excerpt ? `«${field.excerpt}» · ` : ''}
+                          {field.source}
                         </span>
                       </span>
                     </label>
@@ -373,63 +421,121 @@ export function ContactAIIntake({
                         )
                       }}
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 ))}
               </div>
             ) : (
               <div
-                className="bg-background flex min-h-52 flex-col items-center justify-center rounded-2xl border px-6 py-8 text-center"
+                className="bg-muted/20 flex flex-col items-center justify-center rounded-xl border px-6 py-8 text-center"
                 aria-live="polite"
               >
-                <span className="bg-primary/10 text-primary mb-4 flex h-12 w-12 items-center justify-center rounded-xl">
-                  {processing ? (
-                    <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <LexiaIcon className="h-5 w-5" />
-                  )}
-                </span>
-                <p className="text-sm font-semibold">
-                  {processing
-                    ? 'LEXIA está leyendo los documentos…'
-                    : documents.length
-                      ? 'No hay datos propuestos'
-                      : 'Todavía no hay datos'}
-                </p>
-                <p className="text-muted-foreground mt-1.5 max-w-sm text-sm leading-relaxed">
-                  {processing
-                    ? 'Esto puede tardar unos segundos.'
-                    : documents.length
-                      ? 'Puedes añadir otro documento o adjuntar los archivos leídos a la ficha.'
-                      : 'Cuando añadas un documento, verás aquí los datos que LEXIA encuentre.'}
+                <LexiaIcon className="text-primary mb-2 h-5 w-5" />
+                <p className="text-sm font-semibold">No hay datos propuestos</p>
+                <p className="text-muted-foreground mt-1 max-w-sm text-xs leading-relaxed">
+                  Vuelve para añadir otro documento o adjunta los archivos leídos.
                 </p>
               </div>
             )}
+            <DocumentList documents={documents} />
+            <AttachDocumentsOption checked={attachDocuments} onChange={setAttachDocuments} />
           </section>
-        </div>
+        )}
 
-        <DialogFooter className="bg-background mx-0 mb-0 shrink-0 border-t px-5 py-4 sm:px-7">
-          <p className="text-muted-foreground mr-auto self-center text-xs">
-            Revisa los datos antes de guardar el contacto.
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={processing}
-            onClick={() => changeOpen(false)}
-          >
-            Cerrar
-          </Button>
-          <Button
-            type="button"
-            disabled={processing || (!selected.size && !(attachDocuments && documents.length))}
-            onClick={applySelected}
-          >
-            Aplicar datos confirmados
-          </Button>
+        <DialogFooter className="bg-background sticky bottom-0 mx-0 mb-0 shrink-0 border-t px-5 py-3">
+          {step === 'upload' ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={processing}
+                onClick={() => changeOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                disabled={processing || !documents.length}
+                onClick={() => setStep('review')}
+              >
+                Comprobar datos <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="mr-auto"
+                onClick={() => setStep('upload')}
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Volver
+              </Button>
+              <Button
+                type="button"
+                disabled={!selected.size && !(attachDocuments && documents.length)}
+                onClick={applySelected}
+              >
+                Aplicar datos confirmados
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function DocumentList({ documents }: { documents: File[] }) {
+  if (!documents.length) return null
+  return (
+    <div className="space-y-1.5" aria-label="Documentos procesados">
+      <p className="text-muted-foreground text-xs font-medium">
+        Documentos leídos · {documents.length}
+      </p>
+      <ul className="flex flex-wrap gap-1.5">
+        {documents.map((document, index) => (
+          <li
+            key={`${document.name}-${index}`}
+            className="bg-muted/40 flex max-w-full items-center gap-1.5 rounded-md border px-2 py-1 text-xs"
+          >
+            <FileText className="text-muted-foreground h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate" title={document.name}>
+              {document.name}
+            </span>
+            <CheckCircle2
+              className="text-success h-3.5 w-3.5 shrink-0"
+              aria-label="Lectura completada"
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function AttachDocumentsOption({
+  checked,
+  onChange,
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <div>
+      <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+          className="accent-primary h-4 w-4 shrink-0"
+        />
+        Adjuntar los documentos a la ficha
+      </label>
+      <p className="text-muted-foreground mt-0.5 pl-6.5 text-xs">
+        Se guardan al crear el contacto. Solo PDF, JPG o PNG.
+      </p>
+    </div>
   )
 }

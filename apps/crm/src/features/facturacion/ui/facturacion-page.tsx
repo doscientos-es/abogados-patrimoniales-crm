@@ -110,7 +110,7 @@ export function FacturacionPage() {
     )
 
   return (
-    <div className="mx-auto max-w-[1400px]">
+    <div>
       <SectionHeader
         title="Facturación"
         logo

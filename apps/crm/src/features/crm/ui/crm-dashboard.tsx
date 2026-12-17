@@ -182,7 +182,7 @@ export function CrmDashboard() {
   )
 
   return (
-    <main className="mx-auto max-w-350 space-y-6">
+    <main className="space-y-6">
       <SectionHeader
         title="Cockpit CRM"
         actions={

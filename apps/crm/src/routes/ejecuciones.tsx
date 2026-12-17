@@ -149,7 +149,7 @@ function EjecucionesPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5">
+    <main className="space-y-5">
       <SectionHeader
         title="Ejecuciones"
         actions={

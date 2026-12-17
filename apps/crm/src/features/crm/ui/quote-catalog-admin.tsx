@@ -232,7 +232,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="space-y-4">
       <header className="border-b pb-4">
         <h1 className="text-2xl font-semibold">{info.title}</h1>
         <p className="text-muted-foreground mt-1 text-sm">{info.description}</p>

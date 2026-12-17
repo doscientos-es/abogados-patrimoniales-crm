@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BriefcaseBusiness,
@@ -51,6 +52,7 @@ import {
 import { InternalNoteSticker } from '@/features/notas/ui/internal-note-sticker'
 import { useOnboardings } from '@/features/onboarding'
 import { useTareasPersistentes } from '@/features/tareas'
+import { cn } from '@/lib/utils'
 import type { MemberRole } from '@/shared/infrastructure/supabase'
 
 import { spanishDocumentWarning } from '../application/contact-validation'
@@ -214,10 +216,15 @@ export function ContactDetail({
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5">
-      <Link to="/contactos" className="text-muted-foreground text-sm hover:underline">
-        ← Volver a contactos
-      </Link>
+    <main className="space-y-5">
+      <div className="pb-2">
+        <Link
+          to="/contactos"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm font-medium transition-colors"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" /> Volver a contactos
+        </Link>
+      </div>
       <Card>
         <CardContent className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-4 p-4 sm:p-5 lg:grid-cols-[3.5rem_minmax(0,1fr)_auto] xl:p-6">
           <div
@@ -280,19 +287,23 @@ export function ContactDetail({
           <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap lg:col-span-1 lg:ml-auto">
             {contact.relacion === 'Lead' ? (
               opportunitiesQuery.isPending ? (
-                <Button type="button" size="sm" className="whitespace-nowrap" disabled>
-                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                <Button
+                  type="button"
+                  size="lg"
+                  className="h-11 gap-2 rounded-lg px-5 text-base whitespace-nowrap"
+                  disabled
+                >
+                  <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
                   Comprobando leads…
                 </Button>
               ) : opportunitiesQuery.isError ? (
                 <Link
                   to="/oportunidades"
                   search={{ vista: 'todas', abrir: '' }}
-                  className={buttonVariants({
-                    size: 'sm',
-                    variant: 'default',
-                    className: 'whitespace-nowrap',
-                  })}
+                  className={cn(
+                    buttonVariants({ size: 'lg', variant: 'default' }),
+                    'h-11 gap-2 rounded-lg px-5 text-base whitespace-nowrap shadow-sm',
+                  )}
                 >
                   <BriefcaseBusiness className="size-4" aria-hidden="true" />
                   Revisar leads
@@ -301,44 +312,42 @@ export function ContactDetail({
                 <Link
                   to="/oportunidades/$id"
                   params={{ id: leadToView.id }}
-                  className={buttonVariants({
-                    size: 'sm',
-                    variant: 'default',
-                    className: 'whitespace-nowrap',
-                  })}
+                  className={cn(
+                    buttonVariants({ size: 'lg', variant: 'default' }),
+                    'h-11 gap-2 rounded-lg px-5 text-base whitespace-nowrap shadow-sm',
+                  )}
                 >
-                  <ArrowUpRight className="size-4" aria-hidden="true" />
+                  <ArrowUpRight className="size-5" aria-hidden="true" />
                   Ver lead
                 </Link>
               ) : (
                 <Link
                   to="/oportunidades/nueva"
                   search={{ contactId: contact.id }}
-                  className={buttonVariants({
-                    size: 'sm',
-                    variant: 'default',
-                    className: 'whitespace-nowrap',
-                  })}
+                  className={cn(
+                    buttonVariants({ size: 'lg', variant: 'default' }),
+                    'h-11 gap-2 rounded-lg px-5 text-base whitespace-nowrap shadow-sm',
+                  )}
                 >
-                  <Plus className="size-4" aria-hidden="true" />
+                  <Plus className="size-5" aria-hidden="true" />
                   Crear lead
                 </Link>
               )
             ) : null}
             <Button
               type="button"
-              size="sm"
+              size="lg"
               variant="outline"
-              className="whitespace-nowrap"
+              className="h-11 rounded-lg px-5 text-base whitespace-nowrap"
               onClick={() => setActiveTab('general')}
             >
               Editar ficha
             </Button>
             <Button
               type="button"
-              size="sm"
+              size="lg"
               variant="outline"
-              className="whitespace-nowrap"
+              className="h-11 rounded-lg px-5 text-base whitespace-nowrap"
               disabled={updateStatus.isPending || contact.estado === 'Archivado'}
               onClick={() =>
                 void updateStatus

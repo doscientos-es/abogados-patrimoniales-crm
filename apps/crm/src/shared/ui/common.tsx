@@ -72,7 +72,9 @@ export function SectionHeader({
         </div>
       </div>
       {actions ? (
-        <div className="flex flex-wrap items-center gap-2 lg:justify-end">{actions}</div>
+        <div className="page-actions flex flex-wrap items-center gap-2 lg:justify-end">
+          {actions}
+        </div>
       ) : null}
     </div>
   )
@@ -214,13 +216,20 @@ export function ViewSwitch({
   value,
   onChange,
   options,
+  size = 'default',
 }: {
   value: string
   onChange: (value: string) => void
   options: { id: string; label: string }[]
+  size?: 'default' | 'lg'
 }) {
   return (
-    <div className="border-border bg-card inline-flex rounded-md border p-0.5">
+    <div
+      className={cn(
+        'border-border bg-card inline-flex rounded-md border p-0.5',
+        size === 'lg' && 'h-11 rounded-lg p-1',
+      )}
+    >
       {options.map((option) => (
         <button
           key={option.id}
@@ -229,6 +238,7 @@ export function ViewSwitch({
           onClick={() => onChange(option.id)}
           className={cn(
             'rounded px-3 py-1.5 text-xs font-medium transition-colors',
+            size === 'lg' && 'rounded-md px-4 py-0 text-sm',
             value === option.id
               ? 'bg-muted text-foreground'
               : 'text-muted-foreground hover:text-foreground',
