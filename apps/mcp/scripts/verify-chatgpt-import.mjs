@@ -36,7 +36,11 @@ export async function verifyLexChatGptEndpoint(endpoint, fetcher = fetch) {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   })
-  requireCheck((await json('/healthz')).ok === true, 'Worker no disponible.')
+  const health = await get('/healthz')
+  requireCheck(health.ok, 'Worker o pasarela no disponible.')
+  // The gateway serves a local 204; discovery below must still reach a live OAuth Worker.
+  if (health.status !== 204)
+    requireCheck((await health.json()).ok === true, 'Worker no disponible.')
   const resource = await json(protectedPath)
   requireCheck(
     resource.resource === url.href &&
@@ -57,7 +61,8 @@ export async function verifyLexChatGptEndpoint(endpoint, fetcher = fetch) {
   const listed = listing?.result?.tools
   requireCheck(
     Array.isArray(listed) &&
-      JSON.stringify(listed.map((tool) => tool.name).sort()) === JSON.stringify(tools) &&
+      JSON.stringify(listed.map((tool) => tool.name).sort((a, b) => a.localeCompare(b))) ===
+        JSON.stringify(tools) &&
       listed.every(
         (tool) =>
           JSON.stringify(tool.securitySchemes) ===
