@@ -36,12 +36,12 @@ const responseHeaders = [
 ]
 const limit = 64 * 1024
 
-export function createGateway({ upstream, host, secret, fetchImpl = fetch }) {
+export function createGatewayHandler({ upstream, host, secret, fetchImpl = fetch }) {
   const origin = new URL(upstream)
   if (origin.protocol !== 'https:' || origin.origin !== upstream || !/^[0-9a-f]{64}$/.test(secret))
     throw new Error('Invalid gateway configuration')
 
-  return createServer(async (req, res) => {
+  return async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -102,5 +102,9 @@ export function createGateway({ upstream, host, secret, fetchImpl = fetch }) {
       // Do not log request URLs, headers, cookies, tokens or upstream errors.
       end(502)
     }
-  })
+  }
+}
+
+export function createGateway(config) {
+  return createServer(createGatewayHandler(config))
 }
