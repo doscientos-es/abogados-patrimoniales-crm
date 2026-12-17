@@ -181,7 +181,7 @@ export function CalendarPage({
     )
 
   return (
-    <main className="mx-auto max-w-375 space-y-4 p-3 sm:p-6">
+    <main className="space-y-4">
       <SectionHeader
         title="Calendario"
         actions={

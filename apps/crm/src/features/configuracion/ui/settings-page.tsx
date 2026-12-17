@@ -13,7 +13,7 @@ export function SettingsPage({
   onSelectTab?: ((tab: SettingsTab) => void) | undefined
 } = {}) {
   return (
-    <div className="mx-auto max-w-300">
+    <div>
       <SectionHeader title="Configuración" />
       <FirmSettings activeTab={activeTab} onSelectTab={onSelectTab} />
       {lexMcpOrigin(import.meta.env['VITE_LEX_MCP_ORIGIN']) && (

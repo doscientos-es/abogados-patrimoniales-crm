@@ -40,6 +40,9 @@ vi.mock('@/features/auth', () => ({
   AccessGate: ({ children }: { children: ReactNode }) => children,
 }))
 vi.mock('@/features/search', () => ({
+  GlobalSearchTrigger: ({ onOpen }: { onOpen: () => void }) => (
+    <button onClick={onOpen}>Buscar en la cabecera</button>
+  ),
   GlobalSearch: ({
     open,
     onOpenChange,

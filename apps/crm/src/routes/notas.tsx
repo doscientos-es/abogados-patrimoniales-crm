@@ -211,7 +211,7 @@ function NotesPage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl space-y-5 p-6">
+    <main className="space-y-5">
       <SectionHeader
         title="Notas internas"
         actions={

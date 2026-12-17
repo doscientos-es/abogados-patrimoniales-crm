@@ -43,6 +43,7 @@ import {
   type OportunidadResumen,
 } from '@/features/crm'
 import { PipelineBoard, STAGE_COLOR_CLASS } from '@/features/crm-presentation'
+import { cn } from '@/lib/utils'
 import type { OpportunityStage } from '@/shared/infrastructure/supabase'
 
 export const Route = createFileRoute('/oportunidades/')({
@@ -74,9 +75,12 @@ function NuevaOportunidadBoton() {
     <Link
       to="/oportunidades/nueva"
       search={{}}
-      className={buttonVariants({ size: 'sm', className: 'gap-1.5' })}
+      className={cn(
+        buttonVariants({ size: 'lg' }),
+        'h-11 gap-2 rounded-lg px-5 text-base shadow-sm',
+      )}
     >
-      <Plus className="h-4 w-4" /> Nuevo Lead
+      <Plus className="h-5 w-5" /> Nuevo Lead
     </Link>
   )
 }
@@ -233,12 +237,13 @@ function LeadsPersistidos({
   }
 
   return (
-    <div className="mx-auto max-w-[1400px]">
+    <div>
       <SectionHeader
         title="Leads"
         actions={
           <>
             <ViewSwitch
+              size="lg"
               value={modo}
               onChange={setModo}
               options={[
@@ -263,13 +268,13 @@ function LeadsPersistidos({
               value={filters.query}
               onChange={(event) => setFilter('query', event.target.value)}
               placeholder="Buscar código, contacto o asunto…"
-              className="border-border/80 bg-card focus-visible:bg-background h-9 !pl-10 shadow-none"
+              className="border-border/80 bg-card focus-visible:bg-background h-11 !pl-10 text-sm shadow-none"
             />
           </label>
           <PopoverTrigger>
             <Button
-              className="border-border/80 bg-background hover:bg-muted/60 h-9 gap-1.5 px-3 font-normal shadow-none"
-              size="sm"
+              className="border-border/80 bg-background hover:bg-muted/60 h-11 gap-2 rounded-lg px-4 text-sm font-normal shadow-none"
+              size="lg"
               variant="outline"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />

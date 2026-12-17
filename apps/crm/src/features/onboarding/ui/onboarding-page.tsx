@@ -287,7 +287,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
     abrirExpediente.isPending
 
   return (
-    <main className="mx-auto max-w-[1500px] min-w-0">
+    <main className="min-w-0">
       <SectionHeader
         title="Onboarding"
         meta={
@@ -361,6 +361,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
             </label>
           </div>
           <ViewSwitch
+            size="lg"
             value={vista}
             onChange={setVista}
             options={[

@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
 import { AccessGate } from '@/features/auth'
-import { GlobalSearch } from '@/features/search'
+import { GlobalSearch, GlobalSearchTrigger } from '@/features/search'
 import { useIsMobile } from '@/hooks/use-mobile'
 
 import { MobileNavigation } from '../app/ui/mobile-navigation'
@@ -237,17 +237,16 @@ function AuthenticatedRoot() {
           onNavigate={() => {
             if (isMobile) closeMobile()
           }}
-          onOpenSearch={openSearch}
           closeButtonRef={closeButtonRef}
         />
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <header className="app-mobile-header border-border bg-card flex h-12 shrink-0 items-center border-b px-3">
+          <header className="border-border bg-card flex h-14 shrink-0 items-center gap-2 border-b px-5 sm:px-8 lg:px-12">
             <Button
               ref={mobileTriggerRef}
               aria-label="Mostrar navegación"
               aria-controls="navegacion-principal"
               aria-expanded={mobileOpen}
-              className="shrink-0"
+              className="app-mobile-header -ml-2 shrink-0"
               size="icon"
               title="Mostrar navegación"
               variant="ghost"
@@ -255,9 +254,10 @@ function AuthenticatedRoot() {
             >
               <PanelLeft className="h-4 w-4" />
             </Button>
+            <GlobalSearchTrigger variant="header" onOpen={openSearch} />
           </header>
           <NavigationProgress />
-          <main className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5">
+          <main className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6 lg:px-12 lg:py-8">
             {/* Required: nested routes render here. */}
             <Outlet />
           </main>

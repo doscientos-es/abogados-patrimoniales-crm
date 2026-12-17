@@ -84,7 +84,7 @@ export function QuotesPage() {
   ]
 
   return (
-    <main className="mx-auto max-w-[1400px] space-y-5 p-6">
+    <main className="space-y-5">
       <SectionHeader
         title="Presupuestos"
         meta={`${items.length} en seguimiento`}

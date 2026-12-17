@@ -234,7 +234,7 @@ function ContactosPage() {
   }
 
   return (
-    <main className="mx-auto max-w-[1400px] space-y-5">
+    <main className="space-y-5">
       <SectionHeader
         title="Contactos"
         actions={

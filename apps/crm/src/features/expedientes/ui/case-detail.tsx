@@ -219,7 +219,7 @@ export function CaseDetail({
   }
 
   return (
-    <main className="mx-auto max-w-[1400px] space-y-5 p-6">
+    <main className="space-y-5">
       <Link to="/expedientes" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
         <ArrowLeft className="h-4 w-4" /> Volver
       </Link>

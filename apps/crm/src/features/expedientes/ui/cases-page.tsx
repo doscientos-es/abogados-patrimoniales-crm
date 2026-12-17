@@ -154,7 +154,7 @@ export function CasesPage({
   }
 
   return (
-    <main className="mx-auto max-w-[1600px] space-y-4 p-6">
+    <main className="space-y-4">
       <SectionHeader title="Control de expedientes" actions={actions} />
       <UnderlineTabs
         items={CASE_NATURE_TABS.map(({ value, label }) => ({
