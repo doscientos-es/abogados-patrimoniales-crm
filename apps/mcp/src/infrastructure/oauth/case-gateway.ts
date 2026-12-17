@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import type { McpReadGateway, McpReadResult } from '../../domain/contracts.ts'
-import { scope } from './pilot.ts'
+import { rpcRequest, scope, type PilotConfig } from './pilot.ts'
 
 export const referencePattern = '^AP_[0-9]{1,10}$'
 const caseReference = new RegExp(referencePattern)
@@ -25,6 +25,31 @@ const canonicalStatus = new Map([
   ['archived', 'archived'],
   ['archivado', 'archived'],
 ])
+const result = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), data: z.record(z.string(), z.unknown()) }),
+  z.object({
+    ok: z.literal(false),
+    error: z.enum(['unauthorized', 'forbidden', 'rate_limited', 'invalid_arguments']),
+  }),
+])
+
+export function createOAuthReadGateway(config: PilotConfig): McpReadGateway {
+  return {
+    async read(access, operation, args) {
+      const response = await rpcRequest(config, 'crm_mcp_oauth_read', {
+        p_access: access,
+        p_operation: operation,
+        p_args: args,
+      })
+      if (!response.ok) throw new Error('MCP OAuth read unavailable')
+      return result.parse(await response.json())
+    },
+    async saveDraft() {
+      return forbidden
+    },
+  }
+}
+
 const forbidden: McpReadResult = { ok: false, error: 'forbidden' }
 
 /** Do not pass narrative fields across the Worker’s OAuth boundary. */

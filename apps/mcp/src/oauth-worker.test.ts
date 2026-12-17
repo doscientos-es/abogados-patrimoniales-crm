@@ -12,6 +12,7 @@ vi.hoisted(() => {
 const mcp = 'https://mcp.lex.example'
 const app = 'https://lex.example'
 const db = 'https://database.example'
+const jwksUrl = 'https://chatgpt.com/oauth/jwks.json'
 const firm = '00000000-0000-4000-8000-000000000001'
 const otherFirm = '00000000-0000-4000-8000-000000000002'
 const actor = '00000000-0000-4000-8000-000000000003'
@@ -31,7 +32,9 @@ const caseRow = {
 }
 
 const upstream = 'synthetic-only.lex.session'
-const key = 'lex_mcp_' + 'a'.repeat(64)
+const key = 'lex_oauth_access_' + 'a'.repeat(64)
+const lease = 'lex_oauth_lease_' + 'b'.repeat(64)
+const issuer = 'c'.repeat(64)
 const verifier = 'x'.repeat(43)
 
 function mockKv() {
@@ -62,7 +65,16 @@ function mockKv() {
 
 function setup(signedClient = false) {
   const pair = signedClient
-    ? crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
+    ? crypto.subtle.generateKey(
+        {
+          name: 'RSASSA-PKCS1-v1_5',
+          modulusLength: 2048,
+          publicExponent: new Uint8Array([1, 0, 1]),
+          hash: 'SHA-256',
+        },
+        true,
+        ['sign', 'verify'],
+      )
     : null
   const keyId = 'synthetic-chatgpt-signing-key'
   function encode(value: unknown) {
@@ -77,12 +89,14 @@ function setup(signedClient = false) {
     LEX_OAUTH_MCP_ORIGIN: mcp,
     LEX_OAUTH_APP_ORIGIN: app,
     LEX_OAUTH_PILOT_FIRM_ID: firm,
+    LEX_OAUTH_ISSUER_SECRET: issuer,
     SUPABASE_URL: db,
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_synthetic-only',
   }
   let revoked = false
   let assigned = true
   let mints = 0
+  const consumed = new Set()
   const mockFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const request = new Request(input, init)
     const url = new URL(request.url)
@@ -94,21 +108,29 @@ function setup(signedClient = false) {
         token_endpoint_auth_method: pair ? 'private_key_jwt' : 'none',
         ...(pair
           ? {
-              token_endpoint_auth_signing_alg: 'ES256',
-              jwks: {
-                keys: [
-                  {
-                    ...(await crypto.subtle.exportKey('jwk', (await pair).publicKey)),
-                    alg: 'ES256',
-                    use: 'sig',
-                    kid: keyId,
-                  },
-                ],
-              },
+              token_endpoint_auth_signing_alg: 'RS256',
+              token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+              jwks_uri: jwksUrl,
             }
           : {}),
-        grant_types: ['authorization_code'],
+        grant_types: [
+          'authorization_code',
+          'refresh_token',
+          'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        ],
         response_types: ['code'],
+      })
+    }
+    if (url.href === jwksUrl && pair) {
+      return Response.json({
+        keys: [
+          {
+            ...(await crypto.subtle.exportKey('jwk', (await pair).publicKey)),
+            alg: 'RS256',
+            use: 'sig',
+            kid: keyId,
+          },
+        ],
       })
     }
     if (url.origin !== db) throw new Error('Unmocked network request')
@@ -118,18 +140,49 @@ function setup(signedClient = false) {
         : Response.json({}, { status: 401 })
     }
     const inputBody = (await request.json()) as Record<string, unknown>
-    if (url.pathname === '/rest/v1/rpc/crm_mcp_create_key') {
+    if (url.pathname === '/rest/v1/rpc/crm_mcp_oauth_create_lease') {
       if (
         request.headers.get('authorization') !== 'Bearer ' + upstream ||
         inputBody['p_firm_id'] !== firm ||
-        JSON.stringify(inputBody['p_scopes']) !== '["cases:read"]'
+        inputBody['p_issuer'] !== issuer ||
+        inputBody['p_days'] !== 30
       )
         return Response.json({}, { status: 403 })
       mints++
-      return Response.json({ token: key, expiresAt: inputBody['p_expires_at'] })
+      return Response.json({
+        lease,
+        expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      })
     }
-    if (url.pathname !== '/rest/v1/rpc/crm_mcp_read') throw new Error('Unexpected RPC')
-    if (revoked || inputBody['p_token'] !== key)
+    if (url.pathname === '/rest/v1/rpc/crm_mcp_oauth_exchange') {
+      expect(request.headers.has('authorization')).toBe(false)
+      if (
+        revoked ||
+        inputBody['p_lease'] !== lease ||
+        inputBody['p_issuer'] !== issuer ||
+        inputBody['p_user_id'] !== actor ||
+        inputBody['p_firm_id'] !== firm
+      ) {
+        return Response.json(null)
+      }
+      const fingerprint = inputBody['p_refresh_hash']
+      expect(
+        fingerprint === null ||
+          (typeof fingerprint === 'string' && /^[0-9a-f]{64}$/.test(fingerprint)),
+      ).toBe(true)
+      if (consumed.has(fingerprint)) {
+        revoked = true
+        return Response.json(null)
+      }
+      consumed.add(fingerprint)
+      return Response.json({
+        access: key,
+        expiresAt: new Date(Date.now() + maxSeconds * 1000).toISOString(),
+      })
+    }
+    if (url.pathname !== '/rest/v1/rpc/crm_mcp_oauth_read') throw new Error('Unexpected RPC')
+    expect(request.headers.has('authorization')).toBe(false)
+    if (revoked || inputBody['p_access'] !== key)
       return Response.json({ ok: false, error: 'unauthorized' })
     if (inputBody['p_operation'] === 'lex_whoami')
       return Response.json({
@@ -178,21 +231,14 @@ function setup(signedClient = false) {
         }),
     )
   }
-  const exchange = async (code: string, extra: Record<string, string> = {}) => {
-    const form = new URLSearchParams({
-      grant_type: 'authorization_code',
-      redirect_uri: callback,
-      code_verifier: verifier,
-      resource: mcp + '/mcp',
-      code,
-      ...extra,
-    })
+  const tokenRequest = async (body: Record<string, string>) => {
+    const form = new URLSearchParams(body)
     if (!pair) {
       form.set('client_id', clientId)
     } else {
       const now = Math.floor(Date.now() / 1000)
       const content =
-        encode({ alg: 'ES256', kid: keyId }) +
+        encode({ alg: 'RS256', kid: keyId }) +
         '.' +
         encode({
           iss: clientId,
@@ -203,7 +249,7 @@ function setup(signedClient = false) {
           jti: crypto.randomUUID(),
         })
       const signature = await crypto.subtle.sign(
-        { name: 'ECDSA', hash: 'SHA-256' },
+        { name: 'RSASSA-PKCS1-v1_5' },
         (await pair).privateKey,
         new TextEncoder().encode(content),
       )
@@ -212,6 +258,17 @@ function setup(signedClient = false) {
     }
     return request('/token', { method: 'POST', body: form })
   }
+  const exchange = (code: string, extra: Record<string, string> = {}) =>
+    tokenRequest({
+      grant_type: 'authorization_code',
+      redirect_uri: callback,
+      code_verifier: verifier,
+      resource: mcp + '/mcp',
+      code,
+      ...extra,
+    })
+  const refresh = (refreshToken: string, extra: Record<string, string> = {}) =>
+    tokenRequest({ grant_type: 'refresh_token', refresh_token: refreshToken, ...extra })
   const postConsent = (
     handle: string,
     cookie: string,
@@ -246,6 +303,7 @@ function setup(signedClient = false) {
     request,
     authorize,
     exchange,
+    refresh,
     postConsent,
     rpc,
     mockFetch,
@@ -259,7 +317,10 @@ function setup(signedClient = false) {
   }
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('LEX private ChatGPT OAuth pilot', () => {
   it('is disabled by default; anonymous tool discovery reads no LEX data', async () => {
@@ -298,7 +359,7 @@ describe('LEX private ChatGPT OAuth pilot', () => {
   })
 
   it('accepts a pinned CIMD client’s signed private_key_jwt and verifies PKCE', async () => {
-    const { authorize, postConsent, exchange } = setup(true)
+    const { authorize, postConsent, exchange, refresh } = setup(true)
     const beginning = await authorize()
     expect(beginning.status).toBe(303)
     const handle = new URL(beginning.headers.get('location') ?? '').searchParams.get('handle') ?? ''
@@ -308,7 +369,64 @@ describe('LEX private ChatGPT OAuth pilot', () => {
     const body = (await consent.json()) as { redirectTo: string }
     const code = new URL(body.redirectTo).searchParams.get('code') ?? ''
     expect((await exchange(code, { code_verifier: 'y'.repeat(43) })).status).toBe(400)
-    expect((await exchange(code)).status).toBe(200)
+    const response = await exchange(code)
+    expect(response.status).toBe(200)
+    const { refresh_token } = (await response.json()) as { refresh_token: string }
+    expect((await refresh(refresh_token)).status).toBe(200)
+  })
+
+  it('rotates on refresh without any upstream session; a provider-accepted replay revokes consent', async () => {
+    const { authorize, postConsent, exchange, refresh, rpc, mockFetch, kv } = setup(true)
+    const beginning = await authorize()
+    const handle = new URL(beginning.headers.get('location') ?? '').searchParams.get('handle') ?? ''
+    const cookie = (beginning.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
+    const consent = await postConsent(handle, cookie)
+    const { redirectTo } = (await consent.json()) as { redirectTo: string }
+    const code = new URL(redirectTo).searchParams.get('code') ?? ''
+    const initial = await exchange(code)
+    expect(initial.status).toBe(200)
+    const first = (await initial.json()) as { refresh_token: string; access_token: string }
+    expect(await (await refresh(first.refresh_token, { resource: mcp + '/other' })).json()).toEqual(
+      { error: 'invalid_client' },
+    )
+    expect((await refresh(first.refresh_token, { scope: 'documents:read' })).status).toBe(401)
+    const grantEntry = [...kv.values.keys()].find((key) => key.startsWith('grant:')) ?? ''
+    const absolute = (JSON.parse(kv.values.get(grantEntry) ?? '') as { expiresAt: number })
+      .expiresAt
+    expect(absolute - Math.floor(Date.now() / 1000)).toBeGreaterThan(29 * 86_400)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(Date.now() + (maxSeconds + 1) * 1000))
+    expect((await rpc('tools/call', { name: 'lex_search_cases' }, first.access_token)).status).toBe(
+      401,
+    )
+    mockFetch.mockClear()
+    const refreshed = await refresh(first.refresh_token)
+    expect(refreshed.status).toBe(200)
+    const second = (await refreshed.json()) as typeof first & {
+      expires_in: number
+      resource: string
+    }
+    expect(second.refresh_token).not.toBe(first.refresh_token)
+    expect(second.access_token).not.toBe(first.access_token)
+    expect(second.expires_in).toBeLessThanOrEqual(maxSeconds)
+    expect(second.resource).toBe(mcp + '/mcp')
+    expect((JSON.parse(kv.values.get(grantEntry) ?? '') as { expiresAt: number }).expiresAt).toBe(
+      absolute,
+    )
+    expect(JSON.stringify([...kv.values.values()])).not.toContain(lease)
+    const fetched = mockFetch.mock.calls.map(([input]) => new Request(input).url)
+    expect(fetched).not.toContain(db + '/auth/v1/user')
+    expect(fetched).not.toContain(db + '/rest/v1/rpc/crm_mcp_oauth_create_lease')
+    expect(
+      (await rpc('tools/call', { name: 'lex_search_cases' }, second.access_token)).status,
+    ).toBe(200)
+    const replay = await refresh(first.refresh_token)
+    expect(replay.status).toBe(400)
+    expect(await replay.json()).toMatchObject({ error: 'invalid_grant' })
+    expect(
+      (await rpc('tools/call', { name: 'lex_search_cases' }, second.access_token)).status,
+    ).toBe(401)
+    expect((await refresh(second.refresh_token)).status).toBe(400)
   })
 
   it('performs the consent + PKCE exchange and never grants another firm, writes, or upstream credentials', async () => {
@@ -363,7 +481,9 @@ describe('LEX private ChatGPT OAuth pilot', () => {
     const tokens = (await tokenResponse.json()) as Record<string, unknown>
     expect(tokens['expires_in']).toBeGreaterThan(0)
     expect(tokens['expires_in']).toBeLessThanOrEqual(maxSeconds)
-    expect(tokens).not.toHaveProperty('refresh_token')
+    expect(tokens['refresh_token']).toEqual(expect.any(String))
+    expect(JSON.stringify(tokens)).not.toContain(lease)
+    expect(JSON.stringify([...kv.values.values()])).not.toContain(lease)
     expect(JSON.stringify(tokens)).not.toContain(upstream)
     expect(JSON.stringify(tokens)).not.toContain(key)
     expect(JSON.stringify([...kv.values.values()])).not.toContain(upstream)

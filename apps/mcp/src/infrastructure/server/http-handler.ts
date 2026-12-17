@@ -87,6 +87,7 @@ async function readBody(request: Request) {
 type OAuthDiscovery = {
   challenge: string
   scope: 'cases:read'
+  internalAuthorization?: RegExp
 }
 
 /** Stateless Streamable HTTP. The OAuth pilot supplies only its internal, short-lived LEX key. */
@@ -127,7 +128,9 @@ export function createMcpHttpHandler(
     const version = request.headers.get('mcp-protocol-version')
     if (version && !VERSIONS.includes(version)) return json({ error: 'unsupported_protocol' }, 400)
     const authorization = request.headers.get('authorization') ?? ''
-    const token = /^Bearer (lex_mcp_[0-9a-f]{64})$/i.exec(authorization)?.[1]
+    const token = (discovery?.internalAuthorization ?? /^Bearer (lex_mcp_[0-9a-f]{64})$/i).exec(
+      authorization,
+    )?.[1]
     const unauthorized = () =>
       discovery
         ? json({ error: 'unauthorized' }, 401, { 'WWW-Authenticate': discovery.challenge })

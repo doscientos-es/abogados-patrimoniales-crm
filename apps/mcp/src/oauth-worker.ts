@@ -6,8 +6,13 @@ import OAuthProvider, {
 } from '@cloudflare/workers-oauth-provider'
 import { z } from 'zod'
 
-import { createPilotCaseGateway } from './infrastructure/oauth/case-gateway.ts'
 import {
+  createOAuthReadGateway,
+  createPilotCaseGateway,
+} from './infrastructure/oauth/case-gateway.ts'
+import {
+  accessAuthorization,
+  accessSchema,
   authorizeParamsAllowed,
   bearerFrom,
   boundedText,
@@ -21,6 +26,8 @@ import {
   maxSeconds,
   metadataPath,
   readConfig,
+  redeemGrant,
+  refreshFingerprint,
   rightCallback,
   scope,
   secondsRemaining,
@@ -29,7 +36,6 @@ import {
   type PilotEnv,
 } from './infrastructure/oauth/pilot.ts'
 import { createMcpHttpHandler } from './infrastructure/server/http-handler.ts'
-import { createMcpGateway } from './infrastructure/server/supabase-gateway.ts'
 
 type Env = PilotEnv & {
   OAUTH_PROVIDER?: OAuthHelpers
@@ -142,23 +148,20 @@ async function consentHandler(request: Request, env: Env, config: PilotConfig) {
 }
 
 function mcpHandler(config: PilotConfig, grant?: { userId: string; firmId: string }) {
-  const gateway = createPilotCaseGateway(
-    createMcpGateway(config.db, config.publicKey),
-    config.app,
-    grant,
-  )
+  const gateway = createPilotCaseGateway(createOAuthReadGateway(config), config.app, grant)
   return createMcpHttpHandler(gateway, config.resource, {
     challenge: challenge(config),
     scope,
+    internalAuthorization: accessAuthorization,
   })
 }
 
-function createProvider(config: PilotConfig) {
+function createProvider(config: PilotConfig, refreshHash: string | null) {
   const options: OAuthProviderOptions<Env> = {
     apiRoute: '/mcp',
     apiHandler: {
       async fetch(request: Request, _env: Env, ctx: { props?: unknown }) {
-        const grant = grantSchema.safeParse(ctx.props)
+        const grant = accessSchema.safeParse(ctx.props)
         if (
           !grant.success ||
           grant.data.firmId !== config.firmId ||
@@ -167,7 +170,7 @@ function createProvider(config: PilotConfig) {
           return json({ error: 'invalid_token' }, 401, { 'WWW-Authenticate': challenge(config) })
         }
         const headers = new Headers(request.headers)
-        headers.set('Authorization', 'Bearer ' + grant.data.key)
+        headers.set('Authorization', 'Bearer ' + grant.data.access)
         return mcpHandler(config, grant.data)(new Request(request, { headers }))
       },
     },
@@ -178,25 +181,40 @@ function createProvider(config: PilotConfig) {
     resourceMetadata: { resource: config.resource, resource_name: 'LEX' },
     scopesSupported: [scope],
     accessTokenTTL: maxSeconds,
-    refreshTokenTTL: 0,
+    refreshTokenTTL: config.days * 86_400,
     onError: () => undefined,
-    tokenExchangeCallback({ props, clientId: client, grantType, resource, requestedScope }) {
+    async tokenExchangeCallback({
+      props,
+      clientId: client,
+      userId,
+      grantType,
+      resource,
+      requestedScope,
+    }) {
       const grant = grantSchema.safeParse(props)
       if (
         client !== clientId ||
-        grantType !== GrantType.AUTHORIZATION_CODE ||
+        (grantType !== GrantType.AUTHORIZATION_CODE && grantType !== GrantType.REFRESH_TOKEN) ||
+        (grantType === GrantType.REFRESH_TOKEN) !== (refreshHash !== null) ||
         resource !== config.resource ||
         requestedScope.length !== 1 ||
         requestedScope[0] !== scope ||
         !grant.success ||
-        grant.data.firmId !== config.firmId
+        grant.data.firmId !== config.firmId ||
+        grant.data.userId !== userId
       ) {
         throw new OAuthError('invalid_grant', { description: 'Start a new LEX connection.' })
       }
-      const lifetime = secondsRemaining(grant.data.expiresAt)
-      if (lifetime < 60)
+      const grantLifetime = secondsRemaining(grant.data.expiresAt)
+      if (grantLifetime < 60)
         throw new OAuthError('invalid_grant', { description: 'Start a new LEX connection.' })
-      return { accessTokenTTL: lifetime, refreshTokenTTL: 0, accessTokenProps: grant.data }
+      const access = await redeemGrant(config, grant.data, refreshHash).catch(() => {
+        throw new OAuthError('temporarily_unavailable', { description: 'Try again later.' })
+      })
+      const accessTokenTTL = Math.min(maxSeconds, access ? secondsRemaining(access.expiresAt) : 0)
+      if (!access || accessTokenTTL < 60)
+        throw new OAuthError('invalid_grant', { description: 'Start a new LEX connection.' })
+      return { accessTokenTTL, refreshTokenTTL: grantLifetime, accessTokenProps: access }
     },
   }
   return new OAuthProvider<Env>(options)
@@ -231,6 +249,7 @@ export default {
         return mcpHandler(config)(request)
       }
 
+      let refreshHash: string | null = null
       if (url.pathname === '/token' && request.method === 'POST') {
         if (
           request.headers.has('Authorization') ||
@@ -239,8 +258,13 @@ export default {
           return json({ error: 'invalid_client' }, 401)
         }
         const form = await boundedText(request.clone())
-        if (!form || !tokenClientAllowed(new URLSearchParams(form), config))
+        const parameters = new URLSearchParams(form ?? '')
+        if (!form || !tokenClientAllowed(parameters, config))
           return json({ error: 'invalid_client' }, 401)
+        const refresh = parameters.get('refresh_token')
+        if (parameters.get('grant_type') === 'refresh_token' && refresh) {
+          refreshHash = await refreshFingerprint(refresh)
+        }
       }
 
       if (
@@ -254,7 +278,7 @@ export default {
       ) {
         return json({ error: 'not_found' }, 404)
       }
-      const response = await createProvider(config).fetch(request, env, ctx)
+      const response = await createProvider(config, refreshHash).fetch(request, env, ctx)
       if (url.pathname === '/mcp' && response.status === 401) {
         const headers = new Headers(response.headers)
         headers.set('WWW-Authenticate', challenge(config))
