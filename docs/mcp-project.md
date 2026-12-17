@@ -5,6 +5,8 @@ de ejecutar y probar en una base local desechable. No se han creado claves reale
 datos remotos. Especificación de transporte fijada a MCP 2025-11-25; se negocian también
 2025-06-18 y 2025-03-26. No se anuncia compatibilidad universal ni con versiones posteriores.
 
+El piloto independiente de OAuth para ChatGPT, deshabilitado por defecto y limitado a expedientes, se documenta en [mcp-chatgpt-pilot.md](mcp-chatgpt-pilot.md).
+
 ## 1. Objetivo y decisiones
 
 Consultar LEX desde un asistente sin copiar toda la base ni conceder acceso administrativo.

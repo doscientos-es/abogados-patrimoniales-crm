@@ -1,0 +1,22 @@
+{
+  "name": "lex-mcp-oauth-pilot",
+  "main": "./src/oauth-worker.ts",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  // Local/dry-run placeholders. Select dedicated staging bindings before any deploy.
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" }],
+  "ratelimits": [
+    { "name": "MCP_RATE_LIMITER", "namespace_id": "1", "simple": { "limit": 50, "period": 60 } },
+  ],
+  "vars": {
+    "LEX_OAUTH_ENABLED": "false",
+    "LEX_OAUTH_APP_ORIGIN": "",
+    "LEX_OAUTH_MCP_ORIGIN": "",
+    "LEX_OAUTH_PILOT_FIRM_ID": "",
+    "SUPABASE_URL": "",
+    "SUPABASE_PUBLISHABLE_KEY": "",
+  },
+}

@@ -1,3 +1,4 @@
+import { lexMcpOrigin } from './features/conexion-chatgpt'
 import './lib/error-capture'
 import { renderErrorPage } from './lib/error-page'
 
@@ -65,6 +66,8 @@ function withPrivateAppHeaders(response: Response, request: Request): Response {
   const headers = new Headers(response.headers)
   const requestUrl = new URL(request.url)
   const localSupabase = localSupabaseOrigins(requestUrl)
+  const isMcpConsent = requestUrl.pathname === '/conexion-chatgpt'
+  const mcpOrigin = isMcpConsent ? lexMcpOrigin(import.meta.env['VITE_LEX_MCP_ORIGIN']) : null
   headers.set(
     'Content-Security-Policy',
     [
@@ -79,14 +82,16 @@ function withPrivateAppHeaders(response: Response, request: Request): Response {
       "img-src 'self' https://*.supabase.co data: blob:" +
         (localSupabase ? ' ' + localSupabase.http : ''),
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.zippopotam.us" +
-        (localSupabase ? ' ' + localSupabase.http + ' ' + localSupabase.websocket : ''),
+        (localSupabase ? ' ' + localSupabase.http + ' ' + localSupabase.websocket : '') +
+        (mcpOrigin ? ' ' + mcpOrigin : ''),
       "media-src 'self' blob:",
       "worker-src 'self' blob:",
       ...(localSupabase ? [] : ['upgrade-insecure-requests']),
     ].join('; '),
   )
   headers.set('Permissions-Policy', 'camera=(), geolocation=(), microphone=(), payment=()')
-  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  headers.set('Referrer-Policy', isMcpConsent ? 'no-referrer' : 'strict-origin-when-cross-origin')
+  if (isMcpConsent) headers.set('Cache-Control', 'private, no-store')
   headers.set('X-Content-Type-Options', 'nosniff')
   headers.set('X-Frame-Options', 'DENY')
   if (PUBLIC_LEGAL_PATHS.has(requestUrl.pathname)) {

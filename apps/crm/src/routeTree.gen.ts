@@ -16,6 +16,7 @@ import { Route as BloquesEncargoRouteImport } from './routes/bloques-encargo'
 import { Route as CalendarioRouteImport } from './routes/calendario'
 import { Route as ComunicacionesRouteImport } from './routes/comunicaciones'
 import { Route as CondicionesRouteImport } from './routes/condiciones'
+import { Route as ConexionChatgptRouteImport } from './routes/conexion-chatgpt'
 import { Route as ConfiguracionRouteImport } from './routes/configuracion'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as CrmRouteImport } from './routes/crm'
@@ -77,6 +78,11 @@ const ComunicacionesRoute = ComunicacionesRouteImport.update({
 const CondicionesRoute = CondicionesRouteImport.update({
   id: '/condiciones',
   path: '/condiciones',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConexionChatgptRoute = ConexionChatgptRouteImport.update({
+  id: '/conexion-chatgpt',
+  path: '/conexion-chatgpt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConfiguracionRoute = ConfiguracionRouteImport.update({
@@ -223,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/calendario': typeof CalendarioRoute
   '/comunicaciones': typeof ComunicacionesRoute
   '/condiciones': typeof CondicionesRoute
+  '/conexion-chatgpt': typeof ConexionChatgptRoute
   '/configuracion': typeof ConfiguracionRoute
   '/cookies': typeof CookiesRoute
   '/crm': typeof CrmRoute
@@ -259,6 +266,7 @@ export interface FileRoutesByTo {
   '/calendario': typeof CalendarioRoute
   '/comunicaciones': typeof ComunicacionesRoute
   '/condiciones': typeof CondicionesRoute
+  '/conexion-chatgpt': typeof ConexionChatgptRoute
   '/configuracion': typeof ConfiguracionRoute
   '/cookies': typeof CookiesRoute
   '/crm': typeof CrmRoute
@@ -296,6 +304,7 @@ export interface FileRoutesById {
   '/calendario': typeof CalendarioRoute
   '/comunicaciones': typeof ComunicacionesRoute
   '/condiciones': typeof CondicionesRoute
+  '/conexion-chatgpt': typeof ConexionChatgptRoute
   '/configuracion': typeof ConfiguracionRoute
   '/cookies': typeof CookiesRoute
   '/crm': typeof CrmRoute
@@ -334,6 +343,7 @@ export interface FileRouteTypes {
     | '/calendario'
     | '/comunicaciones'
     | '/condiciones'
+    | '/conexion-chatgpt'
     | '/configuracion'
     | '/cookies'
     | '/crm'
@@ -370,6 +380,7 @@ export interface FileRouteTypes {
     | '/calendario'
     | '/comunicaciones'
     | '/condiciones'
+    | '/conexion-chatgpt'
     | '/configuracion'
     | '/cookies'
     | '/crm'
@@ -406,6 +417,7 @@ export interface FileRouteTypes {
     | '/calendario'
     | '/comunicaciones'
     | '/condiciones'
+    | '/conexion-chatgpt'
     | '/configuracion'
     | '/cookies'
     | '/crm'
@@ -443,6 +455,7 @@ export interface RootRouteChildren {
   CalendarioRoute: typeof CalendarioRoute
   ComunicacionesRoute: typeof ComunicacionesRoute
   CondicionesRoute: typeof CondicionesRoute
+  ConexionChatgptRoute: typeof ConexionChatgptRoute
   ConfiguracionRoute: typeof ConfiguracionRoute
   CookiesRoute: typeof CookiesRoute
   CrmRoute: typeof CrmRoute
@@ -520,6 +533,13 @@ declare module '@tanstack/react-router' {
       path: '/condiciones'
       fullPath: '/condiciones'
       preLoaderRoute: typeof CondicionesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conexion-chatgpt': {
+      id: '/conexion-chatgpt'
+      path: '/conexion-chatgpt'
+      fullPath: '/conexion-chatgpt'
+      preLoaderRoute: typeof ConexionChatgptRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/configuracion': {
@@ -733,6 +753,7 @@ const rootRouteChildren: RootRouteChildren = {
   CalendarioRoute: CalendarioRoute,
   ComunicacionesRoute: ComunicacionesRoute,
   CondicionesRoute: CondicionesRoute,
+  ConexionChatgptRoute: ConexionChatgptRoute,
   ConfiguracionRoute: ConfiguracionRoute,
   CookiesRoute: CookiesRoute,
   CrmRoute: CrmRoute,
