@@ -11,6 +11,7 @@ declare
   unassigned uuid := gen_random_uuid();
   lease uuid := gen_random_uuid();
   old_lease uuid := gen_random_uuid();
+  access_token text := 'lex_crm_oauth_access_' || repeat('99',32);
   review uuid;
   rejected uuid;
   result jsonb;
@@ -33,10 +34,23 @@ begin
       (old_lease,firm,actor,'lawyer',decode(repeat('22',32),'hex'),now()+interval '1 day',
         array['cases:read'],null);
 
-  insert into lex_mcp.oauth_edit_reviews(lease_id,subject,record_id,expected_version,changes)
-    values (lease,'contact',contact,1,'{"email":"after@fixture.invalid"}') returning id into review;
+  insert into lex_mcp.oauth_access(token_hash,lease_id,expires_at)
+    values (extensions.digest(access_token,'sha256'),lease,now()+interval '15 minutes');
+  result := public.crm_mcp_oauth_prepare_edit(access_token,'contact',contact,1,'{"email":"after@fixture.invalid"}');
+  review := (result->>'approvalId')::uuid;
+  if review is null or auth.uid() <> owner_id
+    or (select email from public.crm_contacts where id=contact) <> 'before@fixture.invalid'
+  then raise exception 'Preparing a review must not mutate contact or session'; end if;
+  refused := false;
+  begin
+    perform public.crm_mcp_oauth_prepare_edit(access_token,'case',unassigned,1,'{"title":"Unexpected edit"}');
+  exception when insufficient_privilege then refused := true;
+  end;
+  if not refused then raise exception 'Cannot preview edits to an unassigned case'; end if;
+
   if has_function_privilege('authenticated','public.crm_mcp_apply_reviewed_edit(uuid)','execute')
-    or has_function_privilege('anon','public.crm_mcp_apply_reviewed_edit(uuid)','execute') then
+    or has_function_privilege('anon','public.crm_mcp_apply_reviewed_edit(uuid)','execute')
+    or has_function_privilege('anon','public.crm_mcp_oauth_prepare_edit(text,text,uuid,integer,jsonb)','execute') then
     raise exception 'Dark release must not expose the reviewed write';
   end if;
   refused := false;

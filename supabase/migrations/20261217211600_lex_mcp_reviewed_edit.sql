@@ -24,6 +24,75 @@ language sql immutable set search_path = '' as $$
   end
 $$;
 
+create function lex_mcp.oauth_validate_edit(p_subject text, p_changes jsonb) returns void
+language plpgsql immutable set search_path = '' as $$
+begin
+  if p_subject is null or p_subject not in ('lead', 'contact', 'case')
+    or jsonb_typeof(p_changes) is distinct from 'object'
+  then raise exception 'Invalid edit review' using errcode = '22023'; end if;
+  -- Validate at the database boundary even though the preparer also validates the patch.
+  if p_changes = '{}'::jsonb or octet_length(p_changes::text) > 17200
+    or exists (
+      select 1 from jsonb_each(p_changes) e(key,value)
+      where jsonb_typeof(e.value) <> 'string'
+         or not (case p_subject
+           when 'lead' then e.key in ('title','description')
+           when 'contact' then e.key in ('email','phone')
+           when 'case' then e.key in ('title','nextAction')
+           else false end)
+    ) then raise exception 'Invalid edit review' using errcode = '22023'; end if;
+
+  if p_changes ? 'title' and char_length(btrim(p_changes->>'title')) not between 1 and 240
+    or p_changes ? 'description' and char_length(p_changes->>'description') > 4000
+    or p_changes ? 'nextAction' and char_length(p_changes->>'nextAction') > 4000
+    or p_changes ? 'email' and (
+      char_length(p_changes->>'email') > 254 or (p_changes->>'email') !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$')
+    or p_changes ? 'phone' and (p_changes->>'phone') !~ '^[+0-9(). -]{5,32}$'
+  then raise exception 'Invalid edit review' using errcode = '22023'; end if;
+
+end;
+$$;
+
+-- Returns only a short-lived approval locator. The bearer cannot approve it.
+create function public.crm_mcp_oauth_prepare_edit(
+  p_access text, p_subject text, p_record_id uuid, p_version integer, p_changes jsonb
+) returns jsonb language plpgsql security definer
+set search_path = ''
+set request.jwt.claims = ''
+set request.jwt.claim.sub = ''
+as $$
+declare
+  consent lex_mcp.oauth_leases;
+  actual_version integer;
+  review_id uuid;
+  expires timestamptz;
+begin
+  perform lex_mcp.oauth_validate_edit(p_subject, p_changes);
+  if p_record_id is null or p_version is null or p_version <= 0 then
+    raise exception 'Invalid edit review' using errcode = '22023';
+  end if;
+  consent := lex_mcp.oauth_resolve_access(p_access, lex_mcp.oauth_edit_scope(p_subject));
+  perform set_config('request.jwt.claim.sub', consent.user_id::text, true);
+  case p_subject
+    when 'lead' then
+      select o.version into actual_version from public.crm_opportunities o
+      where o.id = p_record_id and o.firm_id = consent.firm_id and o.archived_at is null;
+    when 'contact' then
+      select c.version into actual_version from public.crm_contacts c
+      where c.id = p_record_id and c.firm_id = consent.firm_id and c.status <> 'archived';
+    when 'case' then
+      select c.version into actual_version from public.crm_cases c
+      where c.id = p_record_id and c.firm_id = consent.firm_id and public.crm_can_access_case(c.id);
+  end case;
+  if actual_version is null then raise exception 'Edit review unavailable' using errcode = '42501'; end if;
+  if actual_version <> p_version then raise exception 'Version changed' using errcode = '40001'; end if;
+  insert into lex_mcp.oauth_edit_reviews (lease_id, subject, record_id, expected_version, changes)
+    values (consent.id, p_subject, p_record_id, p_version, p_changes)
+    returning id, expires_at into review_id, expires;
+  return jsonb_build_object('approvalId', review_id, 'expiresAt', expires);
+end;
+$$;
+
 -- After approval, only the user's CRM session can execute the stored patch.
 -- The MCP bearer is deliberately not accepted here.
 create function public.crm_mcp_apply_reviewed_edit(p_review_id uuid) returns jsonb
@@ -50,25 +119,7 @@ begin
   if not found then raise exception 'Edit review unavailable' using errcode = '42501'; end if;
   select l.* into strict consent from lex_mcp.oauth_leases l where l.id = review.lease_id;
 
-  -- Validate at the database boundary even though the preparer also validates the patch.
-  if review.changes = '{}'::jsonb or octet_length(review.changes::text) > 17200
-    or exists (
-      select 1 from jsonb_each(review.changes) e(key,value)
-      where jsonb_typeof(e.value) <> 'string'
-         or not (case review.subject
-           when 'lead' then e.key in ('title','description')
-           when 'contact' then e.key in ('email','phone')
-           when 'case' then e.key in ('title','nextAction')
-           else false end)
-    ) then raise exception 'Invalid edit review' using errcode = '22023'; end if;
-
-  if review.changes ? 'title' and char_length(btrim(review.changes->>'title')) not between 1 and 240
-    or review.changes ? 'description' and char_length(review.changes->>'description') > 4000
-    or review.changes ? 'nextAction' and char_length(review.changes->>'nextAction') > 4000
-    or review.changes ? 'email' and (
-      char_length(review.changes->>'email') > 254 or (review.changes->>'email') !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$')
-    or review.changes ? 'phone' and (review.changes->>'phone') !~ '^[+0-9(). -]{5,32}$'
-  then raise exception 'Invalid edit review' using errcode = '22023'; end if;
+  perform lex_mcp.oauth_validate_edit(review.subject, review.changes);
 
   case review.subject
     when 'lead' then
@@ -115,6 +166,7 @@ begin
 end;
 $$;
 
-revoke all on function lex_mcp.oauth_edit_scope(text), public.crm_mcp_apply_reviewed_edit(uuid)
+revoke all on function lex_mcp.oauth_edit_scope(text), lex_mcp.oauth_validate_edit(text, jsonb),
+  public.crm_mcp_oauth_prepare_edit(text, text, uuid, integer, jsonb), public.crm_mcp_apply_reviewed_edit(uuid)
 from public, anon, authenticated;
 commit;
