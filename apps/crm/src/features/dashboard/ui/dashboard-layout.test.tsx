@@ -66,6 +66,7 @@ vi.mock('@/features/facturacion', () => ({
     ],
   }),
 }))
+vi.mock('@/features/gmail', () => ({ PersonalGmailCard: () => null }))
 vi.mock('@/features/onboarding', () => ({ useOnboardings: () => ({ data: [] }) }))
 vi.mock('@/features/tareas', () => ({
   useTareasPersistentes: () => ({

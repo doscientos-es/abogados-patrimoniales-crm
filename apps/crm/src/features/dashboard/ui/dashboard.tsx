@@ -1,16 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
+  ChevronsUp,
+  Equal,
   BriefcaseBusiness,
-  CalendarDays,
   Check,
   CheckCircle2,
   CircleDollarSign,
-  FileText,
-  FolderOpen,
-  HandCoins,
   ListTodo,
-  MessageSquare,
   UsersRound,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -19,7 +16,6 @@ import { toast } from 'sonner'
 import { PendingPanel } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
 import { useContactos } from '@/features/contactos'
 import { OPPORTUNITY_STAGE_LABELS, useOportunidades, type OportunidadResumen } from '@/features/crm'
@@ -39,6 +35,7 @@ import {
 } from '@/features/tareas'
 import { needsDeadlineValidation } from '@/features/tareas/application/task-visibility'
 import { DeadlineValidationBanner } from '@/features/tareas/ui/deadline-validation-banner'
+import { cn } from '@/lib/utils'
 import { isOverdue } from '@/shared/lib/time-status'
 
 import { PendingHandoffs } from './pending-handoffs'
@@ -47,6 +44,8 @@ import { RequiresAttention } from './requires-attention'
 const openTask = (status: string) => !['Completada', 'Cancelada'].includes(status)
 const PENDING_INVOICE_STATUSES = ['draft', 'cancelled', 'paid']
 const UPCOMING_WINDOW_MS = 14 * 86_400_000
+const ROW_CLASS =
+  'hover:bg-muted/50 focus-visible:ring-ring flex min-w-0 items-center gap-3 rounded-md px-2 py-2.5 transition-colors outline-none focus-visible:ring-2'
 type DashboardRoute = '/tareas' | '/oportunidades' | '/expedientes' | '/facturacion' | '/onboarding'
 
 type DashboardData = {
@@ -226,40 +225,82 @@ export function Dashboard() {
     : 0
   const summary = dashboardSummary(dashboard)
   const todayActions = buildTodayActions(dashboard, dashboardTime)
-  const risks = [
+  const allOpportunities = opportunitiesQuery.data ?? []
+  const stageCounts = Object.entries(OPPORTUNITY_STAGE_LABELS).map(([stage, label]) => ({
+    stage,
+    label,
+    value: allOpportunities.filter((item) => item.fase === stage).length,
+  }))
+  const maxStageCount = Math.max(1, ...stageCounts.map((item) => item.value))
+  const currency = dashboard.pendingInvoices[0]?.moneda ?? 'EUR'
+  const openTaskCount = dashboard.openTasks.length
+  const onTimeShare = openTaskCount
+    ? Math.round(((openTaskCount - dashboard.overdueTasks.length) / openTaskCount) * 100)
+    : 100
+
+  const kpis: KpiItem[] = [
     {
-      label: 'Tareas vencidas',
-      value: dashboard.overdueTasks.length,
-      detail: 'Requieren una acción inmediata.',
-      to: '/tareas' as const,
+      label: 'Tareas pendientes',
+      value: openTaskCount,
+      to: '/tareas',
+      icon: ListTodo,
+      tone: 'info',
+      footer: dashboard.overdueTasks.length
+        ? `${dashboard.overdueTasks.length} con fecha vencida`
+        : 'Todas en plazo',
+      progress: onTimeShare,
     },
     {
-      label: 'Fechas críticas',
-      value: dashboard.criticalDeadlines.length,
-      detail: 'Plazos o hitos que requieren revisión.',
-      to: '/tareas' as const,
+      label: 'Expedientes activos',
+      value: dashboard.activeCases.length,
+      to: '/expedientes',
+      icon: BriefcaseBusiness,
+      tone: 'neutro',
+      footer: dashboard.casesWithOverdueTask.size
+        ? `${dashboard.casesWithOverdueTask.size} con actuación vencida`
+        : 'Sin expedientes en riesgo',
     },
     {
-      label: 'Expedientes en riesgo',
-      value: dashboard.casesWithOverdueTask.size,
-      detail: 'Tienen al menos una tarea vencida.',
-      to: '/expedientes' as const,
+      label: 'Oportunidades activas',
+      value: dashboard.activeOpportunities.length,
+      to: '/oportunidades',
+      icon: UsersRound,
+      tone: 'exito',
+      footer: dashboard.leadsWithoutFollowUp.length
+        ? `${dashboard.leadsWithoutFollowUp.length} sin seguimiento`
+        : 'Todas con seguimiento',
     },
-  ].filter((risk) => risk.value > 0)
+    {
+      label: 'Facturas pendientes de cobro',
+      value: dashboard.pendingInvoices.length,
+      to: '/facturacion',
+      icon: CircleDollarSign,
+      tone: 'aviso',
+      footer: dashboard.pendingInvoices.length
+        ? `${formatCurrency(dashboard.pendingAmount, currency)} por cobrar`
+        : 'Sin cobros pendientes',
+    },
+  ]
 
   return (
-    <main className="mx-auto max-w-350 space-y-4 pb-8 sm:space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <main className="space-y-4 pb-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">Inicio</h1>
-          <p className="text-muted-foreground mt-1 text-sm">{summary}</p>
+          <p className="text-muted-foreground text-xs font-medium capitalize">
+            {new Intl.DateTimeFormat('es-ES', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+            }).format(dashboardTime)}
+          </p>
+          <h1 className="font-serif text-2xl font-semibold tracking-tight">Inicio</h1>
+          <p className="text-muted-foreground mt-0.5 text-sm">{summary}</p>
         </div>
-        <Link
-          to="/tareas"
-          className={buttonVariants({ size: 'sm', className: 'gap-2 rounded-xl' })}
-        >
-          <ListTodo className="size-4" aria-hidden="true" /> Ver tareas
-        </Link>
+        <div className="page-actions flex items-center gap-2">
+          <Link to="/tareas" className={buttonVariants()}>
+            <ListTodo aria-hidden="true" /> Ver tareas
+          </Link>
+        </div>
       </header>
       {session.user ? <PersonalGmailCard firmId={firmId} userId={session.user.id} /> : null}
       <DeadlineValidationBanner
@@ -276,98 +317,10 @@ export function Dashboard() {
       />
       <section
         aria-label="Resumen del despacho"
-        className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        {[
-          {
-            label: 'Tareas pendientes',
-            value: dashboard.openTasks.length,
-            to: '/tareas' as const,
-            icon: ListTodo,
-          },
-          {
-            label: 'Expedientes activos',
-            value: dashboard.activeCases.length,
-            to: '/expedientes' as const,
-            icon: BriefcaseBusiness,
-          },
-          {
-            label: 'Oportunidades activas',
-            value: dashboard.activeOpportunities.length,
-            to: '/oportunidades' as const,
-            icon: UsersRound,
-          },
-          {
-            label: 'Facturas pendientes de cobro',
-            value: dashboard.pendingInvoices.length,
-            to: '/facturacion' as const,
-            icon: CircleDollarSign,
-          },
-        ].map(({ label, value, to, icon: Icon }) => (
-          <Link
-            key={label}
-            to={to}
-            aria-label={`${value} ${label}`}
-            className="border-border/70 bg-card hover:border-primary/30 focus-visible:ring-ring flex min-w-0 flex-col gap-2 rounded-xl border p-3 shadow-sm transition-colors outline-none focus-visible:ring-2 sm:gap-3 sm:rounded-2xl sm:p-5"
-          >
-            <span className="flex items-center gap-2.5 sm:gap-3">
-              <span className="bg-primary/8 text-primary flex size-8 shrink-0 items-center justify-center rounded-lg sm:size-10 sm:rounded-xl">
-                <Icon className="size-4 sm:size-5" aria-hidden="true" />
-              </span>
-              <span className="text-xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-                {value}
-              </span>
-            </span>
-            <span className="text-muted-foreground text-xs leading-snug font-medium sm:text-sm">
-              {label}
-            </span>
-          </Link>
-        ))}
-      </section>
-      <section
-        aria-labelledby="quick-actions-heading"
-        className="flex flex-wrap items-center gap-2"
-      >
-        <span
-          id="quick-actions-heading"
-          className="text-muted-foreground mr-1 text-xs font-medium tracking-wide uppercase"
-        >
-          Accesos rápidos
-        </span>
-        {[
-          {
-            to: '/expedientes' as const,
-            icon: FolderOpen,
-            title: 'Expedientes',
-          },
-          {
-            to: '/tareas' as const,
-            icon: ListTodo,
-            title: 'Tareas',
-          },
-          {
-            to: '/comunicaciones' as const,
-            icon: MessageSquare,
-            title: 'Comunicaciones',
-          },
-          {
-            to: '/documentos' as const,
-            icon: FileText,
-            title: 'Documentos',
-          },
-        ].map(({ to, icon: Icon, title }) => (
-          <Link
-            key={title}
-            to={to}
-            className={buttonVariants({
-              variant: 'outline',
-              size: 'sm',
-              className: 'h-9 gap-2 rounded-xl px-3',
-            })}
-          >
-            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-            {title}
-          </Link>
+        {kpis.map((kpi) => (
+          <KpiCard key={kpi.label} {...kpi} />
         ))}
       </section>
       <RequiresAttention
@@ -379,254 +332,281 @@ export function Dashboard() {
         now={dashboardTime}
       />
       <PendingHandoffs firmId={firmId} userId={session.user?.id ?? null} />
-      <TodayActionInbox
-        actions={todayActions}
-        relatedRecords={relatedRecords}
-        contactNames={contactNames}
-        pending={changeTaskStatus.isPending}
-        onComplete={async (task) => {
-          try {
-            await changeTaskStatus.mutateAsync({ task, estado: 'Completada' })
-            toast.success('Tarea completada.')
-          } catch (error) {
-            toast.error(error instanceof Error ? error.message : 'No se pudo completar la tarea.')
-          }
-        }}
-      />
-      <DashboardControl dashboard={dashboard} />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <DashboardCard
-          className="lg:col-span-2"
-          title="Próximas tareas"
-          description="Tareas abiertas ordenadas por vencimiento y criticidad."
-          empty="No hay tareas abiertas."
-          action={<CardAction to="/tareas" label="Ver tareas" />}
+      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <Panel title="Leads por fase" subtitle="Distribución actual del embudo">
+          <ul className="space-y-3 px-4 pb-4">
+            {stageCounts.map(({ stage, label, value }) => (
+              <li key={stage}>
+                <div>
+                  <span className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                    <span className="truncate">{label}</span>
+                    <span className="text-muted-foreground tabular-nums">{value}</span>
+                  </span>
+                  <span className="bg-muted block h-1.5 overflow-hidden rounded-full">
+                    <span
+                      className={cn(
+                        'block h-full rounded-full transition-[width]',
+                        stage === 'won'
+                          ? 'bg-success'
+                          : stage === 'lost'
+                            ? 'bg-muted-foreground/40'
+                            : 'bg-primary',
+                      )}
+                      style={{ width: `${(value / maxStageCount) * 100}%` }}
+                    />
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        <Panel
+          title="Próximas fechas"
+          subtitle="Tareas abiertas · Por vencimiento"
+          action={<CardAction to="/tareas" label="Ver todas" />}
         >
-          {dashboard.immediateTasks.map((task) => (
-            <Link
-              key={task.id}
-              to="/tareas"
-              className="hover:bg-muted/50 focus-visible:ring-ring -mx-2 flex flex-wrap items-center justify-between gap-3 rounded-md border-b px-2 py-3 transition-colors outline-none last:border-0 focus-visible:ring-2"
-            >
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{task.titulo}</span>
-                <span className="text-muted-foreground block text-xs">
-                  {relatedRecords.get(task.expedienteId ?? task.oportunidadId ?? '') ??
-                    'Sin vínculo'}{' '}
-                  · {formatTaskDueDate(task)}
-                </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1.5">
-                <Badge variant="outline">{task.tipo}</Badge>
-                {isOverdue(task.venceEn, dashboardTime) ? (
-                  <Badge variant="destructive">Vencida</Badge>
-                ) : task.critico ? (
-                  <Badge variant="destructive">Crítica</Badge>
-                ) : null}
-              </span>
-            </Link>
-          ))}
-        </DashboardCard>
-        <DashboardCard
-          title="Riesgos operativos"
-          description="Aspectos que requieren revisión."
-          empty=""
-        >
-          {risks.length ? (
-            risks.map((risk) => (
-              <Link
-                key={risk.label}
-                to={risk.to}
-                className="hover:bg-muted/50 focus-visible:ring-ring -mx-2 flex items-center gap-3 rounded-md px-2 py-3 transition-colors outline-none focus-visible:ring-2"
-              >
-                <span className="bg-destructive/10 text-destructive flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full px-2 text-lg font-semibold tabular-nums">
-                  {risk.value}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-base font-semibold">{risk.label}</span>
-                  <span className="text-muted-foreground block text-sm">{risk.detail}</span>
-                </span>
-                <ArrowRight
-                  className="text-muted-foreground ml-auto h-4 w-4 shrink-0"
-                  aria-hidden="true"
-                />
-              </Link>
-            ))
+          {dashboard.immediateTasks.length ? (
+            <ul className="divide-y px-2 pb-2">
+              {dashboard.immediateTasks.map((task) => {
+                const overdue = isOverdue(task.venceEn, dashboardTime)
+                const today = isSameCalendarDay(task.venceEn, dashboardTime)
+                return (
+                  <li key={task.id}>
+                    <Link to="/tareas" className={ROW_CLASS}>
+                      {task.critico || overdue ? (
+                        <ChevronsUp
+                          className="text-destructive h-4 w-4 shrink-0"
+                          aria-label="Prioritaria"
+                        />
+                      ) : (
+                        <Equal className="text-warning h-4 w-4 shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="text-muted-foreground w-16 shrink-0 truncate text-xs">
+                        {relatedRecords.get(task.expedienteId ?? task.oportunidadId ?? '') ?? '—'}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm">{task.titulo}</span>
+                      <Badge variant="secondary" className="hidden shrink-0 sm:inline-flex">
+                        {task.tipo}
+                      </Badge>
+                      <span
+                        className={cn(
+                          'w-14 shrink-0 text-right text-xs font-medium tabular-nums',
+                          overdue
+                            ? 'text-destructive'
+                            : today
+                              ? 'text-warning-foreground'
+                              : 'text-muted-foreground',
+                        )}
+                      >
+                        {formatShortDate(task.venceEn)}
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
           ) : (
-            <div className="flex items-start gap-3 py-2">
-              <CheckCircle2 className="text-success mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-              <p className="text-muted-foreground text-sm">No hay riesgos operativos detectados.</p>
-            </div>
+            <EmptyPanel>No hay tareas abiertas.</EmptyPanel>
           )}
-        </DashboardCard>
+        </Panel>
+        <Panel
+          className="lg:col-span-2 xl:col-span-1"
+          title="Bandeja de hoy"
+          subtitle="Plazos, seguimientos y cobros que requieren atención"
+          badge={todayActions.length ? `${todayActions.length} pendientes` : undefined}
+          action={<CardAction to="/tareas" label="Ver todas" />}
+        >
+          {todayActions.length ? (
+            <ul className="max-h-[19rem] divide-y overflow-y-auto px-2 pb-2">
+              {todayActions.map((action) => (
+                <TodayActionRow
+                  key={action.id}
+                  action={action}
+                  relatedRecords={relatedRecords}
+                  contactNames={contactNames}
+                  pending={changeTaskStatus.isPending}
+                  onComplete={async (task) => {
+                    try {
+                      await changeTaskStatus.mutateAsync({ task, estado: 'Completada' })
+                      toast.success('Tarea completada.')
+                    } catch (error) {
+                      toast.error(
+                        error instanceof Error ? error.message : 'No se pudo completar la tarea.',
+                      )
+                    }
+                  }}
+                />
+              ))}
+            </ul>
+          ) : (
+            <EmptyPanel>
+              <CheckCircle2 className="text-success h-4 w-4 shrink-0" aria-hidden="true" />
+              Todo bajo control.
+            </EmptyPanel>
+          )}
+        </Panel>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <DashboardCard
-          title="Oportunidades que requieren avance"
-          description="Primero las que no tienen seguimiento y las que están en fase de presupuesto."
-          empty="No hay oportunidades que requieran seguimiento."
-          action={<CardAction to="/oportunidades" label="Ver oportunidades" />}
-        >
-          {dashboard.attentionOpportunities.slice(0, 5).map((item) => (
-            <Link
-              key={item.id}
-              to="/oportunidades/$id"
-              params={{ id: item.id }}
-              className="hover:bg-muted/50 focus-visible:ring-ring -mx-2 flex flex-wrap items-center justify-between gap-3 rounded-md border-b px-2 py-3 transition-colors outline-none last:border-0 focus-visible:ring-2"
-            >
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">
-                  {item.referencia} · {item.titulo}
-                </span>
-                <span className="text-muted-foreground block truncate text-xs">
-                  {contactNames.get(item.contactoId) ?? 'Contacto no disponible'}
-                </span>
-              </span>
-              <span className="flex shrink-0 flex-wrap justify-end gap-1.5">
-                <Badge variant="secondary">{OPPORTUNITY_STAGE_LABELS[item.fase]}</Badge>
-                {!dashboard.leadsWithoutFollowUp.some((lead) => lead.id === item.id) ? null : (
-                  <Badge variant="outline">Sin seguimiento</Badge>
-                )}
-              </span>
-            </Link>
-          ))}
-        </DashboardCard>
-        <DashboardCard
-          title="Cobros pendientes"
-          description="Facturas emitidas con saldo pendiente de cobro."
-          empty="No hay cobros pendientes."
-          action={<CardAction to="/facturacion" label="Ver facturación" />}
-        >
-          {dashboard.pendingInvoices.slice(0, 5).map((invoice) => (
-            <Link
-              key={invoice.id}
-              to="/facturacion"
-              className="hover:bg-muted/50 focus-visible:ring-ring -mx-2 flex items-center justify-between gap-3 rounded-md border-b px-2 py-3 transition-colors outline-none last:border-0 focus-visible:ring-2"
-            >
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{invoice.referencia}</span>
-                <span className="text-muted-foreground block truncate text-xs">
-                  {invoice.cliente}
-                </span>
-              </span>
-              <span className="text-warning-foreground shrink-0 text-sm font-semibold tabular-nums">
-                {formatCurrency(invoice.importePendiente, invoice.moneda)}
-              </span>
-            </Link>
-          ))}
-        </DashboardCard>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <DashboardCard
-          title="Actividad reciente"
-          description="Últimas actuaciones registradas en los expedientes."
-          empty="Todavía no hay actuaciones registradas."
-        >
-          {dashboard.recentActivities.slice(0, 6).map((activity) => (
-            <Link
-              key={activity.id}
-              to="/expedientes/$id"
-              params={{ id: activity.expedienteId }}
-              className="hover:bg-muted/50 focus-visible:ring-ring -mx-2 block rounded-md border-b px-2 py-3 transition-colors outline-none last:border-0 focus-visible:ring-2"
-            >
-              <p className="truncate text-sm font-medium">{activity.titulo}</p>
-              <p className="text-muted-foreground text-xs">
-                {formatActivityDate(activity.ocurridaEn)} ·{' '}
-                {relatedRecords.get(activity.expedienteId) ?? 'Expediente no disponible'}
-              </p>
-            </Link>
-          ))}
-        </DashboardCard>
-        <DashboardCard
-          title="Presupuestos en curso"
-          description="Oportunidades que ya han alcanzado la fase de presupuesto."
-          empty="No hay presupuestos en curso."
-        >
-          {dashboard.activeQuoteOpportunities.slice(0, 6).map((item) => (
-            <Link
-              key={item.id}
-              to="/oportunidades/$id"
-              params={{ id: item.id }}
-              className="hover:bg-muted/50 focus-visible:ring-ring flex items-center justify-between gap-3 rounded-xl border px-3 py-3 transition-colors outline-none focus-visible:ring-2"
-            >
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">
-                  {item.referencia} · {item.titulo}
-                </span>
-                <span className="text-muted-foreground block truncate text-xs">
-                  {contactNames.get(item.contactoId) ?? 'Contacto no disponible'}
-                </span>
-              </span>
-              <Badge variant="secondary">{OPPORTUNITY_STAGE_LABELS[item.fase]}</Badge>
-            </Link>
-          ))}
-        </DashboardCard>
-      </div>
+      <Panel
+        title="Oportunidades que requieren avance"
+        subtitle="Primero las que no tienen seguimiento"
+        action={<CardAction to="/oportunidades" label="Ver tablero" />}
+      >
+        {dashboard.attentionOpportunities.length ? (
+          <ul className="divide-y px-2 pb-2">
+            {dashboard.attentionOpportunities.slice(0, 6).map((item) => {
+              const withoutFollowUp = dashboard.leadsWithoutFollowUp.some(
+                (lead) => lead.id === item.id,
+              )
+              return (
+                <li key={item.id}>
+                  <Link to="/oportunidades/$id" params={{ id: item.id }} className={ROW_CLASS}>
+                    {withoutFollowUp ? (
+                      <ChevronsUp
+                        className="text-destructive h-4 w-4 shrink-0"
+                        aria-label="Sin seguimiento"
+                      />
+                    ) : (
+                      <Equal className="text-warning h-4 w-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="text-muted-foreground w-16 shrink-0 truncate text-xs">
+                      {item.referencia}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm">{item.titulo}</span>
+                    <span className="text-muted-foreground hidden min-w-0 flex-1 truncate text-xs md:block">
+                      {contactNames.get(item.contactoId) ?? 'Contacto no disponible'}
+                    </span>
+                    <Badge variant="secondary" className="shrink-0">
+                      {OPPORTUNITY_STAGE_LABELS[item.fase]}
+                    </Badge>
+                    <span className="text-muted-foreground hidden w-14 shrink-0 text-right text-xs tabular-nums sm:block">
+                      {formatShortDate(item.actualizada)}
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <EmptyPanel>No hay oportunidades que requieran seguimiento.</EmptyPanel>
+        )}
+      </Panel>
     </main>
   )
 }
 
-function TodayActionInbox({
-  actions,
-  relatedRecords,
-  contactNames,
-  pending,
-  onComplete,
+type KpiTone = 'neutro' | 'info' | 'exito' | 'aviso'
+
+type KpiItem = {
+  label: string
+  value: number
+  to: DashboardRoute
+  icon: typeof ListTodo
+  tone: KpiTone
+  footer: string
+  progress?: number
+}
+
+const KPI_TONES: Record<KpiTone, string> = {
+  neutro: 'bg-primary/8 text-primary',
+  info: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  exito: 'bg-success/12 text-success',
+  aviso: 'bg-warning/15 text-warning-foreground',
+}
+
+function KpiCard({ label, value, to, icon: Icon, tone, footer, progress }: KpiItem) {
+  return (
+    <Link
+      to={to}
+      aria-label={`${value} ${label}`}
+      className="border-border/70 bg-muted/40 hover:border-primary/30 focus-visible:ring-ring block rounded-xl border p-1 shadow-sm transition-colors outline-none focus-visible:ring-2"
+    >
+      <span className="border-border/70 bg-card flex items-center gap-3 rounded-lg border px-4 py-3">
+        <span
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center rounded-lg',
+            KPI_TONES[tone],
+          )}
+        >
+          <Icon className="size-4" aria-hidden="true" />
+        </span>
+        <span className="min-w-0">
+          <span className="text-muted-foreground block truncate text-xs">{label}</span>
+          <span className="block text-xl leading-tight font-semibold tracking-tight tabular-nums">
+            {value}
+          </span>
+        </span>
+      </span>
+      <span className="text-muted-foreground flex items-center justify-between gap-3 px-3 pt-2 pb-1 text-xs">
+        <span className="truncate">{footer}</span>
+        {progress !== undefined ? (
+          <span className="bg-border block h-1 w-16 shrink-0 overflow-hidden rounded-full">
+            <span
+              className="bg-success block h-full rounded-full"
+              style={{ width: `${progress}%` }}
+            />
+          </span>
+        ) : null}
+      </span>
+    </Link>
+  )
+}
+
+function Panel({
+  title,
+  subtitle,
+  badge,
+  action,
+  className,
+  children,
 }: {
-  actions: TodayAction[]
-  relatedRecords: ReadonlyMap<string, string>
-  contactNames: ReadonlyMap<string, string>
-  pending: boolean
-  onComplete: (task: TareaPersistida) => Promise<void>
+  title: string
+  subtitle?: string
+  badge?: string | undefined
+  action?: ReactNode
+  className?: string
+  children: ReactNode
 }) {
-  const actionCount = actions.length
   return (
     <section
-      aria-labelledby="today-actions-heading"
-      className="border-border/70 bg-card overflow-hidden rounded-2xl border shadow-sm"
-    >
-      <div className="border-border/70 bg-primary/5 flex flex-wrap items-center justify-between gap-3 border-b px-5 py-5 sm:px-6">
-        <div>
-          <p className="text-primary text-xs font-semibold tracking-[0.12em] uppercase">
-            Bandeja de hoy
-          </p>
-          <h2 id="today-actions-heading" className="mt-1 font-serif text-xl font-semibold">
-            {actionCount ? 'Acciones prioritarias' : 'Todo bajo control.'}
-          </h2>
-          {actionCount ? (
-            <p className="text-muted-foreground mt-1 text-sm">
-              {actionCount} {actionCount === 1 ? 'acción mostrada' : 'acciones mostradas'}
-            </p>
-          ) : null}
-        </div>
-        {actionCount ? (
-          <Link
-            to="/tareas"
-            className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'shrink-0' })}
-          >
-            Ver todas <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        ) : null}
-      </div>
-      {actionCount ? (
-        <ul className="divide-y">
-          {actions.map((action) => (
-            <TodayActionRow
-              key={action.id}
-              action={action}
-              relatedRecords={relatedRecords}
-              contactNames={contactNames}
-              pending={pending}
-              onComplete={onComplete}
-            />
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground px-5 py-6 text-sm sm:px-6">
-          No hay plazos, seguimientos ni cobros que requieran atención inmediata.
-        </p>
+      aria-label={title}
+      className={cn(
+        'border-border/70 bg-card flex min-w-0 flex-col rounded-xl border shadow-sm',
+        className,
       )}
+    >
+      <header className="flex items-start justify-between gap-3 px-4 pt-4 pb-3">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            {title}
+            {badge ? (
+              <span className="bg-primary/10 text-primary rounded-full px-1.5 py-0.5 text-[10px] font-medium">
+                {badge}
+              </span>
+            ) : null}
+          </h2>
+          {subtitle ? <p className="text-muted-foreground mt-0.5 text-xs">{subtitle}</p> : null}
+        </div>
+        {action}
+      </header>
+      {children}
     </section>
+  )
+}
+
+function EmptyPanel({ children }: { children: ReactNode }) {
+  return (
+    <p className="text-muted-foreground flex items-center gap-2 px-4 pb-4 text-sm">{children}</p>
+  )
+}
+
+function CardAction({ to, label }: { to: DashboardRoute; label: string }) {
+  return (
+    <Link
+      to={to}
+      className="text-foreground hover:text-primary focus-visible:ring-ring inline-flex shrink-0 items-center gap-1 rounded-sm text-xs font-medium outline-none focus-visible:ring-2"
+    >
+      {label} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+    </Link>
   )
 }
 
@@ -643,19 +623,23 @@ function TodayActionRow({
   pending: boolean
   onComplete: (task: TareaPersistida) => Promise<void>
 }) {
-  const toneClass = action.tone === 'riesgo' ? 'bg-destructive' : 'bg-warning'
+  const iconClass = cn(
+    'flex size-8 shrink-0 items-center justify-center rounded-lg',
+    action.tone === 'riesgo'
+      ? 'bg-destructive/10 text-destructive'
+      : 'bg-warning/15 text-warning-foreground',
+  )
 
   if (action.type === 'task') {
     const { task } = action
     return (
-      <li className="hover:bg-muted/30 flex flex-wrap items-center gap-3 px-5 py-4 transition-colors sm:px-6">
-        <span className={`h-8 w-1 shrink-0 rounded-full ${toneClass}`} aria-hidden="true" />
-        <Link
-          to="/tareas"
-          className="min-w-0 flex-1 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
-        >
-          <span className="block text-base font-semibold break-words">{task.titulo}</span>
-          <span className="text-muted-foreground block text-sm break-words">
+      <li className="flex items-center gap-3 px-2 py-2.5">
+        <span className={iconClass}>
+          <ListTodo className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <Link to="/tareas" className="min-w-0 flex-1 rounded-sm outline-none focus-visible:ring-2">
+          <span className="block truncate text-sm font-medium">{task.titulo}</span>
+          <span className="text-muted-foreground block truncate text-xs">
             {relatedRecords.get(task.expedienteId ?? task.oportunidadId ?? '') ?? 'Sin vínculo'} ·{' '}
             {formatTaskDueDate(task)}
           </span>
@@ -664,11 +648,11 @@ function TodayActionRow({
           type="button"
           size="sm"
           variant="outline"
-          className="shrink-0"
+          className="h-7 shrink-0 px-2 text-xs"
           disabled={pending}
           onClick={() => void onComplete(task)}
         >
-          <Check className="h-4 w-4" aria-hidden="true" /> Completar
+          <Check className="h-3.5 w-3.5" aria-hidden="true" /> Completar
         </Button>
       </li>
     )
@@ -677,26 +661,24 @@ function TodayActionRow({
   if (action.type === 'opportunity') {
     const { opportunity } = action
     return (
-      <li className="hover:bg-muted/30 flex flex-wrap items-center gap-3 px-5 py-4 transition-colors sm:px-6">
-        <span className={`h-8 w-1 shrink-0 rounded-full ${toneClass}`} aria-hidden="true" />
+      <li>
         <Link
           to="/oportunidades/$id"
           params={{ id: opportunity.id }}
-          className="min-w-0 flex-1 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+          className="hover:bg-muted/50 flex items-center gap-3 rounded-md px-2 py-2.5 outline-none focus-visible:ring-2"
         >
-          <span className="block text-base font-semibold break-words">
-            {opportunity.referencia} · {opportunity.titulo}
+          <span className={iconClass}>
+            <UsersRound className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="text-muted-foreground block text-sm break-words">
-            Sin seguimiento · {contactNames.get(opportunity.contactoId) ?? 'Contacto no disponible'}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">
+              {opportunity.referencia} · {opportunity.titulo}
+            </span>
+            <span className="text-muted-foreground block truncate text-xs">
+              Sin seguimiento ·{' '}
+              {contactNames.get(opportunity.contactoId) ?? 'Contacto no disponible'}
+            </span>
           </span>
-        </Link>
-        <Link
-          to="/oportunidades/$id"
-          params={{ id: opportunity.id }}
-          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'shrink-0' })}
-        >
-          Abrir
         </Link>
       </li>
     )
@@ -704,248 +686,34 @@ function TodayActionRow({
 
   const { invoice } = action
   return (
-    <li className="hover:bg-muted/30 flex flex-wrap items-center gap-3 px-5 py-4 transition-colors sm:px-6">
-      <span className={`h-8 w-1 shrink-0 rounded-full ${toneClass}`} aria-hidden="true" />
+    <li>
       <Link
         to="/facturacion"
-        className="min-w-0 flex-1 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+        className="hover:bg-muted/50 flex items-center gap-3 rounded-md px-2 py-2.5 outline-none focus-visible:ring-2"
       >
-        <span className="block text-base font-semibold break-words">
-          Cobro pendiente · {invoice.referencia}
+        <span className={iconClass}>
+          <CircleDollarSign className="h-4 w-4" aria-hidden="true" />
         </span>
-        <span className="text-muted-foreground block text-sm break-words">
-          {invoice.cliente} · {formatCurrency(invoice.importePendiente, invoice.moneda)}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">
+            Cobro pendiente · {invoice.referencia}
+          </span>
+          <span className="text-muted-foreground block truncate text-xs">
+            {invoice.cliente} · {formatCurrency(invoice.importePendiente, invoice.moneda)}
+          </span>
         </span>
-      </Link>
-      <Link
-        to="/facturacion"
-        className={buttonVariants({ variant: 'outline', size: 'sm', className: 'shrink-0' })}
-      >
-        Revisar
       </Link>
     </li>
   )
 }
 
-type MetricTone = 'neutro' | 'exito' | 'aviso' | 'riesgo' | 'info'
-
-type ControlMetric = {
-  label: string
-  value: number
-  to: DashboardRoute
-  tone: MetricTone
-}
-
-function DashboardControl({ dashboard }: { dashboard: ReturnType<typeof buildDashboardMetrics> }) {
-  const groups: Array<{ title: string; icon: typeof CalendarDays; metrics: ControlMetric[] }> = [
-    {
-      title: 'Trabajo diario',
-      icon: CalendarDays,
-      metrics: [
-        {
-          label: 'Tareas pendientes',
-          value: dashboard.openTasks.length,
-          to: '/tareas',
-          tone: 'aviso',
-        },
-        {
-          label: 'Tareas vencidas',
-          value: dashboard.overdueTasks.length,
-          to: '/tareas',
-          tone: 'riesgo',
-        },
-        {
-          label: 'Actuaciones de hoy',
-          value: dashboard.todayEvents.length,
-          to: '/tareas',
-          tone: 'info',
-        },
-        {
-          label: 'Próximas citas',
-          value: dashboard.upcomingEvents.length,
-          to: '/tareas',
-          tone: 'neutro',
-        },
-      ],
-    },
-    {
-      title: 'Captación',
-      icon: UsersRound,
-      metrics: [
-        {
-          label: 'Fechas críticas',
-          value: dashboard.criticalDeadlines.length,
-          to: '/tareas',
-          tone: 'riesgo',
-        },
-        {
-          label: 'Leads nuevos',
-          value: dashboard.newLeads.length,
-          to: '/oportunidades',
-          tone: 'info',
-        },
-        {
-          label: 'Sin seguimiento',
-          value: dashboard.leadsWithoutFollowUp.length,
-          to: '/oportunidades',
-          tone: 'aviso',
-        },
-        {
-          label: 'Expedientes activos',
-          value: dashboard.activeCases.length,
-          to: '/expedientes',
-          tone: 'exito',
-        },
-      ],
-    },
-    {
-      title: 'Onboarding y cobros',
-      icon: HandCoins,
-      metrics: [
-        {
-          label: 'Pendientes de elaboración',
-          value: dashboard.preparationQuotes.length,
-          to: '/oportunidades',
-          tone: 'aviso',
-        },
-        {
-          label: 'Pendientes de validación',
-          value: dashboard.validationQuotes.length,
-          to: '/oportunidades',
-          tone: 'riesgo',
-        },
-        {
-          label: 'Enviados sin respuesta',
-          value: dashboard.sentQuotes.length,
-          to: '/oportunidades',
-          tone: 'info',
-        },
-        {
-          label: 'Proformas pendientes',
-          value: dashboard.pendingProformas.length,
-          to: '/onboarding',
-          tone: 'aviso',
-        },
-        {
-          label: 'Expedientes con actuación vencida',
-          value: dashboard.casesWithOverdueTask.size,
-          to: '/expedientes',
-          tone: 'riesgo',
-        },
-      ],
-    },
-  ]
-
-  return (
-    <section aria-label="Centro de control operativo">
-      <div className="mb-4">
-        <h2 className="font-serif text-xl font-semibold">Resumen operativo</h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Una visión de la actividad del despacho.
-        </p>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        {groups.map((group) => (
-          <MetricGroup key={group.title} {...group} />
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function MetricGroup({
-  title,
-  icon: Icon,
-  metrics,
-}: {
-  title: string
-  icon: typeof CalendarDays
-  metrics: ControlMetric[]
-}) {
-  return (
-    <div className="border-border/70 bg-card rounded-2xl border p-5 shadow-sm">
-      <div className="mb-3 flex items-center gap-3">
-        <span className="bg-primary/8 text-primary flex size-9 items-center justify-center rounded-xl">
-          <Icon className="size-4" aria-hidden="true" />
-        </span>
-        <h3 className="text-sm font-semibold">{title}</h3>
-      </div>
-      <ul className="divide-y">
-        {metrics.map((metric) => (
-          <CompactMetric key={metric.label} {...metric} />
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-function CompactMetric({ label, value, tone, to }: ControlMetric) {
-  const valueClass = {
-    neutro: 'text-foreground',
-    exito: 'text-success',
-    aviso: 'text-warning-foreground',
-    riesgo: 'text-destructive',
-    info: 'text-primary',
-  }[tone]
-  return (
-    <li className="list-none">
-      <Link
-        to={to}
-        className="hover:bg-muted/50 focus-visible:ring-ring group -mx-2 flex min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 transition-colors outline-none focus-visible:ring-2"
-      >
-        <span className="text-muted-foreground min-w-0 flex-1 text-sm">{label}</span>
-        <span className={`text-base font-semibold tabular-nums ${valueClass}`}>{value}</span>
-        <ArrowRight
-          className="text-muted-foreground h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-          aria-hidden="true"
-        />
-        <span className="sr-only">Ver listado de {label}</span>
-      </Link>
-    </li>
-  )
-}
-
-function CardAction({ to, label }: { to: DashboardRoute; label: string }) {
-  return (
-    <Link
-      to={to}
-      className="text-primary hover:text-primary/80 focus-visible:ring-ring inline-flex items-center gap-1 rounded-sm text-xs font-medium outline-none focus-visible:ring-2"
-    >
-      {label} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-    </Link>
-  )
-}
-
-function DashboardCard({
-  title,
-  description,
-  empty,
-  children,
-  className,
-  action,
-}: {
-  title: string
-  description?: string
-  empty: string
-  children: ReactNode
-  className?: string
-  action?: ReactNode
-}) {
-  const hasChildren = Array.isArray(children) ? children.length > 0 : Boolean(children)
-  return (
-    <Card className={`border-border/70 rounded-2xl shadow-sm ${className ?? ''}`}>
-      <CardHeader className="flex-row items-start justify-between gap-3 pb-3">
-        <div className="min-w-0">
-          <CardTitle className="text-base font-semibold">{title}</CardTitle>
-          {description ? <p className="text-muted-foreground mt-1 text-sm">{description}</p> : null}
-        </div>
-        {action}
-      </CardHeader>
-      <CardContent>
-        {hasChildren ? children : <p className="text-muted-foreground text-sm">{empty}</p>}
-      </CardContent>
-    </Card>
-  )
+function formatShortDate(value: string | null) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' })
+    .format(date)
+    .replace('.', '')
 }
 
 function metricHint(value: number, singular: string, plural: string) {
@@ -1009,12 +777,6 @@ function isSameCalendarDay(value: string | null, now: number) {
     date.getFullYear() === reference.getFullYear() &&
     date.getMonth() === reference.getMonth() &&
     date.getDate() === reference.getDate()
-  )
-}
-
-function formatActivityDate(value: string) {
-  return new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(value),
   )
 }
 

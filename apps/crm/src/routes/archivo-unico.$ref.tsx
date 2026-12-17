@@ -44,7 +44,7 @@ function AuRecordPage() {
   const { original, events, caseRow, document } = query.data
 
   return (
-    <main className="mx-auto max-w-2xl space-y-5 p-6">
+    <main className="max-w-2xl space-y-5">
       <header>
         <p className="text-muted-foreground text-xs tracking-wide uppercase">
           Abogados Patrimoniales · Archivo único

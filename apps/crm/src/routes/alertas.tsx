@@ -47,7 +47,7 @@ function AlertasPage() {
   const criticalCount = allAlerts.filter((item) => item.level === 'critical').length
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5">
+    <main className="space-y-5">
       <SectionHeader title="Alertas y control" />
       <p className="text-muted-foreground text-sm">
         Avisos de expedientes sin siguiente acción, sin actividad, con plazos sin validar o con

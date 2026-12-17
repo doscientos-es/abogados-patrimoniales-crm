@@ -47,7 +47,7 @@ function ActuacionesPage() {
   const memberNames = new Map((members.data ?? []).map((item) => [item.id, item.nombre]))
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5">
+    <main className="space-y-5">
       <SectionHeader title="Actuaciones" />
       {!activities.data?.length ? (
         <Card>

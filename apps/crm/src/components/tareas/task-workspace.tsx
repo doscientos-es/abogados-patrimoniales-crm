@@ -586,7 +586,7 @@ export function TaskWorkspace() {
   )
 
   return (
-    <main className="mx-auto max-w-6xl space-y-4 p-6">
+    <main className="space-y-4">
       <SectionHeader
         title="Tareas y plazos"
         actions={
@@ -832,6 +832,7 @@ export function TaskWorkspace() {
         </Badge>
         <div className="ml-auto">
           <ViewSwitch
+            size="lg"
             value={view}
             onChange={(value) => setView(value as TaskView)}
             options={[

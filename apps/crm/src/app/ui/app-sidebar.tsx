@@ -33,7 +33,6 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 import { AccountMenu } from '@/features/auth'
-import { GlobalSearchTrigger } from '@/features/search'
 import { TaskNotificationsBell } from '@/features/tareas/ui/task-notifications-bell'
 import { cn } from '@/lib/utils'
 
@@ -71,7 +70,6 @@ export function AppSidebar({
   isMobile,
   onClose,
   onNavigate,
-  onOpenSearch,
   closeButtonRef,
 }: {
   open: boolean
@@ -79,7 +77,6 @@ export function AppSidebar({
   isMobile: boolean
   onClose: () => void
   onNavigate: () => void
-  onOpenSearch: () => void
   closeButtonRef: RefObject<HTMLButtonElement | null>
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
@@ -112,8 +109,13 @@ export function AppSidebar({
       )}
     >
       <div className="flex h-full min-w-0 flex-1 flex-col">
-        <SidebarHeader className="border-sidebar-foreground/10 gap-4 border-b px-3 pt-5 pb-4">
-          <div className={cn('flex items-center gap-1', collapsed && 'flex-col gap-2')}>
+        <SidebarHeader
+          className={cn(
+            'border-sidebar-foreground/10 shrink-0 justify-center border-b px-3',
+            collapsed ? 'py-3' : 'h-14 py-0',
+          )}
+        >
+          <div className={cn('flex items-center gap-0.5', collapsed && 'flex-col gap-1')}>
             <Link
               to="/"
               aria-label="LEX.EUS · Inicio"
@@ -126,7 +128,7 @@ export function AppSidebar({
               <img
                 src="/logo-lex.svg"
                 alt=""
-                className="size-10 shrink-0 object-contain brightness-0 invert"
+                className="size-8 shrink-0 object-contain brightness-0 invert"
               />
               {!collapsed ? (
                 <span className="text-sidebar-foreground min-w-0 truncate font-serif text-lg leading-tight font-semibold tracking-wide">
@@ -148,16 +150,18 @@ export function AppSidebar({
               <PanelLeft className="size-4" aria-hidden="true" />
             </Button>
           </div>
-          <GlobalSearchTrigger onOpen={onOpenSearch} compact={collapsed} />
         </SidebarHeader>
 
-        <SidebarContent className="gap-0 py-3">
+        <SidebarContent className="[scrollbar-width:none] gap-0 py-2 [&::-webkit-scrollbar]:hidden">
           <nav aria-label="Secciones">
-            {groups.map((g) => (
-              <SidebarGroup key={g.label} className={cn('px-3 py-1', collapsed && 'py-2')}>
+            {groups.map((g, index) => (
+              <SidebarGroup
+                key={g.label}
+                className={cn('px-3 py-0.5', index > 0 && 'mt-3', collapsed && 'py-1.5')}
+              >
                 <SidebarGroupLabel
                   className={cn(
-                    'text-sidebar-foreground/60 h-7 px-3 text-[10px] font-semibold tracking-[0.12em] uppercase',
+                    'text-sidebar-foreground/50 h-6 px-3 text-[10px] font-semibold tracking-[0.12em] uppercase',
                     collapsed && 'sr-only',
                   )}
                 >
@@ -171,9 +175,9 @@ export function AppSidebar({
                           asChild
                           isActive={active(item.url)}
                           className={cn(
-                            'text-sidebar-foreground/80 hover:text-sidebar-foreground relative h-9 rounded-lg text-[13px] transition-colors hover:bg-white/8 data-[active=true]:bg-white/12 data-[active=true]:text-white data-[active=true]:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] motion-reduce:transition-none',
-                            'before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-sky-300 before:opacity-0 data-[active=true]:before:opacity-100',
-                            '[&>svg]:text-sidebar-foreground/65 data-[active=true]:[&>svg]:text-sky-200',
+                            'text-sidebar-foreground/75 hover:text-sidebar-foreground h-8 rounded-lg text-[13px] transition-colors hover:bg-white/6 motion-reduce:transition-none',
+                            'data-[active=true]:bg-white/12 data-[active=true]:font-medium data-[active=true]:text-white',
+                            '[&>svg]:text-sidebar-foreground/60 data-[active=true]:[&>svg]:text-sky-300',
                             collapsed ? 'justify-center px-0' : 'gap-3 px-3',
                           )}
                         >
@@ -195,22 +199,20 @@ export function AppSidebar({
             ))}
           </nav>
         </SidebarContent>
-        <SidebarFooter className="border-sidebar-foreground/10 shrink-0 border-t bg-black/10 p-3">
-          <div className={cn('flex items-center gap-1', collapsed && 'flex-col')}>
-            <div className={cn('min-w-0', collapsed ? 'w-full' : 'flex-1')}>
-              <AccountMenu compact={collapsed} />
-            </div>
+        <SidebarFooter className="border-sidebar-foreground/10 shrink-0 gap-1.5 border-t bg-black/10 px-3 py-2">
+          <div className={cn('flex items-center gap-0.5 px-1', collapsed && 'flex-col')}>
             <Link
               to="/calendario"
               aria-label="Abrir calendario"
               title="Abrir calendario"
               onClick={onNavigate}
-              className="text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring inline-flex size-9 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-2"
+              className="text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring inline-flex size-8 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-2"
             >
               <CalendarDays className="size-4" aria-hidden="true" />
             </Link>
             <TaskNotificationsBell onNavigate={onNavigate} />
           </div>
+          <AccountMenu compact={collapsed} />
         </SidebarFooter>
       </div>
     </aside>

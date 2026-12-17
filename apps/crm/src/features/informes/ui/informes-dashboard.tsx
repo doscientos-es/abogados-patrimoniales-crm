@@ -144,7 +144,7 @@ export function InformesDashboard() {
   )
 
   return (
-    <div className="mx-auto max-w-[1440px] pb-6">
+    <div className="pb-6">
       <SectionHeader title="Informes" />
 
       <section

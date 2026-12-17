@@ -38,7 +38,7 @@ import { AppSidebar } from './app-sidebar'
 
 afterEach(cleanup)
 
-it('sitúa búsqueda arriba y cuenta, calendario y avisos en el pie', () => {
+it('deja la búsqueda fuera del menú y sitúa cuenta, calendario y avisos en el pie', () => {
   const onNavigate = vi.fn()
   render(
     <SidebarProvider>
@@ -48,7 +48,6 @@ it('sitúa búsqueda arriba y cuenta, calendario y avisos en el pie', () => {
         isMobile={false}
         onClose={vi.fn()}
         onNavigate={onNavigate}
-        onOpenSearch={vi.fn()}
         closeButtonRef={createRef()}
       />
     </SidebarProvider>,
@@ -63,7 +62,7 @@ it('sitúa búsqueda arriba y cuenta, calendario y avisos en el pie', () => {
   const toggle = within(header).getByRole('button', { name: 'Contraer navegación' })
   expect(toggle.getAttribute('aria-expanded')).toBe('true')
   expect(toggle.className).toContain('aria-expanded:bg-transparent')
-  expect(within(header).getByRole('button', { name: 'Buscar' })).toBeTruthy()
+  expect(within(header).queryByRole('button', { name: 'Buscar' })).toBeNull()
   const navigation = within(sidebar).getByRole('navigation', { name: 'Secciones' })
   const contacts = within(navigation).getByRole('link', { name: 'Contactos' })
   expect(contacts.getAttribute('aria-current')).toBe('page')
@@ -80,9 +79,8 @@ it('sitúa búsqueda arriba y cuenta, calendario y avisos en el pie', () => {
   expect(onNavigate).toHaveBeenCalledTimes(2)
 })
 
-it('mantiene accesibles las secciones, la búsqueda y el pie en modo compacto', () => {
+it('mantiene accesibles las secciones y el pie en modo compacto', () => {
   const onClose = vi.fn()
-  const onOpenSearch = vi.fn()
   const { rerender } = render(
     <SidebarProvider>
       <AppSidebar
@@ -91,7 +89,6 @@ it('mantiene accesibles las secciones, la búsqueda y el pie en modo compacto', 
         isMobile={false}
         onClose={onClose}
         onNavigate={vi.fn()}
-        onOpenSearch={onOpenSearch}
         closeButtonRef={createRef()}
       />
     </SidebarProvider>,
@@ -108,8 +105,6 @@ it('mantiene accesibles las secciones, la búsqueda y el pie en modo compacto', 
     'true',
   )
   expect(within(sidebar).getByRole('button', { name: 'Avisos' })).toBeTruthy()
-  fireEvent.click(within(sidebar).getByRole('button', { name: 'Buscar' }))
-  expect(onOpenSearch).toHaveBeenCalledOnce()
   fireEvent.click(within(sidebar).getByRole('button', { name: 'Expandir navegación' }))
   expect(onClose).toHaveBeenCalledOnce()
   rerender(
@@ -120,7 +115,6 @@ it('mantiene accesibles las secciones, la búsqueda y el pie en modo compacto', 
         isMobile
         onClose={onClose}
         onNavigate={vi.fn()}
-        onOpenSearch={onOpenSearch}
         closeButtonRef={createRef()}
       />
     </SidebarProvider>,

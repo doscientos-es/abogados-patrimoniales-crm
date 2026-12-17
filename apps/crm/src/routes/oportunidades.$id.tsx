@@ -261,7 +261,7 @@ function FichaOportunidadPage() {
     !asRecord(data.detalles)['contratacion'],
   )
   return (
-    <main className="mx-auto max-w-[1400px] space-y-5 p-6">
+    <main className="space-y-5">
       <header className="space-y-4 pb-2">
         <div>
           <Link

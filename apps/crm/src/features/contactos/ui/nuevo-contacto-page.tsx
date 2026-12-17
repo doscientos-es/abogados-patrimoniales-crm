@@ -297,7 +297,7 @@ export function NuevoContactoPage({
   }
 
   return (
-    <main className="mx-auto max-w-5xl space-y-5 p-6">
+    <main className="space-y-4">
       {!onCreated ? (
         <Link to="/contactos" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
           <ArrowLeft className="h-4 w-4" /> Volver
@@ -335,12 +335,12 @@ export function NuevoContactoPage({
             </p>
           </CardHeader>
           {nature === 'Persona física' ? (
-            <CardContent className="grid gap-4 pb-2 sm:grid-cols-2">
+            <CardContent className="grid gap-x-4 gap-y-3 pb-2 sm:grid-cols-2">
               <Field name="nombre" label="Nombre" autoComplete="given-name" required large />
               <Field name="primerApellido" label="Apellidos" autoComplete="family-name" large />
             </CardContent>
           ) : null}
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <CardContent className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             <Choice
               name="naturaleza"
               label="Naturaleza"
@@ -410,7 +410,10 @@ export function NuevoContactoPage({
               spellCheck={false}
             />
             {documentWarning ? (
-              <div className="text-destructive text-sm sm:col-span-2 lg:col-span-3" role="alert">
+              <div
+                className="text-destructive text-sm sm:col-span-2 lg:col-span-3 xl:col-span-4"
+                role="alert"
+              >
                 <p>{documentWarning}</p>
                 <label className="flex items-start gap-2">
                   <input
@@ -461,7 +464,7 @@ export function NuevoContactoPage({
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Datos de contacto</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <CardContent className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             <Field name="email" label="Correo" type="email" autoComplete="email" />
             <Field name="email2" label="Correo alternativo" type="email" autoComplete="email" />
             <Field
@@ -484,7 +487,7 @@ export function NuevoContactoPage({
             />
             {duplicateContacts.length > 0 && (
               <div
-                className={`rounded-md border p-3 text-sm sm:col-span-2 lg:col-span-3 ${
+                className={`rounded-md border p-3 text-sm sm:col-span-2 lg:col-span-3 xl:col-span-4 ${
                   hasDocumentDuplicate
                     ? 'border-destructive/40 bg-destructive/5 text-destructive'
                     : 'border-amber-300 bg-amber-50 text-amber-950'
@@ -569,7 +572,7 @@ export function NuevoContactoPage({
                 name="pais"
                 defaultValue="España"
                 autoComplete="country-name"
-                className="border-input bg-background min-h-10 w-full rounded-md border px-3 text-base"
+                className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
               >
                 {COUNTRIES.map((country) => (
                   <option key={country} value={country}>
@@ -585,7 +588,7 @@ export function NuevoContactoPage({
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Origen del contacto</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <CardContent className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             <div className="space-y-1.5">
               <Label htmlFor="contact-origen">Origen del contacto</Label>
               <select
@@ -730,7 +733,7 @@ function Field({
   const descriptionId = description ? `contact-${name}-description` : undefined
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={`contact-${name}`} className="text-base font-semibold">
+      <Label htmlFor={`contact-${name}`} className="text-sm font-medium">
         {label}
         {required && <span aria-hidden="true"> *</span>}
         {required && <span className="sr-only"> (obligatorio)</span>}
@@ -743,7 +746,7 @@ function Field({
         type={type}
         required={required}
         placeholder={placeholder ?? CONTACT_FIELD_PLACEHOLDERS[name] ?? label}
-        className={large ? 'h-14 px-4 text-xl md:text-xl' : 'min-h-10 text-base md:text-base'}
+        className={large ? 'h-10 px-3 text-base md:text-base' : 'h-9 text-sm md:text-sm'}
         onInput={(event) => {
           if (type === 'tel') sanitizePhoneInput(event)
           if (digitsOnly) sanitizeDigitsInput(event)
@@ -774,7 +777,7 @@ function Choice({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={`contact-${name}`} className="text-base font-semibold">
+      <Label htmlFor={`contact-${name}`} className="text-sm font-medium">
         {label}
       </Label>
       <select
@@ -782,7 +785,7 @@ function Choice({
         name={name}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="border-input bg-background min-h-10 w-full rounded-md border px-3 text-base"
+        className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
       >
         {options.map((option) => (
           <option key={option}>{option}</option>
