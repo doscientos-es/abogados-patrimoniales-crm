@@ -48,6 +48,30 @@ documentos, Drive, Gmail, contactos, leads ni escrituras.
    asignado, mismo despacho sin asignación, otro despacho, baja de membresía y desconexión.
    Verificar renovación sin intervención tras caducar la primera credencial de 15 minutos.
 
+## Importar en el ChatGPT privado del despacho
+
+La integración se importa por **URL del servidor MCP**, no mediante un token, un archivo que
+contenga credenciales ni una publicación en el directorio de ChatGPT. No enviar la URL al
+despacho hasta completar la lista de verificación.
+
+- Antes de probar, usar un proyecto de Supabase vacío, con usuarios y expedientes ficticios.
+  Las dos URLs HTTPS, CRM y Worker, deben compartir sitio. No apuntar un Worker de prueba a la
+  base real ni sustituir el sandbox del cliente. Mantener el Worker apagado mientras se configura.
+- Con los recursos de prueba configurados, un administrador comprueba el Worker sin credenciales:
+  `node apps/mcp/scripts/verify-chatgpt-import.mjs https://mcp-staging.lex.example/mcp`.
+  La comprobación valida los metadatos OAuth, las dos herramientas de lectura y el rechazo de
+  ambas sin sesión. No consulta, escribe ni envía expedientes. Un resultado verde no comprueba el login.
+- En ChatGPT web, seleccionar el workspace del despacho. Un propietario o administrador usa
+  **Plugins → añadir servidor MCP** (o **Workspace settings → Apps → Create** en la interfaz anterior).
+  Nombre: **LEX**. URL: **URL exacta validada, terminada en /mcp**. Autenticación: **OAuth**.
+  Usar el inicio de sesión de LEX y revisar que el despacho que muestra el consentimiento sea el esperado.
+- En una conversación nueva, comprobar que aparecen solo las dos herramientas esperadas.
+  Validar estas escenas con cuentas ficticias: ver un expediente propio, no ver otro despacho ni
+  asignaciones ajenas, volver a consultar después de 15 minutos sin entrar otra vez y desconectar
+  desde LEX. Tras desconectar, una consulta existente tiene que fallar.
+- El administrador del despacho distribuye la conexión solo en su workspace y a los usuarios
+  que correspondan, después de la validación del piloto. No usar la vía del directorio público.
+
 ## Límites de confianza y pausa
 
 OAuth usa PKCE S256, coincidencia exacta de cliente/callback/recurso y consentimiento de navegador de

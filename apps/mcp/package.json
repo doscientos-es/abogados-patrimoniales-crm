@@ -10,7 +10,7 @@
     "dev": "node --watch --env-file-if-exists=.env.local src/main.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env.local dist/main.js",
-    "test": "vitest run",
+    "test": "node --test scripts/verify-chatgpt-import.test.mjs && vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix"
