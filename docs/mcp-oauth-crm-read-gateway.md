@@ -6,6 +6,7 @@ This migration only introduces scope persistence and a database gateway with **n
 
 | Operation                                  | Exact required consent         | Database visibility                                                                                                 |
 | ------------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| lex_count_leads                            | leads:read                     | Exact totals for non-archived leads in the authorized firm, assigned to the connected user, and by stage            |
 | lex_search_leads, lex_get_lead             | leads:read                     | Active firm membership; non-archived leads only                                                                     |
 | lex_search_contacts, lex_get_contact       | contacts:read                  | Active firm membership; non-archived contacts only; email and phone on detail only                                  |
 | lex_search_cases, lex_get_case             | cases:read                     | Active firm membership and current assignment/author/admin rules in crm_can_access_case                             |
@@ -21,3 +22,8 @@ The new lease columns are scopes (text array) plus nullable crm_actions_consente
 Any future mint/exchange must use a distinct lex_crm_oauth_lease_<64 hex> lease prefix, mint its own access prefix, verify/retain the exact consent scopes and marker, and use an individually authorized firm setup. **Do not pass a v2 lease to the legacy exchange or repurpose legacy tokens.** Until that integration is tested, this public-schema RPC must stay ungranted, with no routing or tools advertised. The old transport recognizes only the old token prefix and does not expose these new read projections.
 
 supabase/tests/mcp-oauth-crm-read.sql exercises the DB ACL, defaults, token separation, scope intersections, projections and disabled route against synthetic records. Run only on a disposable DB, never a linked database.
+
+The count lives in crm_mcp_oauth_count_leads(text). It accepts only the expanded OAuth access
+token and returns firmTotal, assignedToMe, and byStage from one database query. The count follows
+the lead search's non-archived filter, so closed stages still count until archived. It has no
+execute grant for transport roles. Supabase test mcp-oauth-count-leads.sql covers this boundary.
