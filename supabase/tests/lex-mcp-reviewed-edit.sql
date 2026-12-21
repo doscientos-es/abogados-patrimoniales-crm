@@ -48,10 +48,10 @@ begin
   end;
   if not refused then raise exception 'Cannot preview edits to an unassigned case'; end if;
 
-  if has_function_privilege('authenticated','public.crm_mcp_apply_reviewed_edit(uuid)','execute')
+  if not has_function_privilege('authenticated','public.crm_mcp_apply_reviewed_edit(uuid)','execute')
     or has_function_privilege('anon','public.crm_mcp_apply_reviewed_edit(uuid)','execute')
-    or has_function_privilege('anon','public.crm_mcp_oauth_prepare_edit(text,text,uuid,integer,jsonb)','execute') then
-    raise exception 'Dark release must not expose the reviewed write';
+    or not has_function_privilege('anon','public.crm_mcp_oauth_prepare_edit(text,text,uuid,integer,jsonb)','execute') then
+    raise exception 'Only a LEX session can apply a reviewed write';
   end if;
   refused := false;
   begin
@@ -88,10 +88,10 @@ begin
   end;
   if not refused then raise exception 'An applied review is no longer available for preview'; end if;
 
-  if has_function_privilege('authenticated','public.crm_mcp_get_reviewed_edit(uuid)','execute')
+  if not has_function_privilege('authenticated','public.crm_mcp_get_reviewed_edit(uuid)','execute')
     or has_function_privilege('anon','public.crm_mcp_get_reviewed_edit(uuid)','execute')
     or has_function_privilege('service_role','public.crm_mcp_get_reviewed_edit(uuid)','execute') then
-    raise exception 'The preview must stay private until the CRM screen is released';
+    raise exception 'Only a LEX session can see the reviewed edit preview';
   end if;
 
   insert into lex_mcp.oauth_edit_reviews(lease_id,subject,record_id,expected_version,changes)
@@ -129,10 +129,10 @@ begin
   ) then raise exception 'Reviewed lead edit did not apply'; end if;
 
   insert into lex_mcp.oauth_edit_reviews(lease_id,subject,record_id,expected_version,changes)
-    values (lease,'case',assigned,1,'{"title":"Reviewed case","nextAction":"Synthetic follow-up"}') returning id into review;
+    values (lease,'case',assigned,1,'{"title":"Reviewed case","nextAction":"Synthetic follow-up","phase":"En curso"}') returning id into review;
   result := public.crm_mcp_apply_reviewed_edit(review);
   if result->>'version' <> '2' or not exists (
-    select 1 from public.crm_cases where id=assigned and title='Reviewed case' and next_action='Synthetic follow-up'
+    select 1 from public.crm_cases where id=assigned and title='Reviewed case' and next_action='Synthetic follow-up' and phase='En curso'
   ) then raise exception 'Reviewed case edit did not apply'; end if;
 
   for rejected in

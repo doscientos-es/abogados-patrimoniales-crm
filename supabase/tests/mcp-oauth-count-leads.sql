@@ -44,10 +44,10 @@ begin
     ]}
   }'::jsonb then raise exception 'Count must match the consented firm and exclude archived leads'; end if;
 
-  if has_function_privilege('anon','public.crm_mcp_oauth_count_leads(text)','execute')
+  if not has_function_privilege('anon','public.crm_mcp_oauth_count_leads(text)','execute')
     or has_function_privilege('authenticated','public.crm_mcp_oauth_count_leads(text)','execute')
     or has_function_privilege('service_role','public.crm_mcp_oauth_count_leads(text)','execute') then
-    raise exception 'The count must stay private until the expanded transport is enabled';
+    raise exception 'Only the MCP entry point may call the credential-scoped count';
   end if;
 
   update lex_mcp.oauth_access set window_count = 120 where token_hash = extensions.digest(active_access,'sha256');

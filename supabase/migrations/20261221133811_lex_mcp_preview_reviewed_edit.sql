@@ -45,7 +45,7 @@ begin
       from public.crm_contacts c
       where c.id = v_review.record_id and c.firm_id = v_firm_id and c.status <> 'archived';
     when 'case' then
-      select c.title, c.version, jsonb_build_object('title', c.title, 'nextAction', c.next_action)
+      select c.title, c.version, jsonb_build_object('title', c.title, 'nextAction', c.next_action, 'phase', c.phase)
       into v_title, v_version, v_before
       from public.crm_cases c
       where c.id = v_review.record_id and c.firm_id = v_firm_id and public.crm_can_access_case(c.id);
