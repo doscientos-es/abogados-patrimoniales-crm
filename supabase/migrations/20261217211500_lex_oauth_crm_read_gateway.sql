@@ -53,12 +53,10 @@ end;
 $$;
 
 -- SQL enforces the same ACLs even if the future HTTP transport gets a tool wrong.
--- Setting clauses also ensure the caller's claim settings are restored at function exit.
+-- The caller’s claim settings are restored after each authorized read.
 create function public.crm_mcp_oauth_crm_read(p_access text, p_operation text, p_args jsonb)
 returns jsonb language plpgsql security definer
 set search_path = ''
-set request.jwt.claims = ''
-set request.jwt.claim.sub = ''
 as $$
 declare
   v_lease lex_mcp.oauth_leases;
@@ -71,6 +69,8 @@ declare
   v_query text := '';
   v_limit int := 20;
   v_offset int := 0;
+  v_previous_claims text := current_setting('request.jwt.claims', true);
+  v_previous_sub text := current_setting('request.jwt.claim.sub', true);
 begin
   case p_operation
     when 'lex_search_leads', 'lex_get_lead' then v_subject := 'lead';
@@ -125,13 +125,12 @@ begin
     when sqlstate 'LM429' then return jsonb_build_object('ok', false, 'error', 'rate_limited');
   end;
 
+  if v_documents and v_subject = 'contact' and v_lease.role not in ('owner', 'admin', 'lawyer') then
+    return jsonb_build_object('ok', true, 'data', jsonb_build_object('items', '[]'::jsonb, 'nextOffset', null));
+  end if;
   perform set_config('request.jwt.claims', jsonb_build_object('sub', v_lease.user_id, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', v_lease.user_id::text, true);
   if v_documents and v_subject = 'contact' then
-    -- User-specific policy alone is not enough inside SECURITY DEFINER.
-    if v_lease.role not in ('owner', 'admin', 'lawyer') then
-      return jsonb_build_object('ok', true, 'data', jsonb_build_object('items', '[]'::jsonb, 'nextOffset', null));
-    end if;
     select coalesce(jsonb_agg(to_jsonb(r) order by r.created_at desc, r.id), '[]'::jsonb) into v_result from (
       select d.id, d.document_type, d.mime_type, d.created_at
       from public.crm_contact_documents d join public.crm_contacts c on c.id = d.contact_id
@@ -191,6 +190,8 @@ begin
       'nextOffset', case when jsonb_array_length(v_result) > v_limit and v_offset + v_limit <= 10000
                         then v_offset + v_limit else null end);
   end if;
+  perform set_config('request.jwt.claims', coalesce(v_previous_claims, ''), true);
+  perform set_config('request.jwt.claim.sub', coalesce(v_previous_sub, ''), true);
   return jsonb_build_object('ok', true, 'data', v_result);
 end;
 $$;
