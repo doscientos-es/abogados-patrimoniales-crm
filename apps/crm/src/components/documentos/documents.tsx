@@ -30,6 +30,7 @@ import {
   MoreHorizontal,
   RefreshCw,
   SlidersHorizontal,
+  LoaderCircle,
   Upload,
   X,
 } from 'lucide-react'
@@ -39,6 +40,7 @@ import {
   useEffect,
   useRef,
   type ChangeEvent,
+  type MouseEvent as ReactMouseEvent,
   type DragEvent,
   type FormEvent,
   type ReactNode,
@@ -63,6 +65,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
 import { useExpedientesPersistentes } from '@/features/expedientes'
+import { cn } from '@/lib/utils'
 import {
   getSupabaseBrowserClient,
   type CaseDocumentRow,
@@ -125,28 +128,28 @@ const WORKFLOW_BOARD_STYLE: Record<
   { column: string; dot: string; chip: string; card: string }
 > = {
   inbox: {
-    column: 'border-t-amber-500 bg-amber-500/5',
+    column: '',
     dot: 'bg-amber-500',
     chip: 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200',
-    card: 'border-l-amber-500',
+    card: '',
   },
   in_progress: {
-    column: 'border-t-sky-500 bg-sky-500/5',
+    column: '',
     dot: 'bg-sky-500',
     chip: 'border-sky-500/30 bg-sky-500/10 text-sky-800 dark:text-sky-200',
-    card: 'border-l-sky-500',
+    card: '',
   },
   processed: {
-    column: 'border-t-emerald-500 bg-emerald-500/5',
+    column: '',
     dot: 'bg-emerald-500',
     chip: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200',
-    card: 'border-l-emerald-500',
+    card: '',
   },
   archived: {
-    column: 'border-t-muted-foreground/50 bg-muted/40',
+    column: '',
     dot: 'bg-muted-foreground',
     chip: 'border-border bg-muted text-muted-foreground',
-    card: 'border-l-muted-foreground/50',
+    card: '',
   },
 }
 
@@ -231,6 +234,7 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
   const [validationFilter, setValidationFilter] = useState('all')
   const [workflowFilter, setWorkflowFilter] = useState('all')
   const [uploading, setUploading] = useState(false)
+  const [fileDropActive, setFileDropActive] = useState(false)
   const [creatingFolder, setCreatingFolder] = useState(false)
   const [folderDialogOpen, setFolderDialogOpen] = useState(false)
   const [folderName, setFolderName] = useState('')
@@ -255,6 +259,17 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
   >({})
   const uploadInputRef = useRef<HTMLInputElement>(null)
   const { caseId, folderId } = location ?? internalLocation
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  )
+  const [selectionAnchorId, setSelectionAnchorId] = useState<string | null>(null)
+  const [bulkMoveOpen, setBulkMoveOpen] = useState(false)
+  const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false)
+  const [bulkBusy, setBulkBusy] = useState(false)
+  useEffect(() => {
+    setSelectedDocumentIds(new Set())
+    setSelectionAnchorId(null)
+  }, [caseId, folderId, mode])
   const setLocation = (nextLocation: DocumentLocation) => {
     if (onLocationChange) onLocationChange(nextLocation)
     else setInternalLocation(nextLocation)
@@ -442,31 +457,33 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
     file: File,
     input: HTMLInputElement,
     currentDocument?: CaseDocumentRow,
-  ) => {
-    const selectedCaseId = caseId
+    targetCaseId?: string,
+    targetFolderId?: string | null,
+  ): Promise<CaseDocumentRow | undefined> => {
+    const selectedCaseId = targetCaseId ?? caseId
     if (!ALLOWED.has(file.type)) {
       toast.error('Este formato no está permitido. Sube un PDF, DOCX, XLSX, JPG o PNG.')
       setStatusMessage('No se subió el archivo: el formato no está permitido.')
       input.value = ''
-      return
+      return undefined
     }
     if (file.size > MAX_FILE_SIZE) {
       toast.error('El archivo supera el límite de 25 MB. Reduce su tamaño e inténtalo de nuevo.')
       setStatusMessage('No se subió el archivo: supera el límite de 25 MB.')
       input.value = ''
-      return
+      return undefined
     }
     if (!currentDocument && !selectedCaseId) {
       toast.error('Selecciona un expediente antes de subir un archivo.')
       setStatusMessage('No se subió el archivo: falta seleccionar un expediente.')
       input.value = ''
-      return
+      return undefined
     }
     const c = getSupabaseBrowserClient()
     if (!c) {
       toast.error('No se pudo iniciar la conexión segura para subir el archivo.')
       setStatusMessage('No se pudo iniciar la subida por un problema de conexión.')
-      return
+      return undefined
     }
     setUploading(true)
     setStatusMessage(`Subiendo ${file.name}. Espera a la confirmación antes de cerrar esta página.`)
@@ -495,10 +512,12 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
       if (!data) throw new Error('No se pudo preparar el documento.')
       id = data.id
       storagePath = data.storage_path
-      if (!currentDocument && folderId) {
+      const destinationFolderId =
+        targetFolderId !== undefined ? targetFolderId : targetCaseId ? null : folderId
+      if (!currentDocument && destinationFolderId) {
         const move = await c.rpc('crm_move_case_document', {
           target_document_id: id,
-          target_folder_id: folderId,
+          target_folder_id: destinationFolderId,
         })
         if (move.error) throw move.error
       }
@@ -523,6 +542,7 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
           ? `La nueva versión de ${file.name} se ha guardado correctamente.`
           : `${file.name} se ha guardado correctamente.`,
       )
+      return (done.data as CaseDocumentRow | null) ?? undefined
     } catch (error) {
       let cleanupFailed = false
       if (storagePath) {
@@ -554,6 +574,66 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
     } finally {
       setUploading(false)
       input.value = ''
+    }
+    return undefined
+  }
+  /** Sube lo soltado desde el ordenador: archivos sueltos y carpetas completas, con su estructura. */
+  const uploadDroppedItems = async (dataTransfer: DataTransfer) => {
+    const input = uploadInputRef.current
+    const c = getSupabaseBrowserClient()
+    if (!input || !c || !firmId) return
+    if (!caseId) {
+      toast.error('Entra en un expediente para subir archivos.')
+      return
+    }
+    const targetCaseId = caseId
+    const entries = Array.from(dataTransfer.items)
+      .map((item) => item.webkitGetAsEntry?.())
+      .filter((entry): entry is FileSystemEntry => Boolean(entry))
+    const looseFiles = entries.length ? [] : Array.from(dataTransfer.files)
+    const readFile = (entry: FileSystemFileEntry) =>
+      new Promise<File>((resolve, reject) => entry.file(resolve, reject))
+    const readChildren = async (entry: FileSystemDirectoryEntry) => {
+      const reader = entry.createReader()
+      const children: FileSystemEntry[] = []
+      for (;;) {
+        const batch = await new Promise<FileSystemEntry[]>((resolve, reject) =>
+          reader.readEntries(resolve, reject),
+        )
+        if (!batch.length) return children
+        children.push(...batch)
+      }
+    }
+    let createdFolders = 0
+    const uploadEntry = async (entry: FileSystemEntry, parentId: string | null): Promise<void> => {
+      if (entry.isFile) {
+        const file = await readFile(entry as FileSystemFileEntry)
+        await uploadDocument(file, input, undefined, targetCaseId, parentId)
+        return
+      }
+      const { data, error } = await c.rpc('crm_create_document_folder', {
+        target_firm_id: firmId,
+        target_case_id: targetCaseId,
+        target_parent_id: parentId,
+        folder_name: entry.name.slice(0, 120),
+      })
+      if (error || !data) {
+        toast.error(`No se pudo crear la carpeta «${entry.name}».`)
+        return
+      }
+      createdFolders += 1
+      for (const child of await readChildren(entry as FileSystemDirectoryEntry)) {
+        await uploadEntry(child, data.id)
+      }
+    }
+    for (const entry of entries) await uploadEntry(entry, folderId)
+    for (const file of looseFiles)
+      await uploadDocument(file, input, undefined, targetCaseId, folderId)
+    if (createdFolders) {
+      await qc.invalidateQueries({ queryKey: ['document-folders', firmId] })
+      toast.success(
+        `${createdFolders} carpeta${createdFolders === 1 ? '' : 's'} subida${createdFolders === 1 ? '' : 's'}.`,
+      )
     }
   }
   const upload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -623,6 +703,107 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
           : document.content_status !== 'validated')) &&
       (workflowFilter === 'all' || document.workflow_status === workflowFilter),
   )
+  const selectedDocuments = activeDocuments.filter((document) =>
+    selectedDocumentIds.has(document.id),
+  )
+  const clearSelection = () => {
+    setSelectedDocumentIds(new Set())
+    setSelectionAnchorId(null)
+  }
+  const toggleDocumentSelection = (document: CaseDocumentRow, range = false) => {
+    setSelectedDocumentIds((current) => {
+      const next = new Set(current)
+      const anchorIndex = activeDocuments.findIndex((item) => item.id === selectionAnchorId)
+      const index = activeDocuments.findIndex((item) => item.id === document.id)
+      if (range && anchorIndex >= 0 && index >= 0) {
+        const [from, to] = anchorIndex < index ? [anchorIndex, index] : [index, anchorIndex]
+        for (const item of activeDocuments.slice(from, to + 1)) next.add(item.id)
+      } else if (next.has(document.id)) next.delete(document.id)
+      else next.add(document.id)
+      return next
+    })
+    if (!range) setSelectionAnchorId(document.id)
+  }
+  /** Ctrl/Cmd+clic alterna y Mayús+clic selecciona un rango, como en el explorador de archivos. */
+  const captureSelectionClick = (event: ReactMouseEvent, document: CaseDocumentRow) => {
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey) return
+    event.preventDefault()
+    event.stopPropagation()
+    toggleDocumentSelection(document, event.shiftKey)
+  }
+  const runBulk = async (
+    label: string,
+    action: (
+      client: NonNullable<ReturnType<typeof getSupabaseBrowserClient>>,
+      document: CaseDocumentRow,
+    ) => Promise<void>,
+    queryKeys: string[][],
+  ) => {
+    const c = getSupabaseBrowserClient()
+    if (!c || !firmId || !selectedDocuments.length) return
+    setBulkBusy(true)
+    let failed = 0
+    for (const document of selectedDocuments) {
+      try {
+        await action(c, document)
+      } catch {
+        failed += 1
+      }
+    }
+    for (const queryKey of queryKeys) await qc.invalidateQueries({ queryKey })
+    const done = selectedDocuments.length - failed
+    if (done) toast.success(`${done} documento${done === 1 ? '' : 's'} ${label}.`)
+    if (failed)
+      toast.error(`No se pudo completar con ${failed} documento${failed === 1 ? '' : 's'}.`)
+    setStatusMessage(`${done} documentos ${label}.`)
+    setBulkBusy(false)
+    clearSelection()
+  }
+  const bulkMove = (targetFolderId: string | null) =>
+    runBulk(
+      'movidos',
+      async (c, document) => {
+        if (document.folder_id === targetFolderId) return
+        const { error } = await c.rpc('crm_move_case_document', {
+          target_document_id: document.id,
+          target_folder_id: targetFolderId,
+        })
+        if (error) throw error
+        void queueDriveSync(c, document.id, 'move')
+      },
+      [['documents', firmId ?? '']],
+    ).then(() => setBulkMoveOpen(false))
+  const bulkArchive = () =>
+    runBulk(
+      'archivados',
+      async (c, document) => {
+        const { error } = await c.rpc('crm_archive_case_document', {
+          target_document_id: document.id,
+          target_expected_version: document.version,
+        })
+        if (error) throw error
+        void queueDriveSync(c, document.id, 'archive')
+      },
+      [
+        ['documents', firmId ?? ''],
+        ['archived-documents', firmId ?? ''],
+      ],
+    ).then(() => setBulkArchiveOpen(false))
+  const bulkDownload = async () => {
+    const c = getSupabaseBrowserClient()
+    if (!c) return
+    for (const document of selectedDocuments) {
+      const { data } = await c.storage
+        .from('case-documents')
+        .createSignedUrl(document.storage_path, 60, { download: document.original_name })
+      if (!data?.signedUrl) continue
+      const link = window.document.createElement('a')
+      link.href = data.signedUrl
+      link.rel = 'noopener'
+      link.click()
+    }
+    setStatusMessage(`Descargando ${selectedDocuments.length} documentos.`)
+  }
   const folderPath: DocumentFolderRow[] = []
   let currentFolderId = folderId
   while (currentFolderId && folderPath.length <= folderRows.length) {
@@ -859,10 +1040,74 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
     const folderId = event.dataTransfer.getData(FOLDER_DRAG_TYPE) || draggedFolderId
     const documentId = event.dataTransfer.getData(DOCUMENT_DRAG_TYPE) || draggedDocumentId
     if (folderId) void moveFolder(folderId, targetFolderId)
-    else if (documentId) void moveDocument(documentId, targetFolderId)
+    else if (documentId && selectedDocumentIds.has(documentId) && selectedDocumentIds.size > 1) {
+      setDraggedDocumentId(null)
+      setDragTargetFolderId(undefined)
+      void bulkMove(targetFolderId)
+    } else if (documentId) void moveDocument(documentId, targetFolderId)
   }
+  const draggingItem = Boolean(draggedDocumentId || draggedFolderId)
+  /** Las migas de pan de un expediente sirven de destino al arrastrar, salvo la ubicación actual. */
+  const crumbDropProps = (targetFolderId: string | null, isCurrent: boolean) => {
+    const active = draggingItem && !isCurrent
+    return {
+      className: cn(
+        'inline-flex rounded-md border border-transparent transition-colors',
+        active && 'border-primary/60 bg-primary/5 text-primary border-dashed',
+        active &&
+          dragTargetFolderId === targetFolderId &&
+          'bg-primary/15 border-primary border-solid',
+      ),
+      onDragOver: (event: DragEvent<HTMLElement>) => {
+        if (!active) return
+        event.preventDefault()
+        setDragTargetFolderId(targetFolderId)
+      },
+      onDragLeave: (event: DragEvent<HTMLElement>) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+        setDragTargetFolderId(undefined)
+      },
+      onDrop: (event: DragEvent<HTMLElement>) => {
+        if (!active) return
+        dropItem(event, targetFolderId)
+      },
+    }
+  }
+  const acceptsFileDrop = mode === 'explorer' && Boolean(caseId)
   return (
-    <main className="space-y-4">
+    // Native file drops only reach these handlers; the page keeps its keyboard upload button.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <main
+      className="relative space-y-4 xl:flex xl:min-h-full xl:flex-col"
+      onDragOver={(event) => {
+        if (!acceptsFileDrop || !event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'copy'
+        if (!fileDropActive) setFileDropActive(true)
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+        setFileDropActive(false)
+      }}
+      onDrop={(event) => {
+        if (!acceptsFileDrop || !event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        setFileDropActive(false)
+        void uploadDroppedItems(event.dataTransfer)
+      }}
+    >
+      {fileDropActive ? (
+        <div
+          aria-hidden="true"
+          className="border-primary bg-primary/10 pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-xl border-2 border-dashed backdrop-blur-[1px]"
+        >
+          <span className="bg-card text-primary flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium shadow-lg">
+            <Upload className="h-4 w-4" />
+            Suelta para subir a{' '}
+            {folderPath.at(-1)?.name ?? activeCase?.referencia ?? 'este expediente'}
+          </span>
+        </div>
+      ) : null}
       <output className="sr-only" aria-live="polite" aria-atomic="true">
         {statusMessage}
       </output>
@@ -884,28 +1129,32 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
           {activeCase ? (
             <>
               <ChevronRight className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden="true" />
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setLocation({ caseId, folderId: null })}
-                aria-current={folderPath.length ? undefined : 'page'}
-              >
-                {activeCase.referencia}
-              </Button>
+              <span {...crumbDropProps(null, !folderPath.length)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setLocation({ caseId, folderId: null })}
+                  aria-current={folderPath.length ? undefined : 'page'}
+                >
+                  {activeCase.referencia}
+                </Button>
+              </span>
               {folderPath.map((folder, index) => (
                 <span className="flex items-center gap-1" key={folder.id}>
                   <ChevronRight
                     className="text-muted-foreground h-4 w-4 shrink-0"
                     aria-hidden="true"
                   />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setLocation({ caseId, folderId: folder.id })}
-                    aria-current={index === folderPath.length - 1 ? 'page' : undefined}
-                  >
-                    {folder.name}
-                  </Button>
+                  <span {...crumbDropProps(folder.id, index === folderPath.length - 1)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setLocation({ caseId, folderId: folder.id })}
+                      aria-current={index === folderPath.length - 1 ? 'page' : undefined}
+                    >
+                      {folder.name}
+                    </Button>
+                  </span>
                 </span>
               ))}
             </>
@@ -914,6 +1163,7 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Badge
             variant={driveConnection.data?.status === 'connected' ? 'default' : 'secondary'}
+            className="h-auto! gap-1.5 self-stretch rounded-md! px-3 text-sm"
             aria-label={`Estado de Google Drive: ${
               driveConnection.isPending
                 ? 'Comprobando conexión'
@@ -922,7 +1172,7 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
                   : driveConnectionLabel(driveConnection.data?.status)
             }`}
           >
-            <BriefcaseBusiness className="h-3.5 w-3.5" aria-hidden="true" /> Google Drive ·{' '}
+            <BriefcaseBusiness className="h-4 w-4" aria-hidden="true" /> Google Drive ·{' '}
             {driveConnection.isPending
               ? 'Comprobando…'
               : driveConnection.isError
@@ -963,6 +1213,10 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
       </header>
       {mode === 'workflow' ? (
         <WorkflowBoard
+          caseFilterId={caseId ?? ''}
+          onCaseFilterChange={(nextCaseId) =>
+            setLocation({ caseId: nextCaseId || null, folderId: null })
+          }
           documents={documentRows}
           archivedDocuments={archivedDocumentRows}
           cases={cases.data ?? []}
@@ -977,6 +1231,12 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
             setMode('explorer')
           }}
           onUploadVersion={uploadVersion}
+          onUploadNew={async (file, input, targetCaseId, status) => {
+            const created = await uploadDocument(file, input, undefined, targetCaseId)
+            if (!created || status === 'inbox') return
+            if (status === 'archived') await archiveDocument(created)
+            else await updateWorkflowStatus(created, status)
+          }}
           onWorkflowChange={(document, status) => {
             void updateWorkflowStatus(document, status)
           }}
@@ -1073,7 +1333,7 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
                 {folderPath.at(-1)?.name ?? activeCase.referencia}
               </h2>
               <p id="document-move-help" className="text-muted-foreground mt-1 text-sm">
-                Arrastra archivos o carpetas, o usa Mover para elegir el destino con teclado.
+                Arrastra archivos o carpetas a otra carpeta o a la ruta de arriba, o usa Mover.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -1263,26 +1523,71 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
               </div>
             </div>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className={`w-full justify-start border-dashed text-left transition-colors ${dragTargetFolderId === null ? 'border-primary bg-primary/5 text-foreground' : 'text-muted-foreground'}`}
-            aria-describedby="document-move-help"
-            onClick={() => {
-              if (draggedDocumentId) void moveDocument(draggedDocumentId, null)
-              else if (draggedFolderId) void moveFolder(draggedFolderId, null)
-              else toast.info('Usa Mover en un archivo o carpeta para elegir la raíz como destino.')
-            }}
-            onDragOver={(event) => {
-              event.preventDefault()
-              setDragTargetFolderId(null)
-            }}
-            onDragLeave={() => setDragTargetFolderId(undefined)}
-            onDrop={(event) => dropItem(event, null)}
-          >
-            Arrastra un archivo o carpeta aquí para moverlo a la raíz de {activeCase.referencia}.
-          </Button>
+          {selectedDocuments.length ? (
+            <div
+              role="toolbar"
+              aria-label="Acciones de los documentos seleccionados"
+              className="border-primary/30 bg-card sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm shadow-md"
+            >
+              <span className="font-medium tabular-nums">
+                {selectedDocuments.length} seleccionado{selectedDocuments.length === 1 ? '' : 's'}
+              </span>
+              {selectedDocuments.length < activeDocuments.length ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    setSelectedDocumentIds(new Set(activeDocuments.map((item) => item.id)))
+                  }
+                >
+                  Seleccionar todo
+                </Button>
+              ) : null}
+              <div className="ml-auto flex flex-wrap items-center gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={bulkBusy}
+                  onClick={() => void bulkDownload()}
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" /> Descargar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={bulkBusy}
+                  onClick={() => {
+                    setMoveTargetFolderId(folderId ?? 'root')
+                    setBulkMoveOpen(true)
+                  }}
+                >
+                  <MoveRight className="h-4 w-4" aria-hidden="true" /> Mover
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={bulkBusy}
+                  onClick={() => setBulkArchiveOpen(true)}
+                >
+                  <Archive className="h-4 w-4" aria-hidden="true" /> Archivar
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Quitar selección"
+                  title="Quitar selección"
+                  onClick={clearSelection}
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          ) : null}
           {view === 'grid' ? (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {activeFolders.map((folder) => {
@@ -1359,9 +1664,10 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
                 const visual = documentVisual(doc)
                 return (
                   <Card
-                    className={`overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-md ${draggedDocumentId === doc.id ? 'ring-primary/30 opacity-50 ring-2' : ''}`}
+                    className={`group/doc overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-md ${selectedDocumentIds.has(doc.id) ? 'border-primary bg-primary/5 ring-primary/30 ring-2' : ''} ${draggedDocumentId === doc.id || (draggedDocumentId && selectedDocumentIds.has(draggedDocumentId) && selectedDocumentIds.has(doc.id)) ? 'ring-primary/30 opacity-50 ring-2' : ''}`}
                     draggable
                     key={doc.id}
+                    onClickCapture={(event) => captureSelectionClick(event, doc)}
                     onDragStart={(event) => beginDocumentDrag(event, doc.id)}
                     onDragEnd={endDrag}
                     aria-describedby="document-move-help"
@@ -1382,6 +1688,17 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
                             <visual.Icon className="h-16 w-16" aria-hidden="true" />
                           )}
                         </div>
+                        <label
+                          className={`absolute top-2.5 right-2.5 flex cursor-pointer transition-opacity ${selectedDocumentIds.size ? '' : 'hidden!'}`}
+                        >
+                          <input
+                            type="checkbox"
+                            className="accent-primary size-4 cursor-pointer drop-shadow"
+                            aria-label={`Seleccionar ${doc.original_name}`}
+                            checked={selectedDocumentIds.has(doc.id)}
+                            onChange={() => toggleDocumentSelection(doc)}
+                          />
+                        </label>
                         <div className="bg-background/85 absolute top-2 left-2 flex items-center gap-1 rounded-md px-1.5 py-1 shadow-sm backdrop-blur">
                           <GripVertical
                             className="text-muted-foreground h-3.5 w-3.5"
@@ -1471,10 +1788,21 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
                 const visual = documentVisual(doc)
                 return (
                   <li
-                    className={`hover:bg-muted/50 flex flex-wrap items-center gap-3 px-4 py-3 transition-colors ${draggedDocumentId === doc.id ? 'bg-primary/5 opacity-50' : ''}`}
+                    className={`group/row hover:bg-muted/50 flex cursor-grab flex-wrap items-center gap-3 px-4 py-3 transition-colors active:cursor-grabbing ${selectedDocumentIds.has(doc.id) ? 'bg-primary/5' : ''} ${draggedDocumentId === doc.id || (draggedDocumentId && selectedDocumentIds.has(draggedDocumentId) && selectedDocumentIds.has(doc.id)) ? 'bg-primary/5 opacity-50' : ''}`}
                     key={doc.id}
                     aria-describedby="document-move-help"
+                    draggable
+                    onDragStart={(event) => beginDocumentDrag(event, doc.id)}
+                    onDragEnd={endDrag}
+                    onClickCapture={(event) => captureSelectionClick(event, doc)}
                   >
+                    <input
+                      type="checkbox"
+                      className={`accent-primary size-4 shrink-0 cursor-pointer transition-opacity ${selectedDocumentIds.size ? '' : 'hidden!'}`}
+                      aria-label={`Seleccionar ${doc.original_name}`}
+                      checked={selectedDocumentIds.has(doc.id)}
+                      onChange={() => toggleDocumentSelection(doc)}
+                    />
                     <button
                       type="button"
                       draggable
@@ -1535,13 +1863,53 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
           )}
           <div className="space-y-2">
             {!activeFolders.length && !documentsInLocation.length ? (
-              <div className="border-border bg-muted/30 rounded-lg border border-dashed p-8 text-center">
-                <FolderOpen className="text-muted-foreground mx-auto h-7 w-7" aria-hidden="true" />
-                <h3 className="mt-3 font-medium">Esta ubicación está vacía</h3>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  Crea una carpeta o sube el primer archivo. Nada se moverá hasta que lo confirmes.
-                </p>
-              </div>
+              caseId ? (
+                <button
+                  type="button"
+                  disabled={uploading}
+                  onClick={() => uploadInputRef.current?.click()}
+                  className={cn(
+                    'group/empty border-border bg-muted/30 hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-ring w-full cursor-pointer rounded-lg border border-dashed p-8 text-center transition-colors outline-none focus-visible:ring-2 disabled:cursor-wait disabled:opacity-60',
+                    fileDropActive && 'border-primary bg-primary/10',
+                  )}
+                >
+                  {uploading ? (
+                    <LoaderCircle
+                      className="text-primary mx-auto h-7 w-7 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Upload
+                      className="text-muted-foreground group-hover/empty:text-primary mx-auto h-7 w-7 transition-colors"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="mt-3 block font-medium">
+                    {uploading
+                      ? 'Subiendo archivo…'
+                      : fileDropActive
+                        ? 'Suelta el archivo para subirlo'
+                        : folderId
+                          ? 'Esta carpeta no tiene ningún archivo'
+                          : 'Este expediente no tiene ningún archivo'}
+                  </span>
+                  <span className="text-muted-foreground mt-1 block text-sm">
+                    Sube el primero aquí o crea una carpeta.
+                  </span>
+                </button>
+              ) : (
+                <div className="border-border bg-muted/30 rounded-lg border border-dashed p-8 text-center">
+                  <FolderOpen
+                    className="text-muted-foreground mx-auto h-7 w-7"
+                    aria-hidden="true"
+                  />
+                  <h3 className="mt-3 font-medium">Esta ubicación está vacía</h3>
+                  <p className="text-muted-foreground mt-1 text-sm">
+                    Crea una carpeta o sube el primer archivo. Nada se moverá hasta que lo
+                    confirmes.
+                  </p>
+                </div>
+              )
             ) : null}
             {activeFilterCount && documentsInLocation.length && !activeDocuments.length ? (
               <div className="border-border bg-muted/30 rounded-lg border border-dashed p-6 text-center">
@@ -1799,6 +2167,86 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <Dialog
+        open={bulkMoveOpen}
+        onOpenChange={(open) => {
+          if (!bulkBusy) setBulkMoveOpen(open)
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Mover documentos</DialogTitle>
+            <DialogDescription>
+              Elige la nueva ubicación para {selectedDocuments.length} documento
+              {selectedDocuments.length === 1 ? '' : 's'}. Sus versiones no cambiarán.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1">
+            <Label htmlFor="bulk-move-destination">Destino</Label>
+            <select
+              id="bulk-move-destination"
+              value={moveTargetFolderId}
+              onChange={(event) => setMoveTargetFolderId(event.target.value)}
+              className="border-input bg-background focus-visible:ring-ring h-10 w-full rounded-md border px-3 text-sm focus-visible:ring-2"
+            >
+              <option value="root">Raíz del expediente</option>
+              {folderDestinationOptions.map((folder) => (
+                <option key={folder.id} value={folder.id}>
+                  {folder.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={bulkBusy}
+              onClick={() => setBulkMoveOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={bulkBusy || (folderId ?? 'root') === moveTargetFolderId}
+              onClick={() =>
+                void bulkMove(moveTargetFolderId === 'root' ? null : moveTargetFolderId)
+              }
+            >
+              {bulkBusy ? 'Moviendo…' : 'Mover documentos'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={bulkArchiveOpen}
+        onOpenChange={(open) => {
+          if (!bulkBusy) setBulkArchiveOpen(open)
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Archivar documentos</DialogTitle>
+            <DialogDescription>
+              {selectedDocuments.length} documento{selectedDocuments.length === 1 ? '' : 's'} y sus
+              versiones dejarán de estar en la carpeta activa. Se conservarán para auditoría.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={bulkBusy}
+              onClick={() => setBulkArchiveOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <Button type="button" disabled={bulkBusy} onClick={() => void bulkArchive()}>
+              {bulkBusy ? 'Archivando…' : 'Confirmar archivo'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <DocumentDetailSheet
         document={selectedDocument ?? null}
         firmId={firmId}
@@ -1826,6 +2274,8 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
 }
 
 function WorkflowBoard({
+  caseFilterId,
+  onCaseFilterChange,
   documents,
   archivedDocuments,
   cases,
@@ -1834,9 +2284,12 @@ function WorkflowBoard({
   onOpenDocument,
   onOpenCase,
   onUploadVersion,
+  onUploadNew,
   onWorkflowChange,
   onInspect,
 }: {
+  caseFilterId: string
+  onCaseFilterChange: (caseId: string) => void
   documents: CaseDocumentRow[]
   archivedDocuments: CaseDocumentRow[]
   cases: Array<{ id: string; referencia: string; titulo: string }>
@@ -1848,11 +2301,35 @@ function WorkflowBoard({
     document: CaseDocumentRow,
     event: ChangeEvent<HTMLInputElement>,
   ) => Promise<void>
+  onUploadNew: (
+    file: File,
+    input: HTMLInputElement,
+    caseId: string,
+    status: WorkflowBoardStatus,
+  ) => Promise<void>
   onWorkflowChange: (document: CaseDocumentRow, status: DocumentWorkflowStatus) => void
   onInspect: (document: CaseDocumentRow) => void
 }) {
+  const newFileRef = useRef<HTMLInputElement>(null)
+  const caseFilterRef = useRef<HTMLSelectElement>(null)
+  const [uploadStatus, setUploadStatus] = useState<WorkflowBoardStatus>('inbox')
+  const [pendingUploadStatus, setPendingUploadStatus] = useState<WorkflowBoardStatus | null>(null)
+  const requestUpload = (status: WorkflowBoardStatus) => {
+    if (!caseFilterId) {
+      setPendingUploadStatus(status)
+      const select = caseFilterRef.current
+      select?.focus()
+      try {
+        select?.showPicker()
+      } catch {
+        toast.info('Elige un expediente para subir el documento.')
+      }
+      return
+    }
+    setUploadStatus(status)
+    newFileRef.current?.click()
+  }
   const caseById = new Map(cases.map((caseItem) => [caseItem.id, caseItem]))
-  const [caseFilterId, setCaseFilterId] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [draggedDocument, setDraggedDocument] = useState<CaseDocumentRow | null>(null)
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase('es')
@@ -1876,11 +2353,27 @@ function WorkflowBoard({
     setDraggedDocument(null)
   }
   return (
-    <section className="space-y-4" aria-labelledby="document-workflow-title">
+    <section
+      className="space-y-4 xl:flex xl:flex-1 xl:flex-col"
+      aria-labelledby="document-workflow-title"
+    >
       <p id="workflow-drag-help" className="sr-only">
         Arrastra un documento validado a otro estado activo para actualizar su flujo. El archivo se
         realiza desde las acciones del documento.
       </p>
+      <input
+        ref={newFileRef}
+        className="sr-only"
+        type="file"
+        tabIndex={-1}
+        accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png"
+        aria-label="Archivo para subir al expediente filtrado"
+        disabled={uploading}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          if (file && caseFilterId) void onUploadNew(file, event.target, caseFilterId, uploadStatus)
+        }}
+      />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1
@@ -1906,12 +2399,21 @@ function WorkflowBoard({
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
           placeholder="Buscar documento…"
-          className="sm:max-w-sm"
+          className="h-10! sm:max-w-sm"
         />
         <select
+          ref={caseFilterRef}
           aria-label="Filtrar por expediente"
           value={caseFilterId}
-          onChange={(event) => setCaseFilterId(event.target.value)}
+          onChange={(event) => {
+            onCaseFilterChange(event.target.value)
+            if (event.target.value && pendingUploadStatus) {
+              setUploadStatus(pendingUploadStatus)
+              setPendingUploadStatus(null)
+              newFileRef.current?.click()
+            }
+          }}
+          onBlur={() => setPendingUploadStatus(null)}
           className="border-input bg-background focus-visible:ring-ring h-10 rounded-md border px-3 text-sm focus-visible:ring-2 sm:min-w-56"
         >
           <option value="">Todos los expedientes</option>
@@ -1922,8 +2424,8 @@ function WorkflowBoard({
           ))}
         </select>
       </div>
-      <div className="overflow-x-auto pb-3">
-        <div className="grid min-w-[1120px] grid-cols-4 gap-4">
+      <div className="pb-3 xl:flex xl:flex-1 xl:flex-col">
+        <div className="grid gap-4 sm:grid-cols-2 xl:flex-1 xl:grid-cols-4">
           {WORKFLOW_BOARD_COLUMNS.map((column) => {
             const sourceDocuments = column.status === 'archived' ? archivedDocuments : documents
             const columnDocuments = sourceDocuments.filter(
@@ -1937,37 +2439,35 @@ function WorkflowBoard({
               // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
               <section
                 key={column.status}
-                className={`min-h-[32rem] min-w-0 rounded-xl border border-t-4 p-3 transition-colors ${style.column} ${canDropIn(column.status) ? 'border-primary bg-primary/10 ring-primary/20 ring-2' : ''}`}
+                className={`fase-columna flex min-h-56 min-w-0 flex-col rounded-xl border transition-colors ${style.column} ${canDropIn(column.status) ? 'border-primary bg-primary/10 ring-primary/20 ring-2' : ''}`}
                 aria-labelledby={`workflow-column-${column.status}`}
                 onDragOver={(event) => {
                   if (canDropIn(column.status)) event.preventDefault()
                 }}
                 onDrop={(event) => dropInColumn(event, column.status)}
               >
-                <header className="border-border/70 mb-3 flex items-start justify-between gap-3 border-b px-1 pb-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`size-2 shrink-0 rounded-full ${style.dot}`}
-                        aria-hidden="true"
-                      />
-                      <h2
-                        id={`workflow-column-${column.status}`}
-                        className="text-xs font-bold tracking-wide uppercase"
-                      >
-                        {column.title}
-                      </h2>
-                    </div>
-                    <p className="text-muted-foreground mt-0.5 text-xs">{column.description}</p>
-                  </div>
+                <header
+                  className="flex min-w-0 items-center gap-1.5 px-3 py-2.5"
+                  title={column.description}
+                >
+                  <span
+                    className={`size-1.5 shrink-0 rounded-full ${style.dot}`}
+                    aria-hidden="true"
+                  />
+                  <h2
+                    id={`workflow-column-${column.status}`}
+                    className="min-w-0 text-[13px] leading-tight font-semibold"
+                  >
+                    {column.title}
+                  </h2>
                   <Badge
                     variant="outline"
-                    className={`h-6 min-w-6 shrink-0 rounded-full px-2 text-xs tabular-nums ${style.chip}`}
+                    className={`h-5 min-w-5 shrink-0 border px-1.5 text-[10px] tabular-nums ${style.chip}`}
                   >
                     {columnDocuments.length}
                   </Badge>
                 </header>
-                <div className="space-y-3">
+                <div className="flex flex-1 flex-col gap-2 px-2 pb-2">
                   {columnDocuments.map((document) => {
                     const relatedCase = caseById.get(document.case_id)
                     const updating = changingDocumentId === document.id
@@ -1976,7 +2476,7 @@ function WorkflowBoard({
                     return (
                       <Card
                         key={document.id}
-                        className={`bg-card overflow-hidden border-l-[3px] shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${style.card} ${draggedDocument?.id === document.id ? 'opacity-50' : ''}`}
+                        className={`bg-card overflow-hidden shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${style.card} ${draggedDocument?.id === document.id ? 'opacity-50' : ''}`}
                       >
                         <CardContent className="space-y-3 p-3.5">
                           <div className="flex min-w-0 items-start justify-between gap-2">
@@ -2139,11 +2639,28 @@ function WorkflowBoard({
                     )
                   })}
                   {!columnDocuments.length ? (
-                    <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-9 text-center text-sm">
-                      {canDropIn(column.status)
-                        ? 'Suelta el documento aquí.'
-                        : 'Sin documentos en este estado.'}
-                    </p>
+                    !draggedDocument ? (
+                      <button
+                        type="button"
+                        aria-label="Subir documento"
+                        disabled={uploading}
+                        onClick={() => requestUpload(column.status)}
+                        className="group/empty text-muted-foreground border-border/60 hover:border-primary/50 hover:bg-card hover:text-primary focus-visible:ring-ring flex h-16 w-full items-center justify-center rounded-md border border-dashed px-2 text-center text-xs transition-colors outline-none focus-visible:ring-2 disabled:opacity-50"
+                      >
+                        <span className="group-hover/empty:hidden! group-focus-visible/empty:hidden!">
+                          {uploading ? 'Subiendo documento…' : 'Sin documentos en este estado.'}
+                        </span>
+                        <span className="hidden items-center gap-1.5 font-medium group-hover/empty:inline-flex! group-focus-visible/empty:inline-flex!">
+                          <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Subir documento
+                        </span>
+                      </button>
+                    ) : (
+                      <p className="text-muted-foreground border-border/60 flex h-16 items-center justify-center rounded-md border border-dashed px-2 text-center text-xs">
+                        {canDropIn(column.status)
+                          ? 'Suelta el documento aquí.'
+                          : 'Sin documentos en este estado.'}
+                      </p>
+                    )
                   ) : null}
                 </div>
               </section>

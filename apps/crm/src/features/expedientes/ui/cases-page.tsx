@@ -1,6 +1,14 @@
 import { PopoverContent, PopoverTrigger } from '@doscientos/ui'
 import { Link } from '@tanstack/react-router'
-import { AlertTriangle, ArrowRight, GripVertical, Search, SlidersHorizontal, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowRight,
+  GripVertical,
+  Search,
+  SlidersHorizontal,
+  X,
+  Plus,
+} from 'lucide-react'
 import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
 
 import { SectionHeader } from '@/components/common'
@@ -51,6 +59,7 @@ export function CasesPage({
   moving,
   onMove,
   actions,
+  onCreateRequest,
   contactId,
   onContactClear,
 }: {
@@ -66,6 +75,7 @@ export function CasesPage({
   moving: boolean
   onMove: (expediente: ExpedientePersistido, fase: string) => Promise<void>
   actions?: ReactNode
+  onCreateRequest?: () => void
 }) {
   const [query, setQuery] = useState('')
   const [localNature, setLocalNature] = useState<CaseNature>('all')
@@ -154,7 +164,7 @@ export function CasesPage({
   }
 
   return (
-    <main className="space-y-4">
+    <main className="space-y-4 xl:flex xl:min-h-full xl:flex-col">
       <SectionHeader title="Control de expedientes" actions={actions} />
       <UnderlineTabs
         items={CASE_NATURE_TABS.map(({ value, label }) => ({
@@ -298,10 +308,10 @@ export function CasesPage({
         role="tabpanel"
         aria-labelledby={`case-nature-tab-${nature.toLowerCase()}`}
         aria-label="Kanban de control de expedientes"
-        className="overflow-x-auto pb-2"
+        className="pb-2 xl:flex xl:flex-1 xl:flex-col"
       >
-        <div className="grid min-w-340 grid-cols-5 grid-rows-[auto_1fr] gap-x-4 gap-y-3">
-          <header className="col-span-4 flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 dark:border-sky-900/70 dark:bg-sky-950/30">
+        <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 xl:flex-1 xl:grid-cols-5 xl:grid-rows-[auto_1fr]">
+          <header className="hidden items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 xl:col-span-4 xl:flex! dark:border-sky-900/70 dark:bg-sky-950/30">
             <span className="h-1.5 w-1.5 rounded-full bg-sky-600" />
             <h2 className="text-sm font-semibold">F3 · CASEWORK</h2>
             <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
@@ -312,7 +322,7 @@ export function CasesPage({
               }
             </Badge>
           </header>
-          <header className="flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 dark:border-violet-900/70 dark:bg-violet-950/30">
+          <header className="hidden items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 xl:flex! dark:border-violet-900/70 dark:bg-violet-950/30">
             <span className="h-1.5 w-1.5 rounded-full bg-violet-600" />
             <h2 className="text-sm font-semibold">F4 · DELIVERY</h2>
             <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
@@ -340,6 +350,7 @@ export function CasesPage({
               onDragStart={setDraggedId}
               onDragEnd={() => setDraggedId(null)}
               onAdvance={advanceCase}
+              onCreateRequest={onCreateRequest}
             />
           ))}
         </div>
@@ -363,6 +374,7 @@ function CaseColumn({
   onDragStart,
   onDragEnd,
   onAdvance,
+  onCreateRequest,
 }: {
   column: CaseControlColumnId
   title: string
@@ -378,10 +390,11 @@ function CaseColumn({
   onDragStart: (id: string) => void
   onDragEnd: () => void
   onAdvance: (item: ExpedientePersistido) => Promise<void>
+  onCreateRequest?: (() => void) | undefined
 }) {
   return (
     <section
-      className={`bg-muted/45 h-full min-h-56 rounded-xl border p-3 transition-all ${dragged ? 'border-primary/50 bg-primary/5 ring-primary/20 ring-1' : ''}`}
+      className={`bg-muted/45 flex h-full min-h-56 flex-col rounded-xl border p-3 transition-all ${dragged ? 'border-primary/50 bg-primary/5 ring-primary/20 ring-1' : ''}`}
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => onDrop(event, column)}
     >
@@ -389,7 +402,7 @@ function CaseColumn({
         <h3 className="text-sm font-semibold">{title}</h3>
         <Badge variant="secondary">{items.length}</Badge>
       </header>
-      <div className="space-y-3">
+      <div className="flex flex-1 flex-col gap-3">
         {items.map((item) => (
           <CaseCard
             key={item.id}
@@ -406,9 +419,25 @@ function CaseColumn({
           />
         ))}
         {!items.length ? (
-          <p className="text-muted-foreground bg-card/50 rounded-lg border border-dashed px-3 py-8 text-center text-sm">
-            Sin expedientes en esta fase. Arrastra una tarjeta aquí.
-          </p>
+          onCreateRequest && !dragged ? (
+            <button
+              type="button"
+              aria-label="Nuevo expediente"
+              onClick={onCreateRequest}
+              className="group/empty text-muted-foreground bg-card/50 hover:border-primary/50 hover:bg-card hover:text-primary focus-visible:ring-ring flex h-16 w-full items-center justify-center rounded-lg border border-dashed px-3 text-center text-xs transition-colors outline-none focus-visible:ring-2"
+            >
+              <span className="group-hover/empty:hidden! group-focus-visible/empty:hidden!">
+                Sin expedientes en esta fase
+              </span>
+              <span className="hidden items-center gap-1.5 font-medium group-hover/empty:inline-flex! group-focus-visible/empty:inline-flex!">
+                <Plus className="h-4 w-4" aria-hidden="true" /> Nuevo expediente
+              </span>
+            </button>
+          ) : (
+            <p className="text-muted-foreground bg-card/50 flex h-16 items-center justify-center rounded-lg border border-dashed px-3 text-center text-xs">
+              Sin expedientes en esta fase
+            </p>
+          )
         ) : null}
       </div>
     </section>

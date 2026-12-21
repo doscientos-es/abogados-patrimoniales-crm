@@ -26,7 +26,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
-import { PendingPanel, SectionHeader, ViewSwitch } from '@/components/common'
+import { PendingPanel, SectionHeader, ViewSwitch, UserAvatar } from '@/components/common'
 import { PresetPicker } from '@/components/tareas/task-create-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -1015,37 +1015,37 @@ export function CreateOnboardingDialog({
           Iniciar onboarding
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto p-0 sm:max-h-[calc(100svh-4rem)] sm:max-w-2xl">
-        <DialogHeader>
-          <div className="bg-muted/45 border-b px-6 py-5">
-            <div className="bg-primary/10 text-primary mb-3 flex h-10 w-10 items-center justify-center rounded-lg">
-              <FilePlus2 className="h-5 w-5" aria-hidden="true" />
+      <DialogContent
+        size="xl"
+        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl!"
+      >
+        <DialogHeader className="border-b px-5 py-4">
+          <div className="flex items-start gap-3">
+            <span className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
+              <FilePlus2 className="size-4.5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <DialogTitle className="text-base tracking-normal normal-case">
+                Iniciar onboarding
+              </DialogTitle>
+              <DialogDescription className="mt-0.5 text-xs">
+                Registra la proforma enviada a un Lead aceptado. No se envía nada ni se crea
+                factura.
+              </DialogDescription>
             </div>
-            <DialogTitle>Iniciar onboarding con proforma enviada</DialogTitle>
-            <DialogDescription className="mt-1.5 max-w-xl">
-              Vincula la proforma a un Lead aceptado para iniciar su seguimiento comercial. No se
-              enviará ningún documento ni se creará una factura.
-            </DialogDescription>
           </div>
         </DialogHeader>
         {!oportunidades.length ? (
-          <div className="space-y-2 px-6 py-8">
-            <p className="font-medium">
-              No hay Leads aceptados disponibles para registrar una proforma.
-            </p>
+          <div className="space-y-2 px-5 py-8 text-center">
+            <p className="font-medium">No hay Leads aceptados pendientes de onboarding.</p>
             <p className="text-muted-foreground text-sm">
-              Acepta primero el Lead desde Oportunidades. Los Leads con un onboarding vinculado
-              tampoco se muestran aquí.
+              Acepta primero el Lead desde Leads. Los que ya tienen onboarding no aparecen aquí.
             </p>
           </div>
         ) : (
-          <form className="space-y-6 px-6 py-6" onSubmit={(event) => void submit(event)}>
-            <fieldset className="space-y-4">
-              <legend className="text-sm font-semibold">Datos de la proforma</legend>
-              <p className="text-muted-foreground -mt-2 text-xs">
-                Los campos marcados con * son obligatorios.
-              </p>
-              <div className="grid gap-4 sm:grid-cols-2">
+          <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => void submit(event)}>
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+              <div className="space-y-2">
                 <Field
                   select
                   label="Lead"
@@ -1053,36 +1053,43 @@ export function CreateOnboardingDialog({
                   value={opportunityId}
                   onChange={(event) => selectOpportunity(event.target.value)}
                   options={[
-                    ['', 'Selecciona un Lead'],
+                    ['', 'Selecciona un Lead aceptado'],
                     ...oportunidades.map((item) => [
                       item.id,
                       `${item.referencia} · ${item.titulo}`,
                     ]),
                   ]}
-                  helper="Solo se muestran Leads aceptados que aún no tienen onboarding."
                   required
-                  className="sm:col-span-2"
                 />
-                <div className="bg-muted/40 space-y-1.5 rounded-lg border px-3 py-2.5 text-sm">
-                  <span className="font-medium">Contacto asociado</span>
-                  <p>{selected ? contactName(contactosPorId.get(selected.contactoId)) : '—'}</p>
-                  <p className="text-muted-foreground text-xs">
-                    Se completa automáticamente al seleccionar el Lead.
+                {selected ? (
+                  <p className="bg-muted/50 text-muted-foreground inline-flex max-w-full items-center gap-2 rounded-full py-1 pr-3 pl-1 text-xs">
+                    <UserAvatar
+                      name={contactName(contactosPorId.get(selected.contactoId))}
+                      seed={selected.contactoId}
+                      size="xs"
+                    />
+                    <span className="truncate">
+                      Contacto:{' '}
+                      <span className="text-foreground font-medium">
+                        {contactName(contactosPorId.get(selected.contactoId))}
+                      </span>
+                    </span>
                   </p>
-                </div>
+                ) : null}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2!">
                 <Field
                   label="Asunto"
                   name="asunto"
                   value={asunto}
                   onChange={(event) => setAsunto(event.target.value)}
-                  helper="Se propone el asunto del Lead; puedes ajustarlo para esta proforma."
                   required
+                  className="sm:col-span-2!"
                 />
                 <Field
                   label="Referencia del presupuesto"
                   name="presupuesto"
-                  placeholder="Ej. PR-2026-0004"
-                  helper="Identificador interno que aparecerá en el seguimiento."
+                  placeholder="PR-2026-0004"
                   maxLength={120}
                   required
                 />
@@ -1091,55 +1098,55 @@ export function CreateOnboardingDialog({
                   name="proforma"
                   type="date"
                   defaultValue={today()}
-                  helper="Indica cuándo se envió o entregó la proforma."
                   required
                 />
               </div>
-            </fieldset>
-            <fieldset className="space-y-4 border-t pt-5">
-              <legend className="text-sm font-semibold">Seguimiento interno</legend>
-              <p className="text-muted-foreground -mt-2 text-xs">
-                Estos datos son opcionales y podrás completarlos más adelante.
+              <fieldset className="space-y-4 border-t pt-4">
+                <legend className="text-muted-foreground float-left mb-3 w-full text-xs font-semibold tracking-wide uppercase">
+                  Seguimiento · opcional
+                </legend>
+                <div className="clear-both grid gap-4 sm:grid-cols-2!">
+                  <Field
+                    label="Importe acordado"
+                    name="importe"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="1.250,00 €"
+                  />
+                  <Field
+                    label="Responsable"
+                    name="responsable"
+                    select
+                    value={responsableId ?? proposedResponsable}
+                    onChange={(event) => setResponsableId(event.target.value)}
+                    options={[
+                      ['', 'Sin asignar'],
+                      ...miembros.map((item) => [item.id, item.nombre]),
+                    ]}
+                  />
+                  <Field
+                    label="Siguiente acción"
+                    name="accion"
+                    placeholder="Comprobar pago el viernes"
+                    maxLength={500}
+                    className="sm:col-span-2!"
+                  />
+                </div>
+              </fieldset>
+            </div>
+            <DialogFooter className="mx-0 mb-0 flex-row! items-center justify-between! gap-3 rounded-none border-t px-5 py-3">
+              <p className="text-muted-foreground hidden text-xs sm:block">
+                Quedará en la fase «Proforma enviada».
               </p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field
-                  label="Importe acordado"
-                  name="importe"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder="Ej. 1.250,00"
-                  helper="Importe sin impuestos, si ya está definido."
-                  optional
-                />
-                <Field
-                  label="Responsable"
-                  name="responsable"
-                  select
-                  value={responsableId ?? proposedResponsable}
-                  onChange={(event) => setResponsableId(event.target.value)}
-                  options={[['', 'Sin asignar'], ...miembros.map((item) => [item.id, item.nombre])]}
-                  helper="Se propone el responsable del Lead si está disponible; puedes cambiarlo."
-                  optional
-                />
-                <Field
-                  label="Siguiente acción"
-                  name="accion"
-                  placeholder="Ej. Comprobar pago el viernes"
-                  helper="Recordatorio operativo para el equipo."
-                  maxLength={500}
-                  optional
-                  className="sm:col-span-2"
-                />
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={pending}>
+                  {pending ? 'Registrando…' : 'Registrar proforma'}
+                </Button>
               </div>
-            </fieldset>
-            <DialogFooter className="gap-2 border-t pt-5 sm:justify-between">
-              <p className="text-muted-foreground text-xs">
-                El registro quedará en la fase «Proforma enviada».
-              </p>
-              <Button type="submit" disabled={pending}>
-                {pending ? 'Registrando…' : 'Registrar proforma'}
-              </Button>
             </DialogFooter>
           </form>
         )}

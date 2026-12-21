@@ -1,8 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
-  ChevronsUp,
-  Equal,
   BriefcaseBusiness,
   Check,
   CheckCircle2,
@@ -14,7 +12,6 @@ import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { PendingPanel } from '@/components/common'
-import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
 import { useContactos } from '@/features/contactos'
@@ -316,7 +313,7 @@ export function Dashboard() {
       />
       <section
         aria-label="Resumen del despacho"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
       >
         {kpis.map((kpi) => (
           <KpiCard key={kpi.label} {...kpi} />
@@ -372,21 +369,10 @@ export function Dashboard() {
                 return (
                   <li key={task.id}>
                     <Link to="/tareas" className={ROW_CLASS}>
-                      {task.critico || overdue ? (
-                        <ChevronsUp
-                          className="text-destructive h-4 w-4 shrink-0"
-                          aria-label="Prioritaria"
-                        />
-                      ) : (
-                        <Equal className="text-warning h-4 w-4 shrink-0" aria-hidden="true" />
-                      )}
                       <span className="text-muted-foreground w-16 shrink-0 truncate text-xs">
                         {relatedRecords.get(task.expedienteId ?? task.oportunidadId ?? '') ?? '—'}
                       </span>
                       <span className="min-w-0 flex-1 truncate text-sm">{task.titulo}</span>
-                      <Badge variant="secondary" className="hidden shrink-0 sm:inline-flex">
-                        {task.tipo}
-                      </Badge>
                       <span
                         className={cn(
                           'w-14 shrink-0 text-right text-xs font-medium tabular-nums',
@@ -421,7 +407,7 @@ export function Dashboard() {
                     <span className="truncate">{label}</span>
                     <span className="text-muted-foreground tabular-nums">{value}</span>
                   </span>
-                  <span className="bg-muted block h-1.5 overflow-hidden rounded-full">
+                  <span className="bg-muted block h-2 overflow-hidden rounded-full">
                     <span
                       className={cn(
                         'block h-full rounded-full transition-[width]',
@@ -458,20 +444,9 @@ export function Dashboard() {
           {dashboard.attentionOpportunities.length ? (
             <ul className="divide-y px-2 pb-2">
               {dashboard.attentionOpportunities.slice(0, 8).map((item) => {
-                const withoutFollowUp = dashboard.leadsWithoutFollowUp.some(
-                  (lead) => lead.id === item.id,
-                )
                 return (
                   <li key={item.id}>
                     <Link to="/oportunidades/$id" params={{ id: item.id }} className={ROW_CLASS}>
-                      {withoutFollowUp ? (
-                        <ChevronsUp
-                          className="text-destructive h-4 w-4 shrink-0"
-                          aria-label="Sin seguimiento"
-                        />
-                      ) : (
-                        <Equal className="text-warning h-4 w-4 shrink-0" aria-hidden="true" />
-                      )}
                       <span className="text-muted-foreground w-16 shrink-0 truncate text-xs">
                         {item.referencia}
                       </span>
@@ -479,9 +454,9 @@ export function Dashboard() {
                       <span className="text-muted-foreground hidden min-w-0 flex-1 truncate text-xs md:block">
                         {contactNames.get(item.contactoId) ?? 'Contacto no disponible'}
                       </span>
-                      <Badge variant="secondary" className="shrink-0">
+                      <span className="text-muted-foreground shrink-0 text-xs">
                         {OPPORTUNITY_STAGE_LABELS[item.fase]}
-                      </Badge>
+                      </span>
                       <span className="text-muted-foreground hidden w-14 shrink-0 text-right text-xs tabular-nums sm:block">
                         {formatShortDate(item.actualizada)}
                       </span>
@@ -513,46 +488,35 @@ type KpiItem = {
 }
 
 const KPI_TONES: Record<KpiTone, string> = {
-  neutro: 'bg-primary/8 text-primary',
-  info: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  exito: 'bg-success/12 text-success',
+  neutro: 'bg-muted text-foreground',
+  info: 'bg-primary/10 text-primary',
+  exito: 'bg-success/15 text-success-foreground',
   aviso: 'bg-warning/15 text-warning-foreground',
 }
 
-function KpiCard({ label, value, to, icon: Icon, tone, footer, progress }: KpiItem) {
+function KpiCard({ label, value, to, tone, footer }: KpiItem) {
   return (
     <Link
       to={to}
       aria-label={`${value} ${label}`}
-      className="border-border/70 bg-muted/40 hover:border-primary/30 focus-visible:ring-ring block rounded-xl border p-1 shadow-sm transition-colors outline-none focus-visible:ring-2"
+      title={footer}
+      className="group bg-card hover:border-primary/40 hover:bg-muted/50 focus-visible:ring-ring flex min-h-20 items-center justify-between gap-3 rounded-lg border px-3.5 py-3 transition-colors outline-none focus-visible:ring-2"
     >
-      <span className="border-border/70 bg-card flex items-center gap-3 rounded-lg border px-4 py-3">
+      <span className="flex min-w-0 flex-col items-start gap-2">
+        <span className="text-foreground truncate text-sm font-medium">{label}</span>
         <span
           className={cn(
-            'flex size-9 shrink-0 items-center justify-center rounded-lg',
+            'rounded-md px-2 py-0.5 text-xl font-semibold tabular-nums',
             KPI_TONES[tone],
           )}
         >
-          <Icon className="size-4" aria-hidden="true" />
-        </span>
-        <span className="min-w-0">
-          <span className="text-muted-foreground block truncate text-xs">{label}</span>
-          <span className="block text-xl leading-tight font-semibold tracking-tight tabular-nums">
-            {value}
-          </span>
+          {value}
         </span>
       </span>
-      <span className="text-muted-foreground flex items-center justify-between gap-3 px-3 pt-2 pb-1 text-xs">
-        <span className="truncate">{footer}</span>
-        {progress !== undefined ? (
-          <span className="bg-border block h-1 w-16 shrink-0 overflow-hidden rounded-full">
-            <span
-              className="bg-success block h-full rounded-full"
-              style={{ width: `${progress}%` }}
-            />
-          </span>
-        ) : null}
-      </span>
+      <ArrowRight
+        className="text-muted-foreground group-hover:text-primary h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+        aria-hidden="true"
+      />
     </Link>
   )
 }
@@ -576,13 +540,13 @@ function Panel({
     <section
       aria-label={title}
       className={cn(
-        'border-border/70 bg-card flex min-w-0 flex-col rounded-xl border shadow-sm',
+        'border-border/80 bg-card flex min-w-0 flex-col rounded-xl border shadow-sm',
         className,
       )}
     >
-      <header className="flex items-start justify-between gap-3 px-4 pt-4 pb-3">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
+      <header className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
+        <div className="min-w-0 space-y-1.5">
+          <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide uppercase">
             {title}
             {badge ? (
               <span className="bg-primary/10 text-primary rounded-full px-1.5 py-0.5 text-[10px] font-medium">
@@ -590,7 +554,9 @@ function Panel({
               </span>
             ) : null}
           </h2>
-          {subtitle ? <p className="text-muted-foreground mt-0.5 text-xs">{subtitle}</p> : null}
+          {subtitle ? (
+            <p className="text-muted-foreground text-xs leading-relaxed">{subtitle}</p>
+          ) : null}
         </div>
         {action}
       </header>

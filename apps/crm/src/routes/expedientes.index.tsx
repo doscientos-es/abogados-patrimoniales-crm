@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { PendingPanel } from '@/components/common'
@@ -41,6 +42,7 @@ export const Route = createFileRoute('/expedientes/')({
 
 function CasesRoute() {
   const navigate = useNavigate()
+  const [createOpen, setCreateOpen] = useState(false)
   const { naturaleza, contacto } = Route.useSearch()
   const session = useAuthSession()
   const membership = useActiveMembership(session.user?.id)
@@ -83,6 +85,7 @@ function CasesRoute() {
 
   return (
     <CasesPage
+      onCreateRequest={() => setCreateOpen(true)}
       nature={naturaleza ?? 'all'}
       contactId={contacto}
       onContactClear={() =>
@@ -132,6 +135,8 @@ function CasesRoute() {
           pending={createCase.isPending}
           onCreate={(input) => createCase.mutateAsync(input)}
           onCreated={(id) => navigate({ to: '/expedientes/$id', params: { id } })}
+          open={createOpen}
+          onOpenChange={setCreateOpen}
         />
       }
     />
