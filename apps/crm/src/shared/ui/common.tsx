@@ -11,7 +11,7 @@ export function UserAvatar({
 }: {
   name: string
   seed?: string
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'xs' | 'sm' | 'md' | 'lg'
 }) {
   const initials = name
     .trim()
@@ -29,6 +29,7 @@ export function UserAvatar({
     <span
       className={cn(
         'text-primary-foreground flex shrink-0 items-center justify-center rounded-full font-semibold',
+        size === 'xs' && 'size-6 text-[10px]',
         size === 'sm' && 'size-8 text-[11px]',
         size === 'md' && 'size-10 text-xs',
         size === 'lg' && 'size-11 text-sm',

@@ -41,6 +41,7 @@ const general = [
   { title: 'Alertas y control', url: '/alertas', icon: BellRing },
   { title: 'Informes', url: '/informes', icon: ChartNoAxesCombined },
   { title: 'CRM', url: '/crm', icon: Sparkles },
+  { title: 'Calendario', url: '/calendario', icon: CalendarDays },
 ] as const
 
 const comercial = [
@@ -199,20 +200,13 @@ export function AppSidebar({
             ))}
           </nav>
         </SidebarContent>
-        <SidebarFooter className="border-sidebar-foreground/10 shrink-0 gap-1.5 border-t bg-black/10 px-3 py-2">
-          <div className={cn('flex items-center gap-0.5 px-1', collapsed && 'flex-col')}>
-            <Link
-              to="/calendario"
-              aria-label="Abrir calendario"
-              title="Abrir calendario"
-              onClick={onNavigate}
-              className="text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring inline-flex size-8 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-2"
-            >
-              <CalendarDays className="size-4" aria-hidden="true" />
-            </Link>
+        <SidebarFooter className="border-sidebar-foreground/10 shrink-0 gap-0 border-t bg-black/10 px-3 py-2">
+          <div className={cn('flex items-center gap-1', collapsed && 'flex-col-reverse')}>
+            <div className="min-w-0 flex-1">
+              <AccountMenu compact={collapsed} />
+            </div>
             <TaskNotificationsBell onNavigate={onNavigate} />
           </div>
-          <AccountMenu compact={collapsed} />
         </SidebarFooter>
       </div>
     </aside>

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { CalendarDays, CheckSquare, ChevronLeft, ChevronRight, List, Plus } from 'lucide-react'
+import { CalendarDays, CheckSquare, ChevronLeft, ChevronRight, List, Plus, X } from 'lucide-react'
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
@@ -236,12 +236,13 @@ export function CalendarPage({
             type="button"
             size="sm"
             variant={onlyMyAppointments ? 'default' : 'outline'}
+            className="h-auto! self-stretch rounded-lg px-3"
             aria-pressed={onlyMyAppointments}
             onClick={() => setOnlyMyAppointments((current) => !current)}
           >
             Mis citas
           </Button>
-          <Badge variant="secondary" className="h-8 px-2.5 tabular-nums">
+          <Badge variant="secondary" className="h-auto! self-stretch rounded-lg px-3 tabular-nums">
             {monthEntries.length} {monthEntries.length === 1 ? 'fecha' : 'fechas'} en el mes
           </Badge>
           {criticalCount ? (
@@ -251,96 +252,115 @@ export function CalendarPage({
           ) : null}
         </div>
         <Card className="border-border/70 shadow-none">
-          <CardContent className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="calendar-search" className="text-muted-foreground text-xs">
-                Buscar
-              </Label>
-              <Input
-                id="calendar-search"
-                value={filters.busqueda}
-                onChange={(event) =>
-                  setFilters((current) => ({ ...current, busqueda: event.target.value }))
-                }
-                placeholder="Título, descripción o expediente…"
-              />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="calendar-case" className="text-muted-foreground text-xs">
-                Expediente
-              </Label>
-              <select
-                id="calendar-case"
-                value={filters.expedienteId}
-                onChange={(event) =>
-                  setFilters((current) => ({ ...current, expedienteId: event.target.value }))
-                }
-                className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
-              >
-                <option value="">Todos los expedientes</option>
-                {(cases.data ?? []).map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {caseNames.get(item.id)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="calendar-from" className="text-muted-foreground text-xs">
-                Desde
-              </Label>
-              <Input
-                id="calendar-from"
-                type="date"
-                value={filters.desde}
-                onChange={(event) =>
-                  setFilters((current) => ({ ...current, desde: event.target.value }))
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="calendar-to" className="text-muted-foreground text-xs">
-                Hasta
-              </Label>
-              <Input
-                id="calendar-to"
-                type="date"
-                value={filters.hasta}
-                onChange={(event) =>
-                  setFilters((current) => ({ ...current, hasta: event.target.value }))
-                }
-              />
-            </div>
-            <label
-              htmlFor="calendar-priority"
-              className="flex items-center gap-2 self-end pb-2 text-sm sm:col-span-2"
-            >
-              <input
-                id="calendar-priority"
-                type="checkbox"
-                checked={filters.soloPrioritarias}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    soloPrioritarias: event.target.checked,
-                  }))
-                }
-                className="border-input accent-primary h-4 w-4 rounded"
-              />
-              Solo prioritarias (críticas y plazos)
-            </label>
-            {activeFilterCount ? (
-              <div className="flex items-end justify-start sm:col-span-2 sm:justify-end xl:col-span-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setFilters(EMPTY_CALENDAR_FILTERS)}
-                >
-                  Limpiar filtros ({activeFilterCount})
-                </Button>
+          <CardContent className="grid gap-4 p-3 sm:grid-cols-2! lg:grid-cols-[repeat(3,minmax(0,18rem))]!">
+            <div className="grid content-start gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="calendar-search" className="text-muted-foreground text-xs">
+                  Buscar
+                </Label>
+                <Input
+                  id="calendar-search"
+                  className="h-9!"
+                  value={filters.busqueda}
+                  onChange={(event) =>
+                    setFilters((current) => ({ ...current, busqueda: event.target.value }))
+                  }
+                  placeholder="Título, descripción o expediente…"
+                />
               </div>
-            ) : null}
+              <div className="space-y-1.5">
+                <Label htmlFor="calendar-case" className="text-muted-foreground text-xs">
+                  Expediente
+                </Label>
+                <select
+                  id="calendar-case"
+                  value={filters.expedienteId}
+                  onChange={(event) =>
+                    setFilters((current) => ({ ...current, expedienteId: event.target.value }))
+                  }
+                  className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+                >
+                  <option value="">Todos los expedientes</option>
+                  {(cases.data ?? []).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {caseNames.get(item.id)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="grid content-start gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="calendar-from" className="text-muted-foreground text-xs">
+                  Desde
+                </Label>
+                <Input
+                  id="calendar-from"
+                  className="h-9!"
+                  type="date"
+                  value={filters.desde}
+                  onChange={(event) =>
+                    setFilters((current) => ({ ...current, desde: event.target.value }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="calendar-to" className="text-muted-foreground text-xs">
+                  Hasta
+                </Label>
+                <Input
+                  id="calendar-to"
+                  className="h-9!"
+                  type="date"
+                  value={filters.hasta}
+                  onChange={(event) =>
+                    setFilters((current) => ({ ...current, hasta: event.target.value }))
+                  }
+                />
+              </div>
+            </div>
+            <div className="grid content-start gap-3">
+              <div className="space-y-1.5">
+                <p className="text-muted-foreground text-xs font-medium">Prioridad</p>
+                <label
+                  htmlFor="calendar-priority"
+                  className="border-input bg-background flex h-9 items-center gap-2 rounded-md border px-3 text-sm"
+                >
+                  <input
+                    id="calendar-priority"
+                    type="checkbox"
+                    checked={filters.soloPrioritarias}
+                    onChange={(event) =>
+                      setFilters((current) => ({
+                        ...current,
+                        soloPrioritarias: event.target.checked,
+                      }))
+                    }
+                    className="border-input accent-primary h-4 w-4 rounded"
+                  />
+                  Solo prioritarias (críticas y plazos)
+                </label>
+              </div>
+              {activeFilterCount ? (
+                <div className="space-y-1.5">
+                  <span aria-hidden="true" className="block text-xs">
+                    &nbsp;
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="text-muted-foreground hover:text-foreground h-9! w-full gap-2 font-normal"
+                    onClick={() => setFilters(EMPTY_CALENDAR_FILTERS)}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                    Limpiar filtros
+                    <span className="bg-primary text-primary-foreground flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums">
+                      {activeFilterCount}
+                    </span>
+                  </Button>
+                </div>
+              ) : null}
+            </div>
           </CardContent>
         </Card>
       </section>

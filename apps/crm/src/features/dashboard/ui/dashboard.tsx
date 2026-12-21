@@ -302,7 +302,6 @@ export function Dashboard() {
           </Link>
         </div>
       </header>
-      {session.user ? <PersonalGmailCard firmId={firmId} userId={session.user.id} /> : null}
       <DeadlineValidationBanner
         count={reviewCount}
         action={
@@ -323,42 +322,42 @@ export function Dashboard() {
           <KpiCard key={kpi.label} {...kpi} />
         ))}
       </section>
-      <RequiresAttention
-        firmId={firmId}
-        userId={session.user?.id ?? null}
-        tasks={tasksQuery.data ?? []}
-        cases={casesQuery.data ?? []}
-        opportunities={opportunitiesQuery.data ?? []}
-        now={dashboardTime}
-      />
-      <PendingHandoffs firmId={firmId} userId={session.user?.id ?? null} />
+      {session.user ? <PersonalGmailCard firmId={firmId} userId={session.user.id} /> : null}
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        <Panel title="Leads por fase" subtitle="Distribución actual del embudo">
-          <ul className="space-y-3 px-4 pb-4">
-            {stageCounts.map(({ stage, label, value }) => (
-              <li key={stage}>
-                <div>
-                  <span className="mb-1.5 flex items-center justify-between gap-3 text-sm">
-                    <span className="truncate">{label}</span>
-                    <span className="text-muted-foreground tabular-nums">{value}</span>
-                  </span>
-                  <span className="bg-muted block h-1.5 overflow-hidden rounded-full">
-                    <span
-                      className={cn(
-                        'block h-full rounded-full transition-[width]',
-                        stage === 'won'
-                          ? 'bg-success'
-                          : stage === 'lost'
-                            ? 'bg-muted-foreground/40'
-                            : 'bg-primary',
-                      )}
-                      style={{ width: `${(value / maxStageCount) * 100}%` }}
-                    />
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
+        <Panel
+          title="Bandeja de hoy"
+          subtitle="Plazos, seguimientos y cobros que requieren atención"
+          badge={todayActions.length ? `${todayActions.length} pendientes` : undefined}
+          action={<CardAction to="/tareas" label="Ver todas" />}
+        >
+          {todayActions.length ? (
+            <ul className="max-h-[19rem] divide-y overflow-y-auto px-2 pb-2">
+              {todayActions.map((action) => (
+                <TodayActionRow
+                  key={action.id}
+                  action={action}
+                  relatedRecords={relatedRecords}
+                  contactNames={contactNames}
+                  pending={changeTaskStatus.isPending}
+                  onComplete={async (task) => {
+                    try {
+                      await changeTaskStatus.mutateAsync({ task, estado: 'Completada' })
+                      toast.success('Tarea completada.')
+                    } catch (error) {
+                      toast.error(
+                        error instanceof Error ? error.message : 'No se pudo completar la tarea.',
+                      )
+                    }
+                  }}
+                />
+              ))}
+            </ul>
+          ) : (
+            <EmptyPanel>
+              <CheckCircle2 className="text-success h-4 w-4 shrink-0" aria-hidden="true" />
+              Todo bajo control.
+            </EmptyPanel>
+          )}
         </Panel>
         <Panel
           title="Próximas fechas"
@@ -411,85 +410,92 @@ export function Dashboard() {
         </Panel>
         <Panel
           className="lg:col-span-2 xl:col-span-1"
-          title="Bandeja de hoy"
-          subtitle="Plazos, seguimientos y cobros que requieren atención"
-          badge={todayActions.length ? `${todayActions.length} pendientes` : undefined}
-          action={<CardAction to="/tareas" label="Ver todas" />}
+          title="Leads por fase"
+          subtitle="Distribución actual del embudo"
         >
-          {todayActions.length ? (
-            <ul className="max-h-[19rem] divide-y overflow-y-auto px-2 pb-2">
-              {todayActions.map((action) => (
-                <TodayActionRow
-                  key={action.id}
-                  action={action}
-                  relatedRecords={relatedRecords}
-                  contactNames={contactNames}
-                  pending={changeTaskStatus.isPending}
-                  onComplete={async (task) => {
-                    try {
-                      await changeTaskStatus.mutateAsync({ task, estado: 'Completada' })
-                      toast.success('Tarea completada.')
-                    } catch (error) {
-                      toast.error(
-                        error instanceof Error ? error.message : 'No se pudo completar la tarea.',
-                      )
-                    }
-                  }}
-                />
-              ))}
+          <ul className="space-y-3 px-4 pb-4">
+            {stageCounts.map(({ stage, label, value }) => (
+              <li key={stage}>
+                <div>
+                  <span className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                    <span className="truncate">{label}</span>
+                    <span className="text-muted-foreground tabular-nums">{value}</span>
+                  </span>
+                  <span className="bg-muted block h-1.5 overflow-hidden rounded-full">
+                    <span
+                      className={cn(
+                        'block h-full rounded-full transition-[width]',
+                        stage === 'won'
+                          ? 'bg-success'
+                          : stage === 'lost'
+                            ? 'bg-muted-foreground/40'
+                            : 'bg-primary',
+                      )}
+                      style={{ width: `${(value / maxStageCount) * 100}%` }}
+                    />
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <RequiresAttention
+          firmId={firmId}
+          userId={session.user?.id ?? null}
+          tasks={tasksQuery.data ?? []}
+          cases={casesQuery.data ?? []}
+          opportunities={opportunitiesQuery.data ?? []}
+          now={dashboardTime}
+          pageSize={5}
+        />
+        <Panel
+          title="Oportunidades que requieren avance"
+          subtitle="Primero las que no tienen seguimiento"
+          action={<CardAction to="/oportunidades" label="Ver tablero" />}
+        >
+          {dashboard.attentionOpportunities.length ? (
+            <ul className="divide-y px-2 pb-2">
+              {dashboard.attentionOpportunities.slice(0, 8).map((item) => {
+                const withoutFollowUp = dashboard.leadsWithoutFollowUp.some(
+                  (lead) => lead.id === item.id,
+                )
+                return (
+                  <li key={item.id}>
+                    <Link to="/oportunidades/$id" params={{ id: item.id }} className={ROW_CLASS}>
+                      {withoutFollowUp ? (
+                        <ChevronsUp
+                          className="text-destructive h-4 w-4 shrink-0"
+                          aria-label="Sin seguimiento"
+                        />
+                      ) : (
+                        <Equal className="text-warning h-4 w-4 shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="text-muted-foreground w-16 shrink-0 truncate text-xs">
+                        {item.referencia}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm">{item.titulo}</span>
+                      <span className="text-muted-foreground hidden min-w-0 flex-1 truncate text-xs md:block">
+                        {contactNames.get(item.contactoId) ?? 'Contacto no disponible'}
+                      </span>
+                      <Badge variant="secondary" className="shrink-0">
+                        {OPPORTUNITY_STAGE_LABELS[item.fase]}
+                      </Badge>
+                      <span className="text-muted-foreground hidden w-14 shrink-0 text-right text-xs tabular-nums sm:block">
+                        {formatShortDate(item.actualizada)}
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
             </ul>
           ) : (
-            <EmptyPanel>
-              <CheckCircle2 className="text-success h-4 w-4 shrink-0" aria-hidden="true" />
-              Todo bajo control.
-            </EmptyPanel>
+            <EmptyPanel>No hay oportunidades que requieran seguimiento.</EmptyPanel>
           )}
         </Panel>
       </div>
-      <Panel
-        title="Oportunidades que requieren avance"
-        subtitle="Primero las que no tienen seguimiento"
-        action={<CardAction to="/oportunidades" label="Ver tablero" />}
-      >
-        {dashboard.attentionOpportunities.length ? (
-          <ul className="divide-y px-2 pb-2">
-            {dashboard.attentionOpportunities.slice(0, 6).map((item) => {
-              const withoutFollowUp = dashboard.leadsWithoutFollowUp.some(
-                (lead) => lead.id === item.id,
-              )
-              return (
-                <li key={item.id}>
-                  <Link to="/oportunidades/$id" params={{ id: item.id }} className={ROW_CLASS}>
-                    {withoutFollowUp ? (
-                      <ChevronsUp
-                        className="text-destructive h-4 w-4 shrink-0"
-                        aria-label="Sin seguimiento"
-                      />
-                    ) : (
-                      <Equal className="text-warning h-4 w-4 shrink-0" aria-hidden="true" />
-                    )}
-                    <span className="text-muted-foreground w-16 shrink-0 truncate text-xs">
-                      {item.referencia}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-sm">{item.titulo}</span>
-                    <span className="text-muted-foreground hidden min-w-0 flex-1 truncate text-xs md:block">
-                      {contactNames.get(item.contactoId) ?? 'Contacto no disponible'}
-                    </span>
-                    <Badge variant="secondary" className="shrink-0">
-                      {OPPORTUNITY_STAGE_LABELS[item.fase]}
-                    </Badge>
-                    <span className="text-muted-foreground hidden w-14 shrink-0 text-right text-xs tabular-nums sm:block">
-                      {formatShortDate(item.actualizada)}
-                    </span>
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <EmptyPanel>No hay oportunidades que requieran seguimiento.</EmptyPanel>
-        )}
-      </Panel>
+      <PendingHandoffs firmId={firmId} userId={session.user?.id ?? null} />
     </main>
   )
 }

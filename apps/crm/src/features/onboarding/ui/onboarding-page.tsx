@@ -288,7 +288,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
     abrirExpediente.isPending
 
   return (
-    <main className="min-w-0">
+    <main className="min-w-0 xl:flex xl:min-h-full xl:flex-col">
       <SectionHeader
         title="Onboarding"
         meta={
@@ -375,19 +375,16 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
         </div>
       )}
 
-      {seleccion ? (
-        <div className="mb-5">
-          <MatterEconomyPanel firmId={firmId} scope="onboarding" id={seleccion.id} />
-        </div>
-      ) : null}
-
       {onboardings.isError || eventos.isError || leadsCompletos.isError ? (
         <p role="alert" className="text-destructive mb-4 text-sm">
           No se han podido cargar los onboardings o su trazabilidad. Puedes reintentar la página.
         </p>
       ) : null}
       {seleccion ? (
-        <div className="max-w-3xl">{renderDetalle(seleccion)}</div>
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+          <div className="min-w-0">{renderDetalle(seleccion)}</div>
+          <MatterEconomyPanel firmId={firmId} scope="onboarding" id={seleccion.id} />
+        </div>
       ) : abrir && isLoading ? (
         <PendingPanel title="Cargando onboarding" description="Buscando el expediente de inicio…" />
       ) : !abrir && (isLoading || tarjetas.length) ? (
@@ -627,7 +624,7 @@ export function OnboardingCard({
   )
   return (
     <Card className="fase-tarjeta bg-card overflow-hidden shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-      <CardContent className="space-y-3 p-3.5">
+      <CardContent className="space-y-3 p-3.5 lg:columns-2 lg:gap-8 lg:p-5 [&>*]:break-inside-avoid">
         <div className="flex items-center justify-between gap-2">
           <span className="fase-texto text-[10px] font-semibold tracking-wider uppercase">
             {item.referencia}

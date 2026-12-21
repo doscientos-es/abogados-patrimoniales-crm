@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { BoardScroller } from '@/shared/ui/board-scroller'
 
 import type { OnboardingPersistido } from '../application/onboarding-types'
 import {
@@ -54,20 +53,21 @@ export function OnboardingBoard({
 
   return (
     <>
-      <section aria-label="Kanban de Onboarding" className="rounded-md">
-        <BoardScroller columnSelector="[data-board-column]" label="Onboarding">
-          <div className="grid min-w-max grid-cols-[repeat(5,16rem)] gap-3 md:grid-cols-[repeat(5,minmax(15rem,1fr))]">
-            {HITOS_TABLERO.map((columna) => (
-              <ColumnaTablero
-                key={columna}
-                columna={columna}
-                tarjetas={porColumna.get(columna) ?? []}
-                loading={loading}
-                onCreateRequest={onCreateRequest}
-              />
-            ))}
-          </div>
-        </BoardScroller>
+      <section
+        aria-label="Kanban de Onboarding"
+        className="rounded-md xl:flex xl:flex-1 xl:flex-col"
+      >
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:flex-1 xl:grid-cols-5">
+          {HITOS_TABLERO.map((columna) => (
+            <ColumnaTablero
+              key={columna}
+              columna={columna}
+              tarjetas={porColumna.get(columna) ?? []}
+              loading={loading}
+              onCreateRequest={onCreateRequest}
+            />
+          ))}
+        </div>
       </section>
       {showCompleted && historico.length ? (
         <section className="mt-4 rounded-lg border" aria-label="Histórico de onboarding">
@@ -106,11 +106,7 @@ function ColumnaTablero({
 }) {
   const nombre = COLUMNA_ONBOARDING_LABEL[columna]
   return (
-    <section
-      aria-label={nombre}
-      data-board-column
-      className="bg-muted/40 min-w-0 rounded-lg border"
-    >
+    <section aria-label={nombre} className="bg-muted/40 min-w-0 rounded-lg border">
       <header className="flex items-center justify-between gap-2 border-b px-3 py-2.5">
         <h2 className="text-sm font-semibold">{nombre}</h2>
         {tarjetas.length ? <Badge variant="secondary">{tarjetas.length}</Badge> : null}

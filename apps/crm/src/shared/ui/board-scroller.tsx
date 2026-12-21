@@ -98,33 +98,6 @@ export function BoardScroller({
 
   return (
     <div className={className}>
-      {scrollable ? (
-        <div className="mb-2 hidden items-center justify-end gap-2 md:flex!">
-          <span className="text-muted-foreground mr-1 text-xs">
-            Arrastra el fondo o usa las flechas para moverte
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={`Ver columnas anteriores de ${label}`}
-            disabled={edges.start}
-            onClick={() => scrollByColumn(-1)}
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={`Ver columnas siguientes de ${label}`}
-            disabled={edges.end}
-            onClick={() => scrollByColumn(1)}
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-      ) : null}
       <div
         ref={scrollRef}
         className={cn(
@@ -140,6 +113,32 @@ export function BoardScroller({
       >
         {children}
       </div>
+      {scrollable ? (
+        <div className="pointer-events-none sticky bottom-4 z-20 -mt-12 hidden justify-end gap-2 pr-2 md:flex!">
+          <Button
+            type="button"
+            variant="outline"
+            className="bg-card! pointer-events-auto size-10! rounded-full! shadow-md"
+            size="icon"
+            aria-label={`Ver columnas anteriores de ${label}`}
+            disabled={edges.start}
+            onClick={() => scrollByColumn(-1)}
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="bg-card! pointer-events-auto size-10! rounded-full! shadow-md"
+            size="icon"
+            aria-label={`Ver columnas siguientes de ${label}`}
+            disabled={edges.end}
+            onClick={() => scrollByColumn(1)}
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }

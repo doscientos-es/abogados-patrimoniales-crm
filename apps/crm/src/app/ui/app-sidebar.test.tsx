@@ -38,7 +38,7 @@ import { AppSidebar } from './app-sidebar'
 
 afterEach(cleanup)
 
-it('deja la búsqueda fuera del menú y sitúa cuenta, calendario y avisos en el pie', () => {
+it('deja la búsqueda fuera del menú, el calendario en las secciones y avisos junto a la cuenta', () => {
   const onNavigate = vi.fn()
   render(
     <SidebarProvider>
@@ -73,7 +73,8 @@ it('deja la búsqueda fuera del menú y sitúa cuenta, calendario y avisos en el
   expect(onNavigate).toHaveBeenCalledOnce()
   expect(within(footer).getByRole('button', { name: 'Cuenta' })).toBeTruthy()
   expect(within(footer).getByRole('button', { name: 'Avisos' })).toBeTruthy()
-  const calendar = within(footer).getByRole('link', { name: 'Abrir calendario' })
+  expect(within(footer).queryByRole('link', { name: 'Calendario' })).toBeNull()
+  const calendar = within(navigation).getByRole('link', { name: 'Calendario' })
   expect(calendar.getAttribute('href')).toBe('/calendario')
   fireEvent.click(calendar)
   expect(onNavigate).toHaveBeenCalledTimes(2)
@@ -100,7 +101,7 @@ it('mantiene accesibles las secciones y el pie en modo compacto', () => {
   expect(contacts.getAttribute('title')).toBe('Contactos')
   expect(contacts.getAttribute('aria-current')).toBe('page')
   expect(within(sidebar).getByRole('link', { name: 'Facturación y cobros' })).toBeTruthy()
-  expect(within(sidebar).getByRole('link', { name: 'Abrir calendario' })).toBeTruthy()
+  expect(within(sidebar).getByRole('link', { name: 'Calendario' })).toBeTruthy()
   expect(within(sidebar).getByRole('button', { name: 'Cuenta' }).getAttribute('data-compact')).toBe(
     'true',
   )
