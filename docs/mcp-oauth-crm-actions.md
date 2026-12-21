@@ -31,3 +31,13 @@ No incluye eliminar, archivar, cambiar responsables o permisos, enviar correos, 
 - Probar una edición de cada tipo, cancelación, concurrencia, confirmación ajena, intento de repetirla y caducidad. Ningún efecto sin aprobación y ninguna sobrescritura silenciosa.
 - No exponer nombres, contenido, rutas ni enlaces de documentos inaccesibles. Comparar permisos con la UI de LEX en ambos despachos.
 - Validar en un entorno con datos ficticios desde ChatGPT, incluyendo renovación y desconexión, antes de publicar para el cliente.
+
+## Vista previa para la revisión en LEX
+
+La RPC crm_mcp_get_reviewed_edit recibe el identificador de la revisión. Comprueba la sesión del
+actor, el consentimiento original, la pertenencia al despacho y el acceso actual al registro.
+Devuelve el antes y el después de los campos que contiene la propuesta. Una propuesta obsoleta por
+un cambio de versión requiere preparar otra. La comprobación de versión se repite al aplicar.
+
+La RPC sigue sin permiso de ejecución para el cliente. La pantalla de revisión deberá consumirla
+con la sesión de LEX y mostrar los cambios antes de invocar la confirmación existente.
