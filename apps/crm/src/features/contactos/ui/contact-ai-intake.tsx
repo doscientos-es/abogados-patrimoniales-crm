@@ -213,8 +213,12 @@ export function ContactAIIntake({
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <Button type="button" size="lg" className="h-11 gap-2 rounded-lg px-5 text-base shadow-sm">
-          <LexiaIcon className="h-5 w-5" /> Dar de alta con LEXIA
+        <Button
+          type="button"
+          size="lg"
+          className="h-10 gap-2 rounded-lg px-4 text-[15px] shadow-sm"
+        >
+          <LexiaIcon className="size-4.5" /> Dar de alta con LEXIA
         </Button>
       </DialogTrigger>
       <DialogContent

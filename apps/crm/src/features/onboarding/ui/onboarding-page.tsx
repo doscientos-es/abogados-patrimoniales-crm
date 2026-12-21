@@ -180,6 +180,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
   const leadsCompletos = useOportunidadesCompletas(firmId, true)
   const miembros = useMiembrosDespacho(firmId)
   const crear = useCrearOnboarding(firmId)
+  const [crearAbierto, setCrearAbierto] = useState(false)
   const actualizarAccion = useActualizarSiguienteAccion(firmId)
   const transicionar = useTransicionarOnboarding(firmId)
   const traspaso = useTraspasoOnboarding(firmId)
@@ -319,6 +320,8 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
               miembros={miembros.data ?? []}
               pending={crear.isPending}
               onCreate={(input) => crear.mutateAsync(input)}
+              open={crearAbierto}
+              onOpenChange={setCrearAbierto}
             />
           </>
         }
@@ -393,6 +396,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
             tarjetas={tarjetas}
             loading={isLoading}
             showCompleted={mostrarCompletados}
+            onCreateRequest={() => setCrearAbierto(true)}
           />
         ) : (
           <OnboardingList tarjetas={tarjetas} />
@@ -940,7 +944,11 @@ export function CreateOnboardingDialog({
   miembros,
   pending,
   onCreate,
+  open: openProp,
+  onOpenChange,
 }: {
+  open?: boolean | undefined
+  onOpenChange?: ((open: boolean) => void) | undefined
   oportunidades: OportunidadResumen[]
   contactosPorId: Map<string, ContactoPersistido>
   miembros: MiembroDespacho[]
@@ -956,7 +964,12 @@ export function CreateOnboardingDialog({
     siguienteAccion: string
   }) => Promise<unknown>
 }) {
-  const [open, setOpen] = useState(false)
+  const [openState, setOpenState] = useState(false)
+  const open = openProp ?? openState
+  const setOpen = (value: boolean) => {
+    setOpenState(value)
+    onOpenChange?.(value)
+  }
   const [opportunityId, setOpportunityId] = useState('')
   const [asunto, setAsunto] = useState('')
   const [responsableId, setResponsableId] = useState<string | null>(null)
