@@ -285,3 +285,11 @@ La separación del código no aplica migraciones ni publica servicios automátic
 ### Gmail personal (piloto)
 
 Consulta [la configuración de Gmail en Nuestro](docs/lex-gmail-personal-inbox.md) para activar la bandeja privada.
+
+## Publicación y migraciones
+
+Configura el secreto `SUPABASE_MIGRATION_DB_URL` en Production de Vercel. Usa la
+conexión PostgreSQL directa o el Session pooler del proyecto
+`cqmnkbbkvfketmskjqaq` en el puerto 5432. En producción, el build aplica las
+migraciones versionadas antes de publicar. Si falla la migración, Vercel
+conserva la versión activa. Las previews solo compilan la aplicación.
