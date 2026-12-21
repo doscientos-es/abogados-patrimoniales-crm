@@ -58,20 +58,21 @@ create function public.crm_mcp_oauth_prepare_edit(
   p_access text, p_subject text, p_record_id uuid, p_version integer, p_changes jsonb
 ) returns jsonb language plpgsql security definer
 set search_path = ''
-set request.jwt.claims = ''
-set request.jwt.claim.sub = ''
 as $$
 declare
   consent lex_mcp.oauth_leases;
   actual_version integer;
   review_id uuid;
   expires timestamptz;
+  v_previous_claims text := current_setting('request.jwt.claims', true);
+  v_previous_sub text := current_setting('request.jwt.claim.sub', true);
 begin
   perform lex_mcp.oauth_validate_edit(p_subject, p_changes);
   if p_record_id is null or p_version is null or p_version <= 0 then
     raise exception 'Invalid edit review' using errcode = '22023';
   end if;
   consent := lex_mcp.oauth_resolve_access(p_access, lex_mcp.oauth_edit_scope(p_subject));
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', consent.user_id, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', consent.user_id::text, true);
   case p_subject
     when 'lead' then
@@ -89,6 +90,8 @@ begin
   insert into lex_mcp.oauth_edit_reviews (lease_id, subject, record_id, expected_version, changes)
     values (consent.id, p_subject, p_record_id, p_version, p_changes)
     returning id, expires_at into review_id, expires;
+  perform set_config('request.jwt.claims', coalesce(v_previous_claims, ''), true);
+  perform set_config('request.jwt.claim.sub', coalesce(v_previous_sub, ''), true);
   return jsonb_build_object('approvalId', review_id, 'expiresAt', expires);
 end;
 $$;

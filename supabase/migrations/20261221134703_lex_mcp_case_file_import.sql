@@ -32,9 +32,14 @@ $$;
 -- has to present the scoped OAuth token and be authorized for the exact case.
 create function public.crm_mcp_check_case_upload(p_access text, p_case uuid)
 returns boolean language plpgsql security definer
-set search_path = '' set request.jwt.claims = '' set request.jwt.claim.sub = '' as $$
+set search_path = '' as $$
+declare
+  v_previous_claims text := current_setting('request.jwt.claims', true);
+  v_previous_sub text := current_setting('request.jwt.claim.sub', true);
 begin
   perform lex_mcp.oauth_case_upload_access(p_access, p_case);
+  perform set_config('request.jwt.claims', coalesce(v_previous_claims, ''), true);
+  perform set_config('request.jwt.claim.sub', coalesce(v_previous_sub, ''), true);
   return true;
 end;
 $$;
@@ -42,12 +47,14 @@ $$;
 create function public.crm_mcp_prepare_case_upload(
   p_access text, p_case uuid, p_file_id text, p_name text, p_mime text, p_size bigint, p_checksum text
 ) returns jsonb language plpgsql security definer
-set search_path = '' set request.jwt.claims = '' set request.jwt.claim.sub = '' as $$
+set search_path = '' as $$
 declare
   v_lease lex_mcp.oauth_leases;
   v_document public.crm_case_documents;
   v_hash bytea;
   v_prior_checksum text;
+  v_previous_claims text := current_setting('request.jwt.claims', true);
+  v_previous_sub text := current_setting('request.jwt.claim.sub', true);
 begin
   if p_file_id is null or p_file_id !~ '^file[-_][A-Za-z0-9_-]{1,160}$'
     or p_checksum is null or p_checksum !~ '^[0-9a-f]{64}$'
@@ -81,6 +88,8 @@ begin
     );
     insert into lex_mcp.oauth_case_uploads values (v_lease.firm_id,p_case,v_lease.user_id,v_hash,p_checksum,v_document.id);
   end if;
+  perform set_config('request.jwt.claims', coalesce(v_previous_claims, ''), true);
+  perform set_config('request.jwt.claim.sub', coalesce(v_previous_sub, ''), true);
   return jsonb_build_object('documentId', v_document.id, 'path', v_document.storage_path,
     'uploaded', v_document.content_status = 'validated');
 end;
@@ -88,10 +97,12 @@ $$;
 
 create function public.crm_mcp_finish_case_upload(p_access text, p_case uuid, p_document uuid, p_checksum text)
 returns boolean language plpgsql security definer
-set search_path = '' set request.jwt.claims = '' set request.jwt.claim.sub = '' as $$
+set search_path = '' as $$
 declare
   v_lease lex_mcp.oauth_leases;
   v_document public.crm_case_documents;
+  v_previous_claims text := current_setting('request.jwt.claims', true);
+  v_previous_sub text := current_setting('request.jwt.claim.sub', true);
 begin
   v_lease := lex_mcp.oauth_case_upload_access(p_access, p_case);
   select d.* into v_document from lex_mcp.oauth_case_uploads u
@@ -100,9 +111,12 @@ begin
       and u.document_id = p_document and u.checksum = p_checksum and d.archived_at is null
     for update of d;
   if not found then raise exception 'Attachment unavailable' using errcode = '42501'; end if;
-  if v_document.content_status = 'validated' then return v_document.checksum_sha256 = p_checksum; end if;
-  perform public.crm_finalize_document_version(v_document.id, p_checksum);
-  return true;
+  if v_document.content_status <> 'validated' then
+    v_document := public.crm_finalize_document_version(v_document.id, p_checksum);
+  end if;
+  perform set_config('request.jwt.claims', coalesce(v_previous_claims, ''), true);
+  perform set_config('request.jwt.claim.sub', coalesce(v_previous_sub, ''), true);
+  return v_document.checksum_sha256 = p_checksum;
 end;
 $$;
 
