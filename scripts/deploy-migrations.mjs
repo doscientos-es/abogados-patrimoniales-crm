@@ -28,6 +28,10 @@ export function migrationTarget(value) {
     throw new Error('Use the PostgreSQL direct or Session pooler URL for Supabase project ' + projectRef)
   }
 
+  if (url.hash || [...url.searchParams.keys()].some((key) => key !== 'sslmode')) {
+    throw new Error('Unsupported PostgreSQL connection options for deployment migrations')
+  }
+
   const sslMode = url.searchParams.get('sslmode')
   if (sslMode && !['require', 'verify-ca', 'verify-full'].includes(sslMode)) {
     throw new Error('Supabase migrations require an encrypted PostgreSQL connection')
