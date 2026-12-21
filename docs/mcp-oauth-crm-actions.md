@@ -2,7 +2,7 @@
 
 ## Alcance
 
-Añadir lectura operativa y edición básica de leads, contactos y expedientes, y consulta de documentos enlazados. El piloto existente sigue en solo lectura hasta que se revisen y prueben los permisos nuevos. El primer contrato tipado vive en crm-action-contract.ts; aún no se anuncia en el endpoint.
+Añadir lectura operativa y edición básica de leads, contactos y expedientes, y consulta de documentos enlazados. El catálogo ampliado se activa en el Worker con un consentimiento nuevo. El piloto de expedientes conserva su configuración de solo lectura.
 
 | Acción                         | Lo que puede devolver o cambiar                                                                                    | Permiso de LEX que prevalece                                                   |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
@@ -12,7 +12,7 @@ Añadir lectura operativa y edición básica de leads, contactos y expedientes, 
 | Documentos enlazados           | Identificador, categoría y enlace interno a la ficha cuando lo haya; no devuelve archivos, OCR ni enlaces firmados | Permiso del documento y de cada entidad del enlace                             |
 | Editar lead                    | Asunto y descripción                                                                                               | crm_update_opportunity con versión esperada y actor real                       |
 | Editar contacto                | Teléfono y correo                                                                                                  | La misma actualización acotada y versionada que permite crm_contacts en el CRM |
-| Editar expediente              | Asunto y próxima acción                                                                                            | crm_update_case con versión esperada y actor real                              |
+| Editar expediente              | Asunto, próxima acción y fase del tablero                                                                          | crm_update_case con versión esperada y actor real                              |
 
 No incluye eliminar, archivar, cambiar responsables o permisos, enviar correos, aprobar documentos ni operar sin consentimiento. En la primera versión, leer documentos significa localizarlos y abrirlos en LEX. La lectura del archivo en ChatGPT es una fase separada.
 
@@ -39,5 +39,34 @@ actor, el consentimiento original, la pertenencia al despacho y el acceso actual
 Devuelve el antes y el después de los campos que contiene la propuesta. Una propuesta obsoleta por
 un cambio de versión requiere preparar otra. La comprobación de versión se repite al aplicar.
 
-La RPC sigue sin permiso de ejecución para el cliente. La pantalla de revisión deberá consumirla
-con la sesión de LEX y mostrar los cambios antes de invocar la confirmación existente.
+La pantalla de revisión usa la sesión de LEX para mostrar el cambio y confirmarlo. El MCP devuelve el enlace de revisión.
+
+## Adjuntos de ChatGPT
+
+La herramienta recibe un archivo de ChatGPT mediante openai/fileParams. Solicita permiso propio
+documents:write. Comprueba el expediente con los permisos vigentes de LEX antes de descargar el
+archivo y de nuevo al reservar y finalizar el documento. Se aceptan PDF, DOCX, XLSX, JPEG y PNG
+hasta 25 MB. El adjunto aparece en Documentos como confidencial y se atribuye al usuario que lo
+sube. El identificador del archivo y el destino permiten reintentar sin duplicar la ficha ni
+sobrescribir bytes ya guardados.
+
+El Worker reenvía la solicitud a lex-mcp-file-import. La función usa el bucket privado
+case-documents y las RPC del CRM para crear y finalizar el documento. Solo acepta los orígenes HTTPS
+de adjuntos de ChatGPT configurados explícitamente, rechaza redirecciones y mantiene las URL
+temporales fuera de resultados y registros.
+
+## Activación y prueba
+
+1. Aplicar las migraciones a una base de pruebas con un despacho ficticio y desplegar el CRM con la ruta
+   de conexión y revisión. El modo ampliado de OAuth requiere un Worker configurado para ese despacho.
+2. Activar LEX_OAUTH_CRM_ENABLED en el Worker de pruebas. Si ya hay un conector de expedientes registrado
+   contra ese origen, volver a escanear las herramientas y conectar de nuevo. Los permisos anteriores
+   no se amplían al renovar el token.
+3. Para adjuntos, desplegar lex-mcp-file-import, activar LEX_MCP_FILE_IMPORT_ENABLED en la Edge Function
+   y configurar LEX_CHATGPT_FILE_ORIGINS con los orígenes exactos observados en el entorno de prueba.
+   Activar LEX_OAUTH_FILES_ENABLED en el Worker y conectar de nuevo para autorizar los adjuntos.
+4. En ChatGPT, contar leads, abrir un contacto, proponer un cambio de ficha, mover un expediente y
+   adjuntar un PDF ficticio. Comprobar la ficha y el documento en LEX, repetir el adjunto y revocar la
+   conexión para comprobar que ya no funciona.
+
+[Adjuntos de ChatGPT](https://developers.openai.com/plugins/reference#define-file-inputs)

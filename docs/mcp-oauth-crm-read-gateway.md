@@ -1,6 +1,6 @@
-# LEX OAuth read gateway: dark SQL increment
+# LEX OAuth CRM read gateway
 
-This migration only introduces scope persistence and a database gateway with **no execute grant** for anonymous, authenticated or service-role clients. The current OAuth pilot is unchanged. No mint, Worker adapter, consent screen, client app, connector registration or deployment is included.
+The expanded Worker negotiates CRM access separately from the cases-only pilot. The publishable-key RPCs require the short-lived CRM access credential on every call. The CRM catalog stays disabled unless the Worker is configured for it.
 
 ## Read operations
 
@@ -19,11 +19,10 @@ Documents are metadata only. File names, raw contents, storage paths, signed URL
 
 The new lease columns are scopes (text array) plus nullable crm_actions_consented_at (timestamp). Legacy rows remain [cases:read] with a null marker. The private lex_mcp.oauth_resolve_access(text,text[]) requires a new lex_crm_oauth_access_<64 hex> credential, explicit v2 consent, every requested scope, a live account/membership and a matching current role. It emits SQLSTATE LM401, LM403 or LM429, mapped to controlled responses in the read RPC. The access table contains only token hashes.
 
-Any future mint/exchange must use a distinct lex_crm_oauth_lease_<64 hex> lease prefix, mint its own access prefix, verify/retain the exact consent scopes and marker, and use an individually authorized firm setup. **Do not pass a v2 lease to the legacy exchange or repurpose legacy tokens.** Until that integration is tested, this public-schema RPC must stay ungranted, with no routing or tools advertised. The old transport recognizes only the old token prefix and does not expose these new read projections.
+The CRM mint and exchange issue separate lease and access credentials, retain the consented scopes on refresh, and use the issuer configured for the firm. The cases-only and CRM endpoints reject each other’s internal tokens.
 
-supabase/tests/mcp-oauth-crm-read.sql exercises the DB ACL, defaults, token separation, scope intersections, projections and disabled route against synthetic records. Run only on a disposable DB, never a linked database.
+supabase/tests/mcp-oauth-crm-read.sql exercises the DB ACL, defaults, token separation, scope intersections, projections and token-scoped route against synthetic records. Run only on a disposable DB, never a linked database.
 
 The count lives in crm_mcp_oauth_count_leads(text). It accepts only the expanded OAuth access
 token and returns firmTotal, assignedToMe, and byStage from one database query. The count follows
-the lead search's non-archived filter, so closed stages still count until archived. It has no
-execute grant for transport roles. Supabase test mcp-oauth-count-leads.sql covers this boundary.
+the lead search's non-archived filter, so closed stages still count until archived. The MCP Worker calls it with the CRM access credential. Supabase test mcp-oauth-count-leads.sql covers the permission and count boundaries.

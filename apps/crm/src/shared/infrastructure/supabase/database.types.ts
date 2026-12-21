@@ -1032,6 +1032,14 @@ export type Database = {
         }
         Returns: InvoiceRow
       }
+      crm_mcp_get_reviewed_edit: {
+        Args: { p_review_id: string }
+        Returns: Json
+      }
+      crm_mcp_apply_reviewed_edit: {
+        Args: { p_review_id: string }
+        Returns: Json
+      }
       crm_mcp_oauth_revoke: {
         Args: { p_firm_id: string; p_user_id?: string }
         Returns: boolean

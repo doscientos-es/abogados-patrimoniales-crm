@@ -19,6 +19,14 @@ const scopes = {
   case: { read: 'cases:read', write: 'cases:write' },
 } as const satisfies Record<Subject, Record<'read' | 'write', CrmActionScope>>
 
+export const caseBoardPhases = [
+  'Diagnóstico – Objetivos – Estrategia',
+  'Revisión y decisión',
+  'Preparación y primeras actuaciones',
+  'En curso',
+  'Propuesta o borrador',
+] as const
+
 const uuid = z.uuid()
 const title = z.string().trim().min(1).max(240)
 const note = z.string().trim().max(4000)
@@ -58,13 +66,14 @@ const prepareEdit = z.discriminatedUnion('subject', [
       .strictObject({
         title: title.optional(),
         nextAction: note.optional(),
+        phase: z.enum(caseBoardPhases).optional(),
       })
       .refine(nonempty),
   }),
 ])
 const approvedEdit = z.strictObject({ approvalId: uuid })
 const documents = z.strictObject({
-  subject: z.enum(['lead', 'contact', 'case', 'task']),
+  subject: z.enum(['contact', 'case', 'task']),
   id: uuid,
   offset: z.number().int().min(0).max(10_000).default(0),
   limit: z.number().int().min(1).max(25).default(15),
@@ -78,7 +87,7 @@ export const crmActionInputs = {
 
 /** Needed in addition to fresh database authorization, never in place of it. */
 export function crmActionRequirements(
-  subject: z.infer<typeof documents>['subject'],
+  subject: Subject | 'task',
   action: 'read' | 'documents' | 'write',
 ): readonly CrmActionScope[] | null {
   if (subject === 'task' && action !== 'documents') return null

@@ -1,3 +1,5 @@
+import { timingSafeEqual } from 'node:crypto'
+
 import OAuthProvider, {
   GrantType,
   OAuthError,
@@ -10,6 +12,7 @@ import {
   createOAuthReadGateway,
   createPilotCaseGateway,
 } from './infrastructure/oauth/case-gateway.ts'
+import { createCrmGateway } from './infrastructure/oauth/crm-gateway.ts'
 import {
   accessAuthorization,
   accessSchema,
@@ -22,6 +25,7 @@ import {
   consentApi,
   consentPage,
   createGrant,
+  crmAccessAuthorization,
   grantSchema,
   maxSeconds,
   metadataPath,
@@ -29,7 +33,6 @@ import {
   redeemGrant,
   refreshFingerprint,
   rightCallback,
-  scope,
   secondsRemaining,
   tokenClientAllowed,
   type PilotConfig,
@@ -39,6 +42,8 @@ import { createMcpHttpHandler } from './infrastructure/server/http-handler.ts'
 
 type Env = PilotEnv & {
   OAUTH_PROVIDER?: OAuthHelpers
+  LEX_OAUTH_GATEWAY_ORIGIN?: string
+  LEX_OAUTH_GATEWAY_SECRET?: string
   OAUTH_KV: unknown
   MCP_RATE_LIMITER: { limit: (options: { key: string }) => Promise<{ success: boolean }> }
 }
@@ -52,7 +57,15 @@ function json(data: unknown, status = 200, extra?: HeadersInit) {
 }
 
 const consentInput = z.discriminatedUnion('decision', [
-  z.object({ decision: z.literal('approve'), firmId: z.uuid(), handle: z.string() }).strict(),
+  z
+    .object({
+      decision: z.literal('approve'),
+      firmId: z.uuid(),
+      handle: z.string(),
+      approveCrm: z.literal(true).optional(),
+      approveFiles: z.literal(true).optional(),
+    })
+    .strict(),
   z.object({ decision: z.literal('deny'), handle: z.string() }).strict(),
 ])
 
@@ -76,10 +89,12 @@ async function consentHandler(request: Request, env: Env, config: PilotConfig) {
       return json({ error: 'invalid_oauth_request' }, 400)
     try {
       const auth = await oauth.parseAuthRequest(request)
-      if (auth.scope.some((entry) => entry !== scope)) return json({ error: 'invalid_scope' }, 400)
+      if (auth.scope.some((entry) => entry !== config.scope))
+        return json({ error: 'invalid_scope' }, 400)
       const consent = await oauth.beginConsent(auth)
       const target = new URL(consentPage, config.app)
       target.searchParams.set('handle', consent.handle)
+      if (config.crm) target.searchParams.set('access', config.files ? 'crm-files' : 'crm')
       consent.headers.set('Location', target.href)
       consent.headers.set('Cache-Control', 'no-store')
       consent.headers.set('Referrer-Policy', 'no-referrer')
@@ -114,6 +129,12 @@ async function consentHandler(request: Request, env: Env, config: PilotConfig) {
       return json({ redirectTo }, 200, denied.headers)
     }
 
+    if (
+      config.crm !== (input.data.approveCrm === true) ||
+      config.files !== (input.data.approveFiles === true)
+    )
+      return json({ error: 'invalid_consent' }, 400, cors)
+
     const upstream = bearerFrom(request.headers)
     if (!upstream) return json({ error: 'sign_in_required' }, 401, cors)
     if (input.data.firmId !== config.firmId) return json({ error: 'firm_access_denied' }, 403, cors)
@@ -123,7 +144,7 @@ async function consentHandler(request: Request, env: Env, config: PilotConfig) {
       approved.request.clientId !== clientId ||
       approved.request.redirectUri !== callback ||
       approved.request.resource !== config.resource ||
-      approved.request.scope.some((entry) => entry !== scope)
+      approved.request.scope.some((entry) => entry !== config.scope)
     ) {
       return json({ error: 'invalid_consent' }, 400, cors)
     }
@@ -134,7 +155,7 @@ async function consentHandler(request: Request, env: Env, config: PilotConfig) {
       request: approved.request,
       userId: grant.userId,
       metadata: {},
-      scope: [scope],
+      scope: [config.scope],
       props: grant,
       revokeExistingGrants: true,
     })
@@ -148,11 +169,14 @@ async function consentHandler(request: Request, env: Env, config: PilotConfig) {
 }
 
 function mcpHandler(config: PilotConfig, grant?: { userId: string; firmId: string }) {
-  const gateway = createPilotCaseGateway(createOAuthReadGateway(config), config.app, grant)
+  const gateway = config.crm
+    ? createCrmGateway(config, grant)
+    : createPilotCaseGateway(createOAuthReadGateway(config), config.app, grant)
   return createMcpHttpHandler(gateway, config.resource, {
     challenge: challenge(config),
-    scope,
-    internalAuthorization: accessAuthorization,
+    scope: config.scope,
+    files: config.files,
+    internalAuthorization: config.crm ? crmAccessAuthorization : accessAuthorization,
   })
 }
 
@@ -179,7 +203,7 @@ function createProvider(config: PilotConfig, refreshHash: string | null) {
     tokenEndpoint: config.mcp + '/token',
     clientIdMetadataDocumentEnabled: true,
     resourceMetadata: { resource: config.resource, resource_name: 'LEX' },
-    scopesSupported: [scope],
+    scopesSupported: [config.scope],
     accessTokenTTL: maxSeconds,
     refreshTokenTTL: config.days * 86_400,
     onError: () => undefined,
@@ -198,7 +222,7 @@ function createProvider(config: PilotConfig, refreshHash: string | null) {
         (grantType === GrantType.REFRESH_TOKEN) !== (refreshHash !== null) ||
         resource !== config.resource ||
         requestedScope.length !== 1 ||
-        requestedScope[0] !== scope ||
+        requestedScope[0] !== config.scope ||
         !grant.success ||
         grant.data.firmId !== config.firmId ||
         grant.data.userId !== userId
@@ -225,8 +249,33 @@ type Context = Parameters<OAuthProvider<Env>['fetch']>[2]
 export default {
   async fetch(request: Request, env: Env, ctx: Context) {
     const config = readConfig(env)
+    if (!config) return json({ error: 'not_found' }, 404)
+    const incoming = new URL(request.url)
+    const gatewayOrigin = env.LEX_OAUTH_GATEWAY_ORIGIN
+    const gatewaySecret = env.LEX_OAUTH_GATEWAY_SECRET
+    if (gatewayOrigin !== undefined || gatewaySecret !== undefined) {
+      const provided = request.headers.get('X-Lex-Gateway-Secret') ?? ''
+      if (
+        !gatewayOrigin ||
+        gatewayOrigin !== incoming.origin ||
+        gatewayOrigin === config.mcp ||
+        !gatewaySecret ||
+        !/^[0-9a-f]{64}$/.test(gatewaySecret) ||
+        !/^[0-9a-f]{64}$/.test(provided) ||
+        !timingSafeEqual(Buffer.from(provided), Buffer.from(gatewaySecret))
+      ) {
+        return json({ error: 'not_found' }, 404)
+      }
+      const headers = new Headers(request.headers)
+      headers.delete('X-Lex-Gateway-Secret')
+      const external = new URL(config.mcp)
+      external.pathname = incoming.pathname
+      external.search = incoming.search
+      request = new Request(external, new Request(request, { headers }))
+    } else if (incoming.origin !== config.mcp) {
+      return json({ error: 'not_found' }, 404)
+    }
     const url = new URL(request.url)
-    if (!config || url.origin !== config.mcp) return json({ error: 'not_found' }, 404)
     if (url.pathname === '/healthz' && request.method === 'GET') return json({ ok: true })
 
     try {
@@ -239,7 +288,7 @@ export default {
         return json({
           resource: config.resource,
           authorization_servers: [config.mcp],
-          scopes_supported: [scope],
+          scopes_supported: [config.scope],
           resource_name: 'LEX',
         })
       }

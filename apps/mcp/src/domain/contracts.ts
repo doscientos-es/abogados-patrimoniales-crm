@@ -4,6 +4,10 @@ export const MCP_SCOPES = [
   'cases:read',
   'documents:read',
   'drafts:write',
+  'leads:write',
+  'contacts:write',
+  'cases:write',
+  'documents:write',
 ] as const
 export type McpScope = (typeof MCP_SCOPES)[number]
 
