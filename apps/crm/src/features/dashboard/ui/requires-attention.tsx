@@ -1,3 +1,10 @@
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from '@doscientos/ui'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
@@ -10,6 +17,7 @@ import {
   Route,
   Send,
   UserX,
+  UsersRound,
   type LucideIcon,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -21,6 +29,7 @@ import { useMiembrosDespacho, type OportunidadResumen } from '@/features/crm'
 import type { ExpedientePersistido } from '@/features/expedientes'
 import type { TareaPersistida } from '@/features/tareas'
 import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
+import { UserAvatar } from '@/shared/ui/common'
 
 import {
   filtrarIncidencias,
@@ -63,8 +72,98 @@ const MOTIVO_STYLE: Record<MotivoAtencion, { icon: LucideIcon; tone: string; sho
   },
 }
 
-const selectClass =
-  'border-input bg-background focus-visible:ring-ring h-9 max-w-full rounded-lg border px-3 text-sm outline-none focus-visible:ring-2'
+type ResponsableOption = { id: string; nombre: string; kind: 'all' | 'none' | 'member' }
+
+const ALL_RESPONSABLES: ResponsableOption = {
+  id: 'all',
+  nombre: 'Todos los responsables',
+  kind: 'all',
+}
+
+/** Buscador de responsables con avatar: escribe para filtrar y elige de la lista. */
+function ResponsableFilter({
+  members,
+  value,
+  onChange,
+}: {
+  members: { id: string; nombre: string }[]
+  value: string
+  onChange: (value: string) => void
+}) {
+  const options: ResponsableOption[] = [
+    ALL_RESPONSABLES,
+    { id: 'none', nombre: 'Sin responsable', kind: 'none' },
+    ...members.map((member) => ({ id: member.id, nombre: member.nombre, kind: 'member' as const })),
+  ]
+  const selected = options.find((option) => option.id === value) ?? ALL_RESPONSABLES
+  // «Todos» es el valor de base: el campo queda vacío y solo se ve la sugerencia.
+  const labelOf = (option: ResponsableOption) => (option.kind === 'all' ? '' : option.nombre)
+  const [search, setSearch] = useState(labelOf(selected))
+  const query = search.trim().toLocaleLowerCase('es')
+  const filtered =
+    !query || search === labelOf(selected)
+      ? options
+      : options.filter((option) => option.nombre.toLocaleLowerCase('es').includes(query))
+
+  return (
+    <Combobox
+      aria-label="Responsable"
+      className="relative w-full sm:w-64!"
+      menuTrigger="focus"
+      allowsEmptyCollection
+      inputValue={search}
+      items={filtered}
+      selectedKey={selected.id}
+      onInputChange={setSearch}
+      onSelectionChange={(key) => {
+        const next = options.find((option) => option.id === String(key)) ?? ALL_RESPONSABLES
+        setSearch(labelOf(next))
+        if (next.id !== value) onChange(next.id)
+      }}
+      onOpenChange={(open) => {
+        if (!open) setSearch(labelOf(selected))
+      }}
+    >
+      <span className="pointer-events-none absolute top-1/2 left-2 z-10 -translate-y-1/2">
+        <ResponsableIcon option={selected} />
+      </span>
+      <ComboboxInput placeholder="Todos los responsables" className="h-9 pl-10!" />
+      <ComboboxContent>
+        <ComboboxList<ResponsableOption>
+          emptyState={
+            <p className="text-muted-foreground px-2 py-2 text-sm">Nadie con ese nombre.</p>
+          }
+        >
+          {(option) => (
+            <ComboboxItem
+              id={option.id}
+              textValue={option.nombre}
+              className="justify-start gap-2.5"
+            >
+              <ResponsableIcon option={option} />
+              <span className="truncate">{option.nombre}</span>
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  )
+}
+
+function ResponsableIcon({ option }: { option: ResponsableOption }) {
+  if (option.kind === 'member')
+    return (
+      <span aria-hidden="true" className="contents">
+        <UserAvatar name={option.nombre} seed={option.id} size="xs" />
+      </span>
+    )
+  const Icon = option.kind === 'all' ? UsersRound : UserX
+  return (
+    <span className="bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-full">
+      <Icon className="size-3.5" aria-hidden="true" />
+    </span>
+  )
+}
 
 /** Documentos recibidos en bandeja, sin leer su contenido ni saltarse las políticas del cliente. */
 function useDocumentosPorComprobar(firmId: string) {
@@ -134,6 +233,7 @@ export function RequiresAttention({
   cases,
   opportunities,
   now,
+  pageSize = PAGE_SIZE,
 }: {
   firmId: string
   userId: string | null
@@ -141,6 +241,8 @@ export function RequiresAttention({
   cases: ExpedientePersistido[]
   opportunities: OportunidadResumen[]
   now: number
+  /** Incidencias por página (8 por defecto). */
+  pageSize?: number
 }) {
   const documents = useDocumentosPorComprobar(firmId)
   const members = useMiembrosDespacho(firmId)
@@ -155,9 +257,9 @@ export function RequiresAttention({
   )
   const incidents = filtrarIncidencias(allIncidents, filters, userId)
   const [page, setPage] = useState(0)
-  const pageCount = Math.max(1, Math.ceil(incidents.length / PAGE_SIZE))
+  const pageCount = Math.max(1, Math.ceil(incidents.length / pageSize))
   const currentPage = Math.min(page, pageCount - 1)
-  const visible = incidents.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE)
+  const visible = incidents.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
   const updateFilters = (next: FiltroAtencion) => {
     setFilters(next)
     setPage(0)
@@ -169,7 +271,7 @@ export function RequiresAttention({
 
   return (
     <Card data-testid="requires-attention" className="border-border/70 gap-0 rounded-2xl shadow-sm">
-      <CardHeader className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-3">
+      <CardHeader className="flex! flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="bg-warning/15 text-warning-foreground flex size-9 shrink-0 items-center justify-center rounded-xl">
             <AlertTriangle className="size-4" aria-hidden="true" />
@@ -179,44 +281,12 @@ export function RequiresAttention({
             {allIncidents.length} en total
           </Badge>
         </div>
-        <div
-          aria-label="Filtros de incidencias"
-          className="flex flex-wrap items-center gap-1 text-sm sm:gap-2"
-        >
-          <select
-            aria-label="Responsable"
-            className={selectClass}
+        <div aria-label="Filtros de incidencias" className="w-full sm:ml-auto! sm:w-auto!">
+          <ResponsableFilter
+            members={members.data ?? []}
             value={filters.responsableId}
-            onChange={(event) => updateFilters({ ...filters, responsableId: event.target.value })}
-          >
-            <option value="all">Todos los responsables</option>
-            <option value="none">Sin responsable</option>
-            {(members.data ?? []).map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.nombre}
-              </option>
-            ))}
-          </select>
-          <label className="hover:bg-background/80 flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-xs font-medium sm:text-sm">
-            <input
-              type="checkbox"
-              className="accent-primary size-4"
-              checked={filters.misTareas}
-              onChange={(event) => updateFilters({ ...filters, misTareas: event.target.checked })}
-            />
-            Mis tareas
-          </label>
-          <label className="hover:bg-background/80 flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-xs font-medium sm:text-sm">
-            <input
-              type="checkbox"
-              className="accent-primary size-4"
-              checked={filters.siguientesAcciones}
-              onChange={(event) =>
-                updateFilters({ ...filters, siguientesAcciones: event.target.checked })
-              }
-            />
-            Siguientes acciones
-          </label>
+            onChange={(responsableId) => updateFilters({ ...filters, responsableId })}
+          />
         </div>
       </CardHeader>
       <CardContent className="space-y-2">
@@ -265,13 +335,13 @@ export function RequiresAttention({
             })}
           </ul>
         )}
-        {incidents.length > PAGE_SIZE ? (
+        {incidents.length > pageSize ? (
           <nav
             aria-label="Paginación de incidencias"
             className="flex flex-wrap items-center justify-between gap-3 pt-3 text-sm"
           >
             <span className="text-muted-foreground text-xs">
-              {currentPage * PAGE_SIZE + 1}–{currentPage * PAGE_SIZE + visible.length} de{' '}
+              {currentPage * pageSize + 1}–{currentPage * pageSize + visible.length} de{' '}
               {incidents.length}
             </span>
             <span className="flex items-center gap-2">

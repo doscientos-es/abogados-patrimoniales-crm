@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -67,8 +67,7 @@ it('muestra el motivo y enlaza al origen de cada incidencia', () => {
     .getByText('Requiere atención')
     .closest('[data-slot="card-header"]') as HTMLElement
   expect(within(header).getByRole('combobox', { name: 'Responsable' })).toBeTruthy()
-  expect(within(header).getByRole('checkbox', { name: 'Mis tareas' })).toBeTruthy()
-  expect(within(header).getByRole('checkbox', { name: 'Siguientes acciones' })).toBeTruthy()
+  expect(within(header).queryByRole('checkbox')).toBeNull()
   expect(within(header).getByText('1 en total')).toBeTruthy()
   expect(screen.queryByText(/Cuenta incidencias de tareas/)).toBeNull()
   expect(link.getAttribute('href')).toBe('/tareas/1')
@@ -76,7 +75,7 @@ it('muestra el motivo y enlaza al origen de cada incidencia', () => {
   expect(within(link).getByText(/Ana/)).toBeTruthy()
 })
 
-it('conserva los filtros y vuelve a la primera página al cambiarlos', () => {
+it('conserva los filtros y vuelve a la primera página al cambiarlos', async () => {
   const tasks = Array.from({ length: 9 }, (_, index) =>
     task(String(index + 1), index === 0 ? 'u1' : 'u2'),
   )
@@ -92,11 +91,15 @@ it('conserva los filtros y vuelve a la primera página al cambiarlos', () => {
   )
   fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
   expect(screen.getByRole('link', { name: /Tarea 9/ })).toBeTruthy()
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Mis tareas' }))
+  const responsable = screen.getByRole('combobox', { name: 'Responsable' })
+  const choose = async (search: string, name: string) => {
+    act(() => responsable.focus())
+    fireEvent.change(responsable, { target: { value: search } })
+    fireEvent.click(await screen.findByRole('option', { name }))
+  }
+  await choose('An', 'Ana')
   expect(screen.getByRole('link', { name: /Tarea 1/ })).toBeTruthy()
   expect(screen.queryByRole('link', { name: /Tarea 9/ })).toBeNull()
-  fireEvent.change(screen.getByRole('combobox', { name: 'Responsable' }), {
-    target: { value: 'u2' },
-  })
+  await choose('Sin', 'Sin responsable')
   expect(screen.getByText('Nada con estos filtros.')).toBeTruthy()
 })

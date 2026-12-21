@@ -77,10 +77,10 @@ function NuevaOportunidadBoton() {
       search={{}}
       className={cn(
         buttonVariants({ size: 'lg' }),
-        'h-11 gap-2 rounded-lg px-5 text-base shadow-sm',
+        'h-10 gap-2 rounded-lg px-4 text-[15px] shadow-sm',
       )}
     >
-      <Plus className="h-5 w-5" /> Nuevo Lead
+      <Plus className="size-4.5" /> Nuevo Lead
     </Link>
   )
 }
@@ -268,12 +268,12 @@ function LeadsPersistidos({
               value={filters.query}
               onChange={(event) => setFilter('query', event.target.value)}
               placeholder="Buscar código, contacto o asunto…"
-              className="border-border/80 bg-card focus-visible:bg-background h-11 !pl-10 text-sm shadow-none"
+              className="border-border/80 bg-card focus-visible:bg-background h-10 !pl-10 text-sm shadow-none"
             />
           </label>
           <PopoverTrigger>
             <Button
-              className="border-border/80 bg-background hover:bg-muted/60 h-11 gap-2 rounded-lg px-4 text-sm font-normal shadow-none"
+              className="border-border/80 bg-background hover:bg-muted/60 h-10 gap-2 rounded-lg px-4 text-sm font-normal shadow-none"
               size="lg"
               variant="outline"
             >

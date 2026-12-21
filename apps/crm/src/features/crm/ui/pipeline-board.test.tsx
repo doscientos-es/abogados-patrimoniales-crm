@@ -48,9 +48,9 @@ describe('PipelineBoard', () => {
     )
 
     const entryColumn = screen.getByText('Entrada').closest('.fase-columna')
-    expect(screen.getByLabelText('Pipeline de Leads').querySelector('div')?.className).toContain(
-      'grid-flow-col',
-    )
+    expect(
+      screen.getByLabelText('Pipeline de Leads').querySelector('.grid-flow-col'),
+    ).not.toBeNull()
     expect(entryColumn?.className).toContain('fase-azul')
     expect(entryColumn?.className).toContain('h-full')
     expect(screen.getByText('OP-0001').closest('article')?.className).toContain('fase-tarjeta')

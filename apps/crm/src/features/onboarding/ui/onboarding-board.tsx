@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
@@ -32,10 +33,13 @@ export function OnboardingBoard({
   tarjetas,
   loading,
   showCompleted,
+  onCreateRequest,
 }: {
   tarjetas: TarjetaTablero[]
   loading: boolean
   showCompleted: boolean
+  /** Abre el alta de onboarding desde una columna vacía. */
+  onCreateRequest?: (() => void) | undefined
 }) {
   const [mostrarHistorico, setMostrarHistorico] = useState(false)
   const porColumna = new Map<ColumnaOnboarding, TarjetaTablero[]>()
@@ -49,14 +53,18 @@ export function OnboardingBoard({
 
   return (
     <>
-      <section aria-label="Kanban de Onboarding" className="overflow-x-auto rounded-md pb-3">
-        <div className="grid min-w-max grid-cols-[repeat(5,16rem)] gap-3 md:grid-cols-[repeat(5,minmax(15rem,1fr))]">
+      <section
+        aria-label="Kanban de Onboarding"
+        className="rounded-md xl:flex xl:flex-1 xl:flex-col"
+      >
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:flex-1 xl:grid-cols-5">
           {HITOS_TABLERO.map((columna) => (
             <ColumnaTablero
               key={columna}
               columna={columna}
               tarjetas={porColumna.get(columna) ?? []}
               loading={loading}
+              onCreateRequest={onCreateRequest}
             />
           ))}
         </div>
@@ -89,10 +97,12 @@ function ColumnaTablero({
   columna,
   tarjetas,
   loading,
+  onCreateRequest,
 }: {
   columna: ColumnaOnboarding
   tarjetas: TarjetaTablero[]
   loading: boolean
+  onCreateRequest?: (() => void) | undefined
 }) {
   const nombre = COLUMNA_ONBOARDING_LABEL[columna]
   return (
@@ -106,7 +116,25 @@ function ColumnaTablero({
           <div aria-hidden="true" className="bg-card h-24 animate-pulse rounded-md border" />
         ) : null}
         {!loading && !tarjetas.length ? (
-          <p className="text-muted-foreground px-2 py-4 text-xs">No hay onboardings en este hito</p>
+          onCreateRequest ? (
+            <button
+              type="button"
+              aria-label="Iniciar onboarding"
+              onClick={onCreateRequest}
+              className="group/empty text-muted-foreground border-border/60 hover:border-primary/50 hover:bg-card hover:text-primary focus-visible:ring-ring flex w-full items-center justify-center rounded-md border border-dashed px-2 py-6 text-xs transition-colors outline-none focus-visible:ring-2"
+            >
+              <span className="group-hover/empty:hidden! group-focus-visible/empty:hidden!">
+                No hay onboardings en este hito
+              </span>
+              <span className="hidden items-center gap-1.5 font-medium group-hover/empty:inline-flex! group-focus-visible/empty:inline-flex!">
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Iniciar onboarding
+              </span>
+            </button>
+          ) : (
+            <p className="text-muted-foreground px-2 py-4 text-xs">
+              No hay onboardings en este hito
+            </p>
+          )
         ) : null}
         {tarjetas.map((tarjeta) => (
           <TarjetaCompacta key={tarjeta.item.id} tarjeta={tarjeta} />

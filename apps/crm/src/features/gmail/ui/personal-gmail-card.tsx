@@ -117,6 +117,12 @@ function PersonalGmailContent({
     status?.state === 'reconnect' ||
     (!showInbox && status?.state === 'connection-ready')
   const reconnect = status?.state === 'reconnect' || status?.state === 'connection-ready'
+  // En Inicio la tarjeta solo aparece si hay correos recientes o si Google pide reconectar.
+  // Sin correos (bandeja vacía, sin conexión, cargando o con error) no se muestra nada:
+  // la conexión se gestiona desde Configuración → Conexiones.
+  const hasMessages = status?.state === 'connected' && status.messages.length > 0
+  const mustReconnect = status?.state === 'reconnect'
+  if (showInbox && !hasMessages && !mustReconnect && !confirmDisconnect) return null
   return (
     <Card className={showInbox ? undefined : 'border-border/80 shadow-sm'}>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">

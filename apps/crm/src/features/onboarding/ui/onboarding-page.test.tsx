@@ -229,20 +229,18 @@ describe('CreateOnboardingDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar onboarding' }))
 
-    expect(screen.getByRole('dialog').className).toContain('sm:max-w-2xl')
-    expect(screen.getByText('Los campos marcados con * son obligatorios.')).toBeTruthy()
+    expect(screen.getByRole('dialog').className).toContain('sm:max-w-xl!')
+    expect(screen.getByText('Seguimiento · opcional')).toBeTruthy()
     expect(screen.getByLabelText('Lead *')).toBeTruthy()
-    expect(screen.getByLabelText('Importe acordado (Opcional)')).toBeTruthy()
+    expect(screen.getByLabelText('Importe acordado')).toBeTruthy()
     expect(screen.getByRole('option', { name: /lead-001.*reparto de herencia/i })).toBeTruthy()
 
     fireEvent.change(screen.getByLabelText('Lead *'), { target: { value: 'lead-1' } })
-    expect((screen.getByLabelText('Responsable (Opcional)') as HTMLSelectElement).value).toBe(
-      'user-1',
-    )
+    expect((screen.getByLabelText('Responsable') as HTMLSelectElement).value).toBe('user-1')
     fireEvent.change(screen.getByLabelText('Lead *'), { target: { value: 'lead-2' } })
-    expect((screen.getByLabelText('Responsable (Opcional)') as HTMLSelectElement).value).toBe('')
+    expect((screen.getByLabelText('Responsable') as HTMLSelectElement).value).toBe('')
     fireEvent.change(screen.getByLabelText('Lead *'), { target: { value: 'lead-1' } })
-    fireEvent.change(screen.getByLabelText('Responsable (Opcional)'), {
+    fireEvent.change(screen.getByLabelText('Responsable'), {
       target: { value: 'user-2' },
     })
     fireEvent.change(screen.getByLabelText('Referencia del presupuesto *'), {
@@ -281,7 +279,7 @@ describe('CreateOnboardingDialog', () => {
     const { rerender } = render(<CreateOnboardingDialog {...props} miembros={[]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar onboarding' }))
     fireEvent.change(screen.getByLabelText('Lead *'), { target: { value: 'lead-1' } })
-    const responsable = screen.getByLabelText('Responsable (Opcional)') as HTMLSelectElement
+    const responsable = screen.getByLabelText('Responsable') as HTMLSelectElement
     expect(responsable.value).toBe('')
     const members = [{ id: 'user-1', nombre: 'Igor' }] as never
     rerender(<CreateOnboardingDialog {...props} miembros={members} />)

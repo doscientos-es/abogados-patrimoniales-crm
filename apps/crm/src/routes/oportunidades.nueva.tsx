@@ -219,7 +219,7 @@ export function NuevaOportunidadPage() {
   }
 
   return (
-    <main className="max-w-3xl space-y-5">
+    <main className="space-y-5">
       <Link
         to="/oportunidades"
         search={{ vista: 'todas', abrir: '' }}
@@ -228,8 +228,11 @@ export function NuevaOportunidadPage() {
         <ArrowLeft className="h-4 w-4" /> Volver
       </Link>
       <SectionHeader title="Nuevo Lead" />
-      <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-        <Card>
+      <form
+        className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_26rem] xl:grid-rows-[auto_auto_auto_1fr] xl:items-start"
+        onSubmit={(event) => void submit(event)}
+      >
+        <Card className="xl:col-start-2 xl:row-start-1">
           <CardContent className="space-y-5 pt-6">
             <BlockHeading
               step="01"
@@ -318,7 +321,7 @@ export function NuevaOportunidadPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="xl:col-start-1 xl:row-span-4 xl:row-start-1">
           <CardContent className="space-y-5 pt-6">
             <BlockHeading
               step="02"
@@ -469,14 +472,17 @@ export function NuevaOportunidadPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="xl:col-start-2 xl:row-start-2">
           <CardContent className="space-y-5 pt-6">
             <BlockHeading
               step="03"
               title="Viabilidad inicial"
               description="¿Este Lead puede pasar a una Primera Cita?"
             />
-            <fieldset className="grid gap-2 sm:grid-cols-3" aria-label="Viabilidad inicial">
+            <fieldset
+              className="grid gap-2 sm:grid-cols-3 xl:grid-cols-1!"
+              aria-label="Viabilidad inicial"
+            >
               {VIABILIDAD_OPCIONES.map((option) => (
                 <label
                   key={option.value}
@@ -551,7 +557,7 @@ export function NuevaOportunidadPage() {
           </CardContent>
         </Card>
 
-        <div className="flex flex-wrap items-center justify-end gap-3 pb-8">
+        <div className="flex flex-wrap items-center justify-end gap-3 pb-8 xl:col-start-2 xl:row-start-3">
           <Link
             to="/oportunidades"
             search={{ vista: 'todas', abrir: '' }}

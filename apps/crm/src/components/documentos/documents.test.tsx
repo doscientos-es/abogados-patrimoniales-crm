@@ -461,6 +461,46 @@ describe('Documents', () => {
     )
   })
 
+  it('moves a document by dropping it on a breadcrumb of the current path', async () => {
+    document.folder_id = 'folder-1'
+    try {
+      renderDocuments()
+      fireEvent.click(
+        await screen.findByRole('button', { name: /abrir documentos del expediente exp-001/i }),
+      )
+      fireEvent.click(
+        (
+          await screen.findAllByRole('button', { name: 'Abrir carpeta Escritos' })
+        )[0] as HTMLElement,
+      )
+      const dataTransfer = {
+        effectAllowed: '',
+        types: ['application/x-lex-document-id'],
+        getData: vi.fn((type: string) =>
+          type === 'application/x-lex-document-id' ? 'document-1' : '',
+        ),
+        setData: vi.fn(),
+      }
+      const card = (await screen.findByText('Poder notarial.pdf')).closest('[draggable="true"]')
+      if (!card) throw new Error('No se encontró el documento arrastrable.')
+      fireEvent.dragStart(card, { dataTransfer })
+      const crumb = screen.getByRole('button', { name: 'EXP-001' }).parentElement
+      if (!crumb) throw new Error('No se encontró la miga del expediente.')
+      expect(crumb.className).toContain('border-dashed')
+      fireEvent.dragOver(crumb, { dataTransfer })
+      fireEvent.drop(crumb, { dataTransfer })
+
+      await waitFor(() =>
+        expect(moveDocument).toHaveBeenCalledWith({
+          target_document_id: 'document-1',
+          target_folder_id: null,
+        }),
+      )
+    } finally {
+      document.folder_id = null
+    }
+  })
+
   it('opens a document sheet with versions and lets the user link an existing case task', async () => {
     renderDocuments()
     fireEvent.click(
