@@ -20,7 +20,7 @@ const idProperties = {
   id: { type: 'string', format: 'uuid', description: 'Identificador de LEX.' },
 }
 
-function tool(
+export function tool(
   name: string,
   description: string,
   scope: McpScope | null,
@@ -28,6 +28,7 @@ function tool(
   properties: Record<string, unknown>,
   required: string[] = [],
   readOnly = true,
+  metadata?: Record<string, unknown>,
 ) {
   return {
     name,
@@ -36,6 +37,7 @@ function tool(
     definition: {
       name,
       description,
+      _meta: metadata,
       inputSchema: { type: 'object', properties, required, additionalProperties: false },
       annotations: {
         readOnlyHint: readOnly,

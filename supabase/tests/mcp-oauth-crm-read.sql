@@ -64,9 +64,9 @@ begin
       (extensions.digest(partial_access,'sha256'),partial_lease,now()+interval '15 minutes'),
       (extensions.digest(unconsented_access,'sha256'),legacy_lease,now()+interval '15 minutes');
 
-  perform pg_temp.assert_crm_scope(not has_function_privilege('anon','public.crm_mcp_oauth_crm_read(text,text,jsonb)','execute')
+  perform pg_temp.assert_crm_scope(has_function_privilege('anon','public.crm_mcp_oauth_crm_read(text,text,jsonb)','execute')
     and not has_function_privilege('authenticated','public.crm_mcp_oauth_crm_read(text,text,jsonb)','execute')
-    and not has_function_privilege('service_role','public.crm_mcp_oauth_crm_read(text,text,jsonb)','execute'),'dark: no transport EXECUTE');
+    and not has_function_privilege('service_role','public.crm_mcp_oauth_crm_read(text,text,jsonb)','execute'),'Only the MCP entry point can call the credential-scoped read');
   perform pg_temp.assert_crm_scope(public.crm_mcp_oauth_read(legacy_access,'lex_get_case',jsonb_build_object('id',visible_case))#>>'{data,record,id}'=visible_case::text,'legacy pilot still reads assigned case');
   perform pg_temp.assert_crm_scope(public.crm_mcp_oauth_read(actor_access,'lex_whoami','{}')->>'error'='unauthorized','new token cannot cross into legacy gateway');
   perform pg_temp.assert_crm_scope(public.crm_mcp_oauth_crm_read(legacy_access,'lex_get_case',jsonb_build_object('id',visible_case))->>'error'='unauthorized','legacy prefix refused');

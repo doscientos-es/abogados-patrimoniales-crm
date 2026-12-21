@@ -13,6 +13,8 @@
   ],
   "vars": {
     "LEX_OAUTH_ENABLED": "false",
+    "LEX_OAUTH_CRM_ENABLED": "false",
+    "LEX_OAUTH_FILES_ENABLED": "false",
     "LEX_OAUTH_APP_ORIGIN": "",
     "LEX_OAUTH_MCP_ORIGIN": "",
     "LEX_OAUTH_PILOT_FIRM_ID": "",

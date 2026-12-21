@@ -1,24 +1,45 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
+import { z } from 'zod'
 
 import { Button } from '@/components/ui/button'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
-import { chatGptRedirect, lexMcpOrigin, validConsentHandle } from '@/features/conexion-chatgpt'
+import {
+  ChatGptEditReview,
+  chatGptRedirect,
+  lexMcpOrigin,
+  validConsentHandle,
+} from '@/features/conexion-chatgpt'
 import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
 
 export const Route = createFileRoute('/conexion-chatgpt')({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): {
+    handle?: string | undefined
+    access?: 'crm' | 'crm-files' | undefined
+    review?: string | undefined
+  } => ({
     handle: validConsentHandle(search['handle']) ? search['handle'] : undefined,
+    access: z.enum(['crm', 'crm-files']).safeParse(search['access']).data,
+    review: z.uuid().safeParse(search['review']).data,
   }),
   head: () => ({
     meta: [{ title: 'Autorizar ChatGPT — LEX' }, { name: 'referrer', content: 'no-referrer' }],
   }),
-  component: ChatGptConsent,
+  component: ChatGptConnection,
 })
 
+function ChatGptConnection() {
+  const { review } = Route.useSearch()
+  return review ? <ChatGptEditReview key={review} reviewId={review} /> : <ChatGptConsent />
+}
+
 function ChatGptConsent() {
-  const { handle } = Route.useSearch()
+  const { handle, access } = Route.useSearch()
+  const expanded = Boolean(access)
+  const files = access === 'crm-files'
   const origin = lexMcpOrigin(import.meta.env['VITE_LEX_MCP_ORIGIN'])
   const session = useAuthSession()
   const membership = useActiveMembership(origin ? session.user?.id : undefined)
@@ -91,7 +112,15 @@ function ChatGptConsent() {
         referrerPolicy: 'no-referrer',
         signal: AbortSignal.timeout(20_000),
         body: JSON.stringify(
-          approve ? { decision: 'approve', handle, firmId } : { decision: 'deny', handle },
+          approve
+            ? {
+                decision: 'approve',
+                handle,
+                firmId,
+                ...(expanded ? { approveCrm: true } : {}),
+                ...(files ? { approveFiles: true } : {}),
+              }
+            : { decision: 'deny', handle },
         ),
       })
       if (!response.ok) throw new Error('Consent failed')
@@ -123,7 +152,7 @@ function ChatGptConsent() {
           {firmQuery.data && (
             <>
               <p className="text-muted-foreground text-sm">
-                Retira el permiso para que ChatGPT deje de consultar expedientes de{' '}
+                Retira el permiso para que ChatGPT deje de acceder a los datos de{' '}
                 <strong>{firmQuery.data}</strong> con tu cuenta.
               </p>
               <Button
@@ -156,9 +185,13 @@ function ChatGptConsent() {
                 Conectas el despacho <strong>{firmQuery.data}</strong> como {session.user?.email}.
               </p>
               <p className="text-muted-foreground text-sm">
-                ChatGPT podrá consultar datos básicos de tus expedientes durante un máximo de 30
-                días. No podrá abrir documentos ni realizar cambios. Puedes retirar el acceso en
-                cualquier momento. Lo consultado podrá aparecer en tu conversación de ChatGPT.
+                {expanded
+                  ? 'ChatGPT podrá consultar leads, contactos, expedientes y datos básicos de los documentos vinculados. También podrá proponer ediciones y movimientos de expedientes, que confirmarás en LEX.'
+                  : 'ChatGPT podrá consultar datos básicos de tus expedientes.'}
+                {files &&
+                  ' También podrá adjuntar archivos seleccionados en el chat como documentos confidenciales de un expediente.'}{' '}
+                La conexión dura hasta 30 días y puedes retirarla en cualquier momento. Los datos
+                consultados pueden aparecer en tu conversación de ChatGPT.
               </p>
             </>
           )}
@@ -173,7 +206,11 @@ function ChatGptConsent() {
               disabled={pending || !firmQuery.data}
               onClick={() => void decide(true)}
             >
-              {pending ? 'Conectando…' : 'Autorizar solo lectura'}
+              {pending
+                ? 'Conectando…'
+                : expanded
+                  ? 'Autorizar acceso al CRM'
+                  : 'Autorizar solo lectura'}
             </Button>
             <Button
               type="button"

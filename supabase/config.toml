@@ -13,3 +13,7 @@ verify_jwt = false
 # Google returns directly to this callback; every POST validates Supabase Auth.
 [functions.lex-gmail]
 verify_jwt = false
+
+# This endpoint validates the scoped MCP access credential before fetching an attachment.
+[functions.lex-mcp-file-import]
+verify_jwt = false

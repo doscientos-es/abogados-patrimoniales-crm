@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 export const scope = 'cases:read'
+export const crmScope = 'crm:operate'
 export const consentPage = '/conexion-chatgpt'
 export const consentApi = '/consent'
 export const metadataPath = '/.well-known/oauth-protected-resource/mcp'
@@ -10,9 +11,10 @@ export const callback = 'https://chatgpt.com/connector_platform_oauth_redirect'
 
 const uuid = z.uuid()
 const upstreamToken = /^Bearer ([A-Za-z0-9._~-]{1,9000})$/i
-const leaseToken = /^lex_oauth_lease_[0-9a-f]{64}$/
+const leaseToken = /^lex_(?:crm_)?oauth_lease_[0-9a-f]{64}$/
 export const accessAuthorization = /^Bearer (lex_oauth_access_[0-9a-f]{64})$/
-const accessToken = /^lex_oauth_access_[0-9a-f]{64}$/
+export const crmAccessAuthorization = /^Bearer (lex_crm_oauth_access_[0-9a-f]{64})$/
+const accessToken = /^lex_(?:crm_)?oauth_access_[0-9a-f]{64}$/
 export const maxLeaseDays = 30
 
 export const grantSchema = z.object({
@@ -27,6 +29,8 @@ export const accessSchema = grantSchema.omit({ lease: true }).extend({
 
 export type PilotEnv = {
   LEX_OAUTH_ENABLED?: string
+  LEX_OAUTH_CRM_ENABLED?: string
+  LEX_OAUTH_FILES_ENABLED?: string
   LEX_OAUTH_MCP_ORIGIN?: string
   LEX_OAUTH_APP_ORIGIN?: string
   LEX_OAUTH_PILOT_FIRM_ID?: string
@@ -70,7 +74,22 @@ export function readConfig(env: PilotEnv) {
   ) {
     return null
   }
-  return { mcp, app, db, firmId: firmId.data, publicKey, issuer, days, resource: mcp + '/mcp' }
+  const crm = env.LEX_OAUTH_CRM_ENABLED === 'true'
+  const files = crm && env.LEX_OAUTH_FILES_ENABLED === 'true'
+  const negotiatedScope: typeof crmScope | typeof scope = crm ? crmScope : scope
+  return {
+    mcp,
+    app,
+    db,
+    firmId: firmId.data,
+    publicKey,
+    issuer,
+    days,
+    crm,
+    files,
+    scope: negotiatedScope,
+    resource: mcp + '/mcp',
+  } as const
 }
 
 export type PilotConfig = NonNullable<ReturnType<typeof readConfig>>
@@ -89,7 +108,7 @@ export function bearerFrom(headers: Headers) {
 }
 
 export function challenge(config: PilotConfig) {
-  return `Bearer resource_metadata="${config.mcp}${metadataPath}", scope="${scope}"`
+  return `Bearer resource_metadata="${config.mcp}${metadataPath}", scope="${config.scope}"`
 }
 
 export function exactParam(params: URLSearchParams, name: string, value: string) {
@@ -111,7 +130,7 @@ export function authorizeParamsAllowed(params: URLSearchParams, config: PilotCon
       .string()
       .regex(/^[A-Za-z0-9_-]{43}$/)
       .safeParse(params.get('code_challenge')).success &&
-    (params.getAll('scope').length === 0 || exactParam(params, 'scope', scope))
+    (params.getAll('scope').length === 0 || exactParam(params, 'scope', config.scope))
   )
 }
 
@@ -122,7 +141,7 @@ export function tokenClientAllowed(form: URLSearchParams, config: PilotConfig) {
     (!code && !refresh) ||
     (code && !exactParam(form, 'redirect_uri', callback)) ||
     ((!refresh || form.has('resource')) && !exactParam(form, 'resource', config.resource)) ||
-    (form.has('scope') && !exactParam(form, 'scope', scope))
+    (form.has('scope') && !exactParam(form, 'scope', config.scope))
   )
     return false
   if (refresh && (form.getAll('refresh_token').length !== 1 || !form.get('refresh_token'))) {
@@ -208,11 +227,12 @@ export async function createGrant(config: PilotConfig, firmId: string, accessTok
   if (!identity.success) return null
   const created = await rpcRequest(
     config,
-    'crm_mcp_oauth_create_lease',
+    config.crm ? 'crm_mcp_oauth_create_crm_lease' : 'crm_mcp_oauth_create_lease',
     {
       p_firm_id: firmId,
       p_issuer: config.issuer,
       p_days: config.days,
+      ...(config.crm ? { p_include_files: config.files } : {}),
     },
     accessToken,
   )
@@ -232,13 +252,17 @@ export async function redeemGrant(
   grant: z.infer<typeof grantSchema>,
   refreshHash: string | null,
 ) {
-  const response = await rpcRequest(config, 'crm_mcp_oauth_exchange', {
-    p_lease: grant.lease,
-    p_issuer: config.issuer,
-    p_user_id: grant.userId,
-    p_firm_id: grant.firmId,
-    p_refresh_hash: refreshHash,
-  })
+  const response = await rpcRequest(
+    config,
+    config.crm ? 'crm_mcp_oauth_exchange_crm' : 'crm_mcp_oauth_exchange',
+    {
+      p_lease: grant.lease,
+      p_issuer: config.issuer,
+      p_user_id: grant.userId,
+      p_firm_id: grant.firmId,
+      p_refresh_hash: refreshHash,
+    },
+  )
   if (!response.ok) throw new Error('Consent validation unavailable')
   const result: unknown = await response.json()
   if (result === null) return null

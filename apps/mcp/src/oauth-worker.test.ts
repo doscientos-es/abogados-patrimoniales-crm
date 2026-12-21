@@ -63,7 +63,10 @@ function mockKv() {
   }
 }
 
-function setup(signedClient = false) {
+function setup(signedClient = false, expanded = false, files = false) {
+  const grantScope = expanded ? 'crm:operate' : 'cases:read'
+  const activeKey = expanded ? key.replace('lex_oauth_', 'lex_crm_oauth_') : key
+  const activeLease = expanded ? lease.replace('lex_oauth_', 'lex_crm_oauth_') : lease
   const pair = signedClient
     ? crypto.subtle.generateKey(
         {
@@ -86,6 +89,8 @@ function setup(signedClient = false) {
     OAUTH_KV: kv,
     MCP_RATE_LIMITER: { limit: async () => ({ success: true }) },
     LEX_OAUTH_ENABLED: 'true',
+    LEX_OAUTH_CRM_ENABLED: String(expanded),
+    LEX_OAUTH_FILES_ENABLED: String(files),
     LEX_OAUTH_MCP_ORIGIN: mcp,
     LEX_OAUTH_APP_ORIGIN: app,
     LEX_OAUTH_PILOT_FIRM_ID: firm,
@@ -142,7 +147,10 @@ function setup(signedClient = false) {
         : Response.json({}, { status: 401 })
     }
     const inputBody = (await request.json()) as Record<string, unknown>
-    if (url.pathname === '/rest/v1/rpc/crm_mcp_oauth_create_lease') {
+    if (
+      url.pathname ===
+      '/rest/v1/rpc/' + (expanded ? 'crm_mcp_oauth_create_crm_lease' : 'crm_mcp_oauth_create_lease')
+    ) {
       if (
         request.headers.get('authorization') !== 'Bearer ' + upstream ||
         inputBody['p_firm_id'] !== firm ||
@@ -150,17 +158,21 @@ function setup(signedClient = false) {
         inputBody['p_days'] !== 30
       )
         return Response.json({}, { status: 403 })
+      if (expanded) expect(inputBody['p_include_files']).toBe(files)
       mints++
       return Response.json({
-        lease,
+        lease: activeLease,
         expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
       })
     }
-    if (url.pathname === '/rest/v1/rpc/crm_mcp_oauth_exchange') {
+    if (
+      url.pathname ===
+      '/rest/v1/rpc/' + (expanded ? 'crm_mcp_oauth_exchange_crm' : 'crm_mcp_oauth_exchange')
+    ) {
       expect(request.headers.has('authorization')).toBe(false)
       if (
         revoked ||
-        inputBody['p_lease'] !== lease ||
+        inputBody['p_lease'] !== activeLease ||
         inputBody['p_issuer'] !== issuer ||
         inputBody['p_user_id'] !== actor ||
         inputBody['p_firm_id'] !== firm
@@ -178,9 +190,44 @@ function setup(signedClient = false) {
       }
       consumed.add(fingerprint)
       return Response.json({
-        access: key,
+        access: activeKey,
         expiresAt: new Date(Date.now() + maxSeconds * 1000).toISOString(),
       })
+    }
+    if (expanded) {
+      if (url.pathname === '/functions/v1/lex-mcp-file-import') {
+        expect(request.headers.get('authorization')).toBe('Bearer ' + activeKey)
+        expect(inputBody['caseId']).toBe(own)
+        return Response.json({ caseId: own, documentId: otherCase, status: 'uploaded' })
+      }
+      if (revoked || inputBody['p_access'] !== activeKey)
+        return Response.json({ ok: false, error: 'unauthorized' })
+      if (url.pathname === '/rest/v1/rpc/crm_mcp_oauth_crm_identity') {
+        return Response.json({
+          ok: true,
+          data: {
+            userId: actor,
+            firmId: firm,
+            scopes: [
+              'cases:read',
+              'leads:read',
+              'contacts:read',
+              'documents:read',
+              'cases:write',
+              ...(files ? ['documents:write'] : []),
+            ],
+          },
+        })
+      }
+      if (url.pathname === '/rest/v1/rpc/crm_mcp_oauth_count_leads')
+        return Response.json({ ok: true, data: { firmTotal: 7, assignedToMe: 2, byStage: [] } })
+      if (url.pathname === '/rest/v1/rpc/crm_mcp_oauth_crm_read') {
+        return Response.json({ ok: true, data: { record: { id: own, version: 3 } } })
+      }
+      if (url.pathname === '/rest/v1/rpc/crm_mcp_oauth_prepare_edit') {
+        expect(inputBody['p_changes']).toEqual({ phase: 'En curso' })
+        return Response.json({ approvalId: otherCase, expiresAt: new Date().toISOString() })
+      }
     }
     if (url.pathname !== '/rest/v1/rpc/crm_mcp_oauth_read') throw new Error('Unexpected RPC')
     expect(request.headers.has('authorization')).toBe(false)
@@ -225,7 +272,7 @@ function setup(signedClient = false) {
           response_type: 'code',
           redirect_uri: callback,
           state: 'test-state',
-          scope: 'cases:read',
+          scope: grantScope,
           resource: mcp + '/mcp',
           code_challenge_method: 'S256',
           code_challenge: challenge,
@@ -277,6 +324,7 @@ function setup(signedClient = false) {
     firmId = firm,
     origin = app,
     jwt = upstream,
+    consentFlags = expanded ? { approveCrm: true, ...(files ? { approveFiles: true } : {}) } : {},
   ) =>
     request('/consent', {
       method: 'POST',
@@ -286,7 +334,7 @@ function setup(signedClient = false) {
         'content-type': 'application/json',
         authorization: 'Bearer ' + jwt,
       },
-      body: JSON.stringify({ decision: 'approve', handle, firmId }),
+      body: JSON.stringify({ decision: 'approve', handle, firmId, ...consentFlags }),
     })
   const rpc = (method: string, params = {}, token?: string) =>
     request('/mcp', {
@@ -536,5 +584,103 @@ describe('LEX private ChatGPT OAuth pilot', () => {
     revoke()
     expect((await rpc('tools/call', { name: 'lex_search_cases' }, access)).status).toBe(401)
     expect((await exchange(code)).status).toBe(400)
+  })
+})
+
+describe('expanded LEX CRM OAuth', () => {
+  it('requires fresh CRM and file consent and routes the daily operations', async () => {
+    const { authorize, postConsent, exchange, rpc, mintCount, revoke } = setup(false, true, true)
+    const discovery = await rpc('tools/list')
+    const discoveryBody = await discovery.json()
+    expect(discoveryBody.result.tools).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'lex_search_leads' }),
+        expect.objectContaining({ name: 'lex_get_contact' }),
+        expect.objectContaining({
+          name: 'lex_upload_case_document',
+          _meta: expect.objectContaining({
+            'openai/fileParams': ['file'],
+            securitySchemes: [{ type: 'oauth2', scopes: ['crm:operate'] }],
+          }),
+        }),
+      ]),
+    )
+    const beginning = await authorize()
+    expect(beginning.status).toBe(303)
+    const location = new URL(beginning.headers.get('location') ?? '')
+    expect(location.searchParams.get('access')).toBe('crm-files')
+    const handle = location.searchParams.get('handle') ?? ''
+    const cookie = (beginning.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
+    expect(
+      (await postConsent(handle, cookie, firm, app, upstream, { approveCrm: true })).status,
+    ).toBe(400)
+    expect(mintCount()).toBe(0)
+    const consent = await postConsent(handle, cookie)
+    expect(consent.status).toBe(200)
+    const { redirectTo } = await consent.json()
+    const redeemed = await exchange(new URL(redirectTo).searchParams.get('code') ?? '')
+    expect(redeemed.status).toBe(200)
+    const { access_token: token } = await redeemed.json()
+
+    async function call(name: string, args: Record<string, unknown> = {}) {
+      return rpc('tools/call', { name, arguments: args }, token)
+    }
+    expect(await (await call('lex_count_leads')).json()).toMatchObject({
+      result: { structuredContent: { firmTotal: 7, assignedToMe: 2 } },
+    })
+    expect(await (await call('lex_get_contact', { id: own })).json()).toMatchObject({
+      result: { structuredContent: { record: { id: own, version: 3 } } },
+    })
+    expect(
+      (
+        await call('lex_prepare_edit', {
+          subject: 'contact',
+          id: own,
+          expectedVersion: 3,
+          changes: { email: 'demo@example.com' },
+        })
+      ).status,
+    ).toBe(403)
+    expect(
+      await (
+        await call('lex_prepare_edit', {
+          subject: 'case',
+          id: own,
+          expectedVersion: 3,
+          changes: { phase: 'En curso' },
+        })
+      ).json(),
+    ).toMatchObject({
+      result: {
+        structuredContent: {
+          status: 'pending_review',
+          url: app + '/conexion-chatgpt?review=' + otherCase,
+        },
+      },
+    })
+    expect(
+      await (
+        await call('lex_upload_case_document', {
+          caseId: own,
+          file: {
+            download_url: 'https://files.oaiusercontent.com/example',
+            file_id: 'file_example',
+          },
+        })
+      ).json(),
+    ).toMatchObject({
+      result: { structuredContent: { documentId: otherCase, caseId: own, status: 'uploaded' } },
+    })
+    revoke()
+    expect((await call('lex_count_leads')).status).toBe(401)
+  })
+
+  it('omits file uploads when the transport has no file import', async () => {
+    const { rpc } = setup(false, true)
+    expect(
+      (await (await rpc('tools/list')).json()).result.tools.map(
+        (entry: { name: string }) => entry.name,
+      ),
+    ).not.toContain('lex_upload_case_document')
   })
 })
