@@ -1377,7 +1377,7 @@ function TaskCard({
   canEdit: boolean
   memberOptions: Array<{ id: string; nombre: string }>
   drag?: {
-    onStart: (event: DragEvent<HTMLButtonElement>) => void
+    onStart: (event: DragEvent<HTMLElement>) => void
     onEnd: () => void
     isDragged: boolean
   }
@@ -1419,7 +1419,10 @@ function TaskCard({
   const next = isVisibleNextAction(task)
   return (
     <Card
-      className={`hover:border-primary/35 relative ${compact ? 'group/task bg-card rounded-xl shadow-sm transition-all hover:shadow-md' : ''} ${validateDeadline ? 'border-destructive/60' : ''} ${drag?.isDragged ? 'opacity-50' : ''}`}
+      className={`hover:border-primary/35 relative ${compact ? 'group/task bg-card rounded-xl shadow-sm transition-all hover:shadow-md' : ''} ${validateDeadline ? 'border-destructive/60' : ''} ${drag && !pending ? 'cursor-grab active:cursor-grabbing' : ''} ${drag?.isDragged ? 'opacity-50' : ''}`}
+      draggable={Boolean(drag) && !pending}
+      onDragStart={drag?.onStart}
+      onDragEnd={drag?.onEnd}
     >
       <CardContent className={`space-y-2.5 ${compact ? 'p-3' : 'pt-6'}`}>
         <div className="flex items-start justify-between gap-2">
@@ -1431,8 +1434,6 @@ function TaskCard({
                 disabled={pending}
                 aria-label={`Arrastrar ${task.titulo}`}
                 aria-describedby="task-drag-help"
-                onDragStart={drag.onStart}
-                onDragEnd={drag.onEnd}
                 className="text-muted-foreground hover:bg-muted hover:text-foreground relative z-10 mt-0.5 -ml-1 flex h-6 w-5 shrink-0 cursor-grab items-center justify-center rounded transition-colors active:cursor-grabbing disabled:cursor-not-allowed"
               >
                 <GripVertical className="h-4 w-4" aria-hidden="true" />

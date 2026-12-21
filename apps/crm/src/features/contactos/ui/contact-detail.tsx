@@ -290,10 +290,10 @@ export function ContactDetail({
                 <Button
                   type="button"
                   size="lg"
-                  className="h-11 gap-2 rounded-lg px-5 text-base whitespace-nowrap"
+                  className="h-10 gap-2 rounded-lg px-4 text-[15px] whitespace-nowrap"
                   disabled
                 >
-                  <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+                  <LoaderCircle className="size-4.5 animate-spin" aria-hidden="true" />
                   Comprobando leads…
                 </Button>
               ) : opportunitiesQuery.isError ? (
@@ -302,7 +302,7 @@ export function ContactDetail({
                   search={{ vista: 'todas', abrir: '' }}
                   className={cn(
                     buttonVariants({ size: 'lg', variant: 'default' }),
-                    'h-11 gap-2 rounded-lg px-5 text-base whitespace-nowrap shadow-sm',
+                    'h-10 gap-2 rounded-lg px-4 text-[15px] whitespace-nowrap shadow-sm',
                   )}
                 >
                   <BriefcaseBusiness className="size-4" aria-hidden="true" />
@@ -314,10 +314,10 @@ export function ContactDetail({
                   params={{ id: leadToView.id }}
                   className={cn(
                     buttonVariants({ size: 'lg', variant: 'default' }),
-                    'h-11 gap-2 rounded-lg px-5 text-base whitespace-nowrap shadow-sm',
+                    'h-10 gap-2 rounded-lg px-4 text-[15px] whitespace-nowrap shadow-sm',
                   )}
                 >
-                  <ArrowUpRight className="size-5" aria-hidden="true" />
+                  <ArrowUpRight className="size-4.5" aria-hidden="true" />
                   Ver lead
                 </Link>
               ) : (
@@ -326,10 +326,10 @@ export function ContactDetail({
                   search={{ contactId: contact.id }}
                   className={cn(
                     buttonVariants({ size: 'lg', variant: 'default' }),
-                    'h-11 gap-2 rounded-lg px-5 text-base whitespace-nowrap shadow-sm',
+                    'h-10 gap-2 rounded-lg px-4 text-[15px] whitespace-nowrap shadow-sm',
                   )}
                 >
-                  <Plus className="size-5" aria-hidden="true" />
+                  <Plus className="size-4.5" aria-hidden="true" />
                   Crear lead
                 </Link>
               )
@@ -338,7 +338,7 @@ export function ContactDetail({
               type="button"
               size="lg"
               variant="outline"
-              className="h-11 rounded-lg px-5 text-base whitespace-nowrap"
+              className="h-10 rounded-lg px-4 text-[15px] whitespace-nowrap"
               onClick={() => setActiveTab('general')}
             >
               Editar ficha
@@ -347,7 +347,7 @@ export function ContactDetail({
               type="button"
               size="lg"
               variant="outline"
-              className="h-11 rounded-lg px-5 text-base whitespace-nowrap"
+              className="h-10 rounded-lg px-4 text-[15px] whitespace-nowrap"
               disabled={updateStatus.isPending || contact.estado === 'Archivado'}
               onClick={() =>
                 void updateStatus

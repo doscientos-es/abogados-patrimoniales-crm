@@ -227,7 +227,7 @@ export function ViewSwitch({
     <div
       className={cn(
         'border-border bg-card inline-flex rounded-md border p-0.5',
-        size === 'lg' && 'h-11 rounded-lg p-1',
+        size === 'lg' && 'h-10 rounded-lg p-1',
       )}
     >
       {options.map((option) => (
