@@ -14,6 +14,7 @@ import {
   EMPTY_COMMUNICATION_FILTERS,
   filterLeadCommunications,
 } from '@/features/comunicaciones/application/communication-filters'
+import { RecipientsPicker } from '@/features/comunicaciones/ui/recipients-picker'
 import { useComunicacionesOportunidad, useMiembrosDespacho } from '@/features/crm'
 import {
   useComunicacionesExpedientesDespacho,
@@ -118,7 +119,7 @@ export function ComunicacionesPage() {
     <main className="space-y-5">
       <SectionHeader title="Comunicaciones" />
       <Card className="border-primary/20 bg-primary/5">
-        <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
+        <CardContent className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="font-medium">Registrar una comunicación</p>
             <p className="text-muted-foreground mt-1 text-sm">
@@ -140,12 +141,12 @@ export function ComunicacionesPage() {
           </div>
         </CardContent>
       </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Comunicaciones de expedientes</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {caseCommunications.data?.length ? (
+      {caseCommunications.data?.length ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Comunicaciones de expedientes</CardTitle>
+          </CardHeader>
+          <CardContent>
             <ol className="divide-y rounded-xl border">
               {caseCommunications.data.map((communication) => {
                 const caseRecord = cases.data?.find((item) => item.id === communication.case_id)
@@ -190,13 +191,9 @@ export function ComunicacionesPage() {
                 )
               })}
             </ol>
-          ) : (
-            <p className="text-muted-foreground py-5 text-center text-sm">
-              Todavía no hay comunicaciones registradas en expedientes.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -204,11 +201,12 @@ export function ComunicacionesPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="grid gap-3 rounded-md border p-3 sm:grid-cols-2 xl:grid-cols-5">
-            <div className="space-y-1.5 sm:col-span-2 xl:col-span-2">
+          <div className="grid gap-3 rounded-md border p-3 max-sm:grid-cols-2 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="col-span-2 space-y-1.5 xl:col-span-2">
               <Label htmlFor="communications-search">Buscar por Lead o resumen</Label>
               <Input
                 id="communications-search"
+                className="h-10!"
                 value={communicationFilters.busqueda}
                 onChange={(event) =>
                   setCommunicationFilters((current) => ({
@@ -219,7 +217,7 @@ export function ComunicacionesPage() {
                 placeholder="Referencia, asunto o contenido…"
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 max-sm:col-span-2">
               <Label htmlFor="communications-type">Tipo</Label>
               <select
                 id="communications-type"
@@ -230,7 +228,7 @@ export function ComunicacionesPage() {
                     tipo: event.target.value as typeof current.tipo,
                   }))
                 }
-                className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
+                className="border-input bg-background h-10 w-full rounded-md border px-2 text-sm"
               >
                 <option value="all">Todos los tipos</option>
                 <option value="email_draft">Borradores de email</option>
@@ -238,10 +236,11 @@ export function ComunicacionesPage() {
                 <option value="meeting">Reuniones</option>
               </select>
             </div>
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="communications-from">Desde</Label>
               <Input
                 id="communications-from"
+                className="h-10!"
                 type="date"
                 value={communicationFilters.desde}
                 onChange={(event) =>
@@ -252,10 +251,11 @@ export function ComunicacionesPage() {
                 }
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="communications-until">Hasta</Label>
               <Input
                 id="communications-until"
+                className="h-10!"
                 type="date"
                 value={communicationFilters.hasta}
                 onChange={(event) =>
@@ -266,7 +266,7 @@ export function ComunicacionesPage() {
                 }
               />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 xl:col-span-5">
+            <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 xl:col-span-5">
               <p className="text-muted-foreground text-xs" aria-live="polite">
                 Mostrando {filteredLeadCommunications.length} de{' '}
                 {leadCommunications.data?.length ?? 0} comunicaciones recientes. La consulta recoge
@@ -338,7 +338,7 @@ export function ComunicacionesPage() {
               onChange={(event) => setTitle(event.target.value)}
               placeholder="Ej. Documentación pendiente del expediente"
               maxLength={200}
-              className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
+              className="border-input bg-background h-10 w-full rounded-md border px-3 py-2 text-sm"
             />
           </div>
           <div className="space-y-1.5">
@@ -352,26 +352,14 @@ export function ComunicacionesPage() {
               maxLength={20_000}
             />
           </div>
-          <div className="flex flex-wrap gap-2">
-            {(members.data ?? []).map((member) => (
-              <label
-                key={member.id}
-                className="border-border flex items-center gap-2 rounded-full border px-3 py-1 text-sm"
-              >
-                <input
-                  type="checkbox"
-                  checked={selectedUsers.includes(member.id)}
-                  onChange={() =>
-                    setSelectedUsers((current) =>
-                      current.includes(member.id)
-                        ? current.filter((id) => id !== member.id)
-                        : [...current, member.id],
-                    )
-                  }
-                />
-                {member.nombre}
-              </label>
-            ))}
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Para</p>
+            <RecipientsPicker
+              currentUser={(members.data ?? []).find((member) => member.id === session.user?.id)}
+              members={(members.data ?? []).filter((member) => member.id !== session.user?.id)}
+              value={selectedUsers}
+              onChange={setSelectedUsers}
+            />
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -379,7 +367,7 @@ export function ComunicacionesPage() {
               checked={requiresAck}
               onChange={(event) => setRequiresAck(event.target.checked)}
             />
-            Exigir «Confirmo que lo he leído» a los usuarios seleccionados
+            Exigir «Confirmo que lo he leído» a quien lo reciba
           </label>
           <Button
             type="button"
@@ -419,7 +407,7 @@ export function ComunicacionesPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="grid gap-4 md:grid-cols-[minmax(220px,0.7fr)_minmax(0,1.5fr)]">
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               {conversations.map((conversation, index) => {
                 const last = conversation.at(-1)
                 if (!last) return null
@@ -427,9 +415,9 @@ export function ComunicacionesPage() {
                   <button
                     key={last.id}
                     onClick={() => setSelectedConversation(index)}
-                    className={`hover:bg-muted/60 w-full rounded-xl border p-3 text-left transition ${index === selectedConversation ? 'border-primary bg-primary/5' : ''}`}
+                    className={`hover:bg-muted/60 w-full min-w-0 rounded-xl border p-3 text-left wrap-anywhere transition ${index === selectedConversation ? 'border-primary bg-primary/5' : ''}`}
                   >
-                    <p className="font-medium">
+                    <p className="line-clamp-2 font-medium">
                       {conversation[0]?.title || 'Conversación interna'}
                     </p>
                     <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">
@@ -443,18 +431,18 @@ export function ComunicacionesPage() {
                 )
               })}
             </div>
-            <div className="bg-muted/20 min-h-80 space-y-3 rounded-2xl border p-4">
+            <div className="bg-muted/20 min-h-80 min-w-0 space-y-3 rounded-2xl border p-4">
               {currentConversation.map((note) => (
                 <article
                   key={note.id}
-                  className="bg-background max-w-3xl rounded-2xl rounded-tl-sm border p-4 shadow-sm"
+                  className="bg-background max-w-3xl rounded-2xl rounded-tl-sm border p-4 wrap-anywhere shadow-sm"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm font-semibold">
                       {(note.created_by ? note.actorNames[note.created_by] : undefined) ||
                         'Miembro del despacho'}
                     </p>
-                    <span className="text-muted-foreground text-xs">
+                    <span className="text-muted-foreground shrink-0 text-xs">
                       {new Date(note.created_at).toLocaleString('es-ES')}
                     </span>
                   </div>

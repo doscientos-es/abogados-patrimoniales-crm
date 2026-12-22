@@ -38,6 +38,7 @@ import type {
   ExpedientePersistido,
 } from '@/features/expedientes/application/case-types'
 import type { TareaPersistida } from '@/features/tareas/application/task-types'
+import { BoardScroller } from '@/shared/ui/board-scroller'
 
 type CaseNature = 'all' | 'Judicial' | 'Extrajudicial'
 type ActiveFilter = { label: string; value: string; onRemove: () => void }
@@ -154,6 +155,7 @@ export function CasesPage({
       (candidate) => candidate.id === event.dataTransfer.getData('text/plain'),
     )
     if (item) void moveToColumn(item, column)
+    setDraggedId(null)
   }
   const advanceCase = async (item: ExpedientePersistido) => {
     const currentIndex = CASE_CONTROL_COLUMNS.findIndex(
@@ -204,12 +206,12 @@ export function CasesPage({
               type="button"
               size="sm"
               variant="outline"
-              className="border-border/80 bg-background hover:bg-muted/60 h-9 gap-1.5 px-3 font-normal shadow-none"
+              className="border-border/80 bg-background hover:bg-muted/60 relative h-9 gap-1.5 px-3 font-normal shadow-none max-sm:w-9 max-sm:px-0!"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              Filtros
+              <span className="max-sm:sr-only">Filtros</span>
               {activeFilters.length ? (
-                <span className="bg-primary text-primary-foreground flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums">
+                <span className="bg-primary text-primary-foreground flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums max-sm:absolute max-sm:-top-1.5 max-sm:-right-1.5">
                   {activeFilters.length}
                 </span>
               ) : null}
@@ -310,50 +312,52 @@ export function CasesPage({
         aria-label="Kanban de control de expedientes"
         className="pb-2 xl:flex xl:flex-1 xl:flex-col"
       >
-        <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 xl:flex-1 xl:grid-cols-5 xl:grid-rows-[auto_1fr]">
-          <header className="hidden items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 xl:col-span-4 xl:flex! dark:border-sky-900/70 dark:bg-sky-950/30">
-            <span className="h-1.5 w-1.5 rounded-full bg-sky-600" />
-            <h2 className="text-sm font-semibold">F3 · CASEWORK</h2>
-            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-              {
-                filtered.filter(
-                  (item) => caseMegaphase(caseControlColumn(item)) === 'F3 · CASEWORK',
-                ).length
-              }
-            </Badge>
-          </header>
-          <header className="hidden items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 xl:flex! dark:border-violet-900/70 dark:bg-violet-950/30">
-            <span className="h-1.5 w-1.5 rounded-full bg-violet-600" />
-            <h2 className="text-sm font-semibold">F4 · DELIVERY</h2>
-            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-              {
-                filtered.filter(
-                  (item) => caseMegaphase(caseControlColumn(item)) === 'F4 · DELIVERY',
-                ).length
-              }
-            </Badge>
-          </header>
-          {CASE_CONTROL_COLUMNS.map((column) => (
-            <CaseColumn
-              key={column.id}
-              column={column.id}
-              title={column.title}
-              items={filtered.filter((item) => caseControlColumn(item) === column.id)}
-              contactNames={contactNames}
-              memberNames={memberNames}
-              tasks={tareas}
-              activities={actuaciones}
-              now={now}
-              moving={moving}
-              onDrop={dropInColumn}
-              dragged={Boolean(draggedId)}
-              onDragStart={setDraggedId}
-              onDragEnd={() => setDraggedId(null)}
-              onAdvance={advanceCase}
-              onCreateRequest={onCreateRequest}
-            />
-          ))}
-        </div>
+        <BoardScroller label="Expedientes" mobileOnly>
+          <div className="grid gap-x-4 gap-y-3 max-sm:w-max max-sm:auto-cols-72 max-sm:grid-flow-col sm:grid-cols-2 lg:grid-cols-3 xl:flex-1 xl:grid-cols-5 xl:grid-rows-[auto_1fr]">
+            <header className="hidden items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 xl:col-span-4 xl:flex! dark:border-sky-900/70 dark:bg-sky-950/30">
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-600" />
+              <h2 className="text-sm font-semibold">F3 · CASEWORK</h2>
+              <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                {
+                  filtered.filter(
+                    (item) => caseMegaphase(caseControlColumn(item)) === 'F3 · CASEWORK',
+                  ).length
+                }
+              </Badge>
+            </header>
+            <header className="hidden items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 xl:flex! dark:border-violet-900/70 dark:bg-violet-950/30">
+              <span className="h-1.5 w-1.5 rounded-full bg-violet-600" />
+              <h2 className="text-sm font-semibold">F4 · DELIVERY</h2>
+              <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                {
+                  filtered.filter(
+                    (item) => caseMegaphase(caseControlColumn(item)) === 'F4 · DELIVERY',
+                  ).length
+                }
+              </Badge>
+            </header>
+            {CASE_CONTROL_COLUMNS.map((column) => (
+              <CaseColumn
+                key={column.id}
+                column={column.id}
+                title={column.title}
+                items={filtered.filter((item) => caseControlColumn(item) === column.id)}
+                contactNames={contactNames}
+                memberNames={memberNames}
+                tasks={tareas}
+                activities={actuaciones}
+                now={now}
+                moving={moving}
+                onDrop={dropInColumn}
+                draggedId={draggedId}
+                onDragStart={setDraggedId}
+                onDragEnd={() => setDraggedId(null)}
+                onAdvance={advanceCase}
+                onCreateRequest={onCreateRequest}
+              />
+            ))}
+          </div>
+        </BoardScroller>
       </section>
     </main>
   )
@@ -370,7 +374,7 @@ function CaseColumn({
   now,
   moving,
   onDrop,
-  dragged,
+  draggedId,
   onDragStart,
   onDragEnd,
   onAdvance,
@@ -386,16 +390,22 @@ function CaseColumn({
   now: number
   moving: boolean
   onDrop: (event: DragEvent<HTMLElement>, column: CaseControlColumnId) => void
-  dragged: boolean
+  draggedId: string | null
   onDragStart: (id: string) => void
   onDragEnd: () => void
   onAdvance: (item: ExpedientePersistido) => Promise<void>
   onCreateRequest?: (() => void) | undefined
 }) {
+  const dragged = Boolean(draggedId)
+  const canDrop = dragged && !items.some((item) => item.id === draggedId)
   return (
     <section
-      className={`bg-muted/45 flex h-full min-h-56 flex-col rounded-xl border p-3 transition-all ${dragged ? 'border-primary/50 bg-primary/5 ring-primary/20 ring-1' : ''}`}
-      onDragOver={(event) => event.preventDefault()}
+      data-board-column={title}
+      data-board-count={items.length}
+      className={`bg-muted/45 flex h-full min-h-56 flex-col rounded-xl border p-3 transition-all ${canDrop ? 'border-primary bg-primary/5 ring-primary/20 ring-2' : ''}`}
+      onDragOver={(event) => {
+        if (canDrop) event.preventDefault()
+      }}
       onDrop={(event) => onDrop(event, column)}
     >
       <header className="mb-3 flex items-center justify-between gap-3">
@@ -413,6 +423,7 @@ function CaseColumn({
             nextAction={caseNextAction(tasks, item.id)?.titulo}
             lastMovement={caseLastMovement(item, activities)}
             moving={moving}
+            dragging={draggedId === item.id}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
             onAdvance={onAdvance}
@@ -452,6 +463,7 @@ function CaseCard({
   nextAction,
   lastMovement,
   moving,
+  dragging,
   onDragStart,
   onDragEnd,
   onAdvance,
@@ -463,6 +475,7 @@ function CaseCard({
   nextAction: string | undefined
   lastMovement: string
   moving: boolean
+  dragging: boolean
   onDragStart: (id: string) => void
   onDragEnd: () => void
   onAdvance: (item: ExpedientePersistido) => Promise<void>
@@ -474,29 +487,22 @@ function CaseCard({
     <Card
       draggable={!moving}
       onDragStart={(event) => {
-        if (!(event.target as HTMLElement).closest('[data-drag-handle]')) {
-          event.preventDefault()
-          return
-        }
+        event.dataTransfer.effectAllowed = 'move'
         event.dataTransfer.setData('text/plain', item.id)
+        onDragStart(item.id)
       }}
-      className="bg-card hover:border-primary/40 overflow-hidden py-0 shadow-sm transition-colors"
+      onDragEnd={onDragEnd}
+      className={`bg-card hover:border-primary/40 overflow-hidden py-0 shadow-sm transition-colors ${moving ? '' : 'cursor-grab active:cursor-grabbing'} ${dragging ? 'opacity-50' : ''}`}
     >
       <CardContent className="space-y-2.5 px-3 pt-2.5 pb-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground bg-muted/60 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold">
             <button
               type="button"
-              data-drag-handle="true"
               draggable={!moving}
               aria-label={`Mover ${item.referencia}`}
               title="Arrastrar para mover"
               className="text-muted-foreground hover:bg-muted hover:text-foreground cursor-grab rounded p-0.5 active:cursor-grabbing"
-              onDragStart={(event) => {
-                event.dataTransfer.setData('text/plain', item.id)
-                onDragStart(item.id)
-              }}
-              onDragEnd={onDragEnd}
             >
               <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

@@ -233,8 +233,8 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
 
   return (
     <div className="space-y-4">
-      <header className="border-b pb-4">
-        <h1 className="text-2xl font-semibold">{info.title}</h1>
+      <header>
+        <h1 className="text-base font-semibold">{info.title}</h1>
         <p className="text-muted-foreground mt-1 text-sm">{info.description}</p>
         <p className="text-muted-foreground mt-1 text-xs">
           Los datos se guardan en la base de datos del despacho y se comparten con sus miembros
@@ -302,7 +302,7 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
           </div>
           <Card>
             <CardContent className="overflow-x-auto p-0">
-              <table className="w-full min-w-180 text-sm">
+              <table className="stack-table w-full text-sm sm:min-w-180">
                 <thead className="bg-muted/50 text-left text-xs">
                   <tr>
                     <th className="p-3">Código</th>
@@ -322,17 +322,25 @@ export function QuoteCatalogAdmin({ kind }: { kind: QuoteCatalogKind }) {
                     )
                     .map((item) => (
                       <tr key={item.id} className="border-t">
-                        <td className="p-3 font-mono text-xs">{item.code}</td>
-                        <td className="p-3">
+                        <td data-label="Código" className="p-3 font-mono text-xs">
+                          {item.code}
+                        </td>
+                        <td data-cell="main" className="p-3">
                           <p className="font-medium">{item.name}</p>
                           <p className="text-muted-foreground line-clamp-1 text-xs">
                             {item.description}
                           </p>
                         </td>
-                        <td className="p-3">{item.family}</td>
-                        <td className="p-3 text-right">{euroFormat(item.priceCents)}</td>
-                        <td className="p-3">{item.active ? 'Activo' : 'Inactivo'}</td>
-                        <td className="p-3">
+                        <td data-label="Familia" className="p-3">
+                          {item.family}
+                        </td>
+                        <td data-label="Precio" className="p-3 text-right">
+                          {euroFormat(item.priceCents)}
+                        </td>
+                        <td data-label="Estado" className="p-3">
+                          {item.active ? 'Activo' : 'Inactivo'}
+                        </td>
+                        <td data-cell="actions" className="p-3">
                           {canManage ? (
                             <div className="flex gap-2">
                               <Button

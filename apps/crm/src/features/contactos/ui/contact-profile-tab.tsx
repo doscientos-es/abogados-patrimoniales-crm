@@ -1,11 +1,13 @@
+import { Gauge, HeartHandshake, TriangleAlert, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { FIELD_BOX, FIELD_LABEL } from '@/components/ui/field-styles'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { SectionCard, SummaryValue } from '@/components/ui/section-card'
 import { Textarea } from '@/components/ui/textarea'
 import { useActualizarPerfilContacto, type ContactoPersistido } from '@/features/contactos'
 import {
@@ -19,6 +21,7 @@ import {
   type SatisfactionLevel,
 } from '@/features/contactos/application/contact-profile'
 import { SatisfactionMeter } from '@/features/contactos/ui/satisfaction-meter'
+import { cn } from '@/lib/utils'
 import type { MemberRole } from '@/shared/infrastructure/supabase'
 
 const INCIDENT_STATUSES: IncidentStatus[] = ['Abierta', 'En revisión', 'Resuelta', 'Cerrada']
@@ -125,28 +128,24 @@ export function ContactProfileTab({
   }
 
   return (
-    <section className="space-y-4" aria-label="Perfil del contacto">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Origen del contacto</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3">
-          <ProfileValue label="Origen" value={contact.origen} />
-          <ProfileValue label="Fecha de alta" value={contact.creado} />
-          <ProfileValue label="Referencia" value={contact.referencia ?? '—'} />
+    <section className="grid items-start gap-3 xl:grid-cols-2!" aria-label="Perfil del contacto">
+      <SectionCard icon={UserPlus} title="Origen del contacto" className="h-full">
+        <div className="grid gap-3 sm:grid-cols-2!">
+          <SummaryValue label="Origen" value={contact.origen} />
+          <SummaryValue label="Fecha de alta" value={contact.creado} />
+          <SummaryValue label="Referencia" value={contact.referencia ?? '—'} />
           {contact.recommendedById ? (
-            <ProfileValue label="Recomendado por" value="Contacto vinculado en Datos generales" />
+            <SummaryValue label="Recomendado por" value="Contacto vinculado en Datos generales" />
           ) : null}
-        </CardContent>
-      </Card>
+        </div>
+      </SectionCard>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Preferencias de atención</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
+      <SectionCard icon={HeartHandshake} title="Preferencias de atención" className="h-full">
+        <div className="space-y-2">
           <div className="w-full max-w-sm space-y-1.5">
-            <Label htmlFor="contact-attention">Categoría de atención</Label>
+            <Label htmlFor="contact-attention" className={FIELD_LABEL}>
+              Categoría de atención
+            </Label>
             <select
               id="contact-attention"
               value={attention}
@@ -154,7 +153,7 @@ export function ContactProfileTab({
               onChange={(event) =>
                 void saveAttention(event.target.value as ContactProfile['attention'])
               }
-              className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm disabled:opacity-60"
+              className={cn(FIELD_BOX, 'w-full px-1.5! disabled:opacity-60')}
             >
               {ATTENTION_CATEGORIES.map((item) => (
                 <option key={item} value={item}>
@@ -180,17 +179,14 @@ export function ContactProfileTab({
               Tu perfil puede consultar las preferencias, pero no modificarlas.
             </p>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </SectionCard>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Nivel de satisfacción</CardTitle>
-          <p className="text-muted-foreground text-sm">
-            Las valoraciones quedan guardadas con fecha y autor.
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <SectionCard icon={Gauge} title="Nivel de satisfacción" className="xl:col-span-2!">
+        <p className="text-muted-foreground -mt-2 mb-3 text-xs">
+          Las valoraciones quedan guardadas con fecha y autor.
+        </p>
+        <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-3 rounded-md border p-3">
             <SatisfactionMeter value={profile.satisfaction} />
             <span className="text-muted-foreground text-xs">
@@ -207,7 +203,7 @@ export function ContactProfileTab({
                 value={nextRating}
                 disabled={update.isPending}
                 onChange={(event) => setNextRating(event.target.value as SatisfactionLevel)}
-                className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+                className={cn(FIELD_BOX, 'px-1.5!')}
               >
                 {SATISFACTION_LEVELS.map((item) => (
                   <option key={item}>{item}</option>
@@ -218,9 +214,15 @@ export function ContactProfileTab({
                 onChange={(event) => setRatingNotes(event.target.value)}
                 placeholder="Observación de la valoración"
                 aria-label="Observación de la valoración"
+                className={FIELD_BOX}
                 disabled={update.isPending}
               />
-              <Button type="button" disabled={update.isPending} onClick={addRating}>
+              <Button
+                type="button"
+                className="h-8!"
+                disabled={update.isPending}
+                onClick={addRating}
+              >
                 Registrar valoración
               </Button>
             </div>
@@ -244,17 +246,18 @@ export function ContactProfileTab({
               <p className="text-muted-foreground p-3 text-sm">Sin valoraciones registradas.</p>
             )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </SectionCard>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Reclamaciones e incidencias</CardTitle>
-          <p className="text-muted-foreground text-sm">
-            Registro interno de incidencias y seguimiento de su resolución.
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <SectionCard
+        icon={TriangleAlert}
+        title="Reclamaciones e incidencias"
+        className="xl:col-span-2!"
+      >
+        <p className="text-muted-foreground -mt-2 mb-3 text-xs">
+          Registro interno de incidencias y seguimiento de su resolución.
+        </p>
+        <div className="space-y-3">
           {canManage ? (
             <div className="grid gap-3 sm:grid-cols-[240px_1fr_auto]">
               <select
@@ -262,7 +265,7 @@ export function ContactProfileTab({
                 value={incidentType}
                 disabled={update.isPending}
                 onChange={(event) => setIncidentType(event.target.value)}
-                className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+                className={cn(FIELD_BOX, 'px-1.5!')}
               >
                 {INCIDENT_TYPES.map((item) => (
                   <option key={item}>{item}</option>
@@ -273,10 +276,12 @@ export function ContactProfileTab({
                 onChange={(event) => setIncidentDescription(event.target.value)}
                 placeholder="Descripción de la incidencia"
                 aria-label="Descripción de la incidencia"
+                className={FIELD_BOX}
                 disabled={update.isPending}
               />
               <Button
                 type="button"
+                className="h-8!"
                 disabled={!incidentDescription.trim() || update.isPending}
                 onClick={addIncident}
               >
@@ -303,7 +308,7 @@ export function ContactProfileTab({
                       onChange={(event) =>
                         setIncident(incident.id, { status: event.target.value as IncidentStatus })
                       }
-                      className="border-input bg-background ml-auto h-8 rounded-md border px-2 text-xs"
+                      className={cn(FIELD_BOX, 'ml-auto px-1.5!')}
                     >
                       {INCIDENT_STATUSES.map((status) => (
                         <option key={status}>{status}</option>
@@ -314,10 +319,13 @@ export function ContactProfileTab({
                 <p className="text-sm">{incident.description}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor={`incident-resolution-${incident.id}`}>Resolución</Label>
+                    <Label htmlFor={`incident-resolution-${incident.id}`} className={FIELD_LABEL}>
+                      Resolución
+                    </Label>
                     <Textarea
                       id={`incident-resolution-${incident.id}`}
                       rows={2}
+                      className="bg-muted/30! text-[13px]!"
                       value={incident.resolution}
                       disabled={!canManage || update.isPending}
                       onChange={(event) =>
@@ -353,10 +361,13 @@ export function ContactProfileTab({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor={`incident-notes-${incident.id}`}>Observaciones</Label>
+                    <Label htmlFor={`incident-notes-${incident.id}`} className={FIELD_LABEL}>
+                      Observaciones
+                    </Label>
                     <Textarea
                       id={`incident-notes-${incident.id}`}
                       rows={2}
+                      className="bg-muted/30! text-[13px]!"
                       value={incident.observations}
                       disabled={!canManage || update.isPending}
                       onChange={(event) =>
@@ -397,18 +408,9 @@ export function ContactProfileTab({
           ) : (
             <p className="text-muted-foreground text-sm">Sin incidencias registradas.</p>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </SectionCard>
     </section>
-  )
-}
-
-function ProfileValue({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-muted-foreground text-xs">{label}</p>
-      <p className="mt-1 text-sm">{value || '—'}</p>
-    </div>
   )
 }
 

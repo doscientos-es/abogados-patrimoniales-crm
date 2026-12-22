@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   refetch: vi.fn(),
   history: vi.fn(),
   recent: vi.fn(),
+  unread: vi.fn(),
 }))
 
 vi.mock('@/features/auth', () => ({
@@ -14,7 +15,7 @@ vi.mock('@/features/auth', () => ({
 }))
 vi.mock('@/features/tareas', () => ({
   useNotificacionesTareas: (userId: string, open: boolean) => mocks.recent(userId, open),
-  useNotificacionesSinLeer: () => ({ data: 12 }),
+  useNotificacionesSinLeer: () => ({ data: mocks.unread() }),
   useHistorialNotificaciones: (userId: string, unreadOnly: boolean) =>
     mocks.history(userId, unreadOnly),
   useMarcarNotificacionesLeidas: () => ({ mutate: mocks.markRead, isPending: false }),
@@ -40,6 +41,7 @@ const notification = (id: number, read = false) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.unread.mockReturnValue(12)
   mocks.recent.mockReturnValue({ data: Array.from({ length: 5 }, (_, i) => notification(i + 1)) })
   mocks.history.mockImplementation((_userId, unreadOnly) => ({
     data: { pages: [[notification(1), ...(unreadOnly ? [] : [notification(2, true)])]] },
@@ -63,6 +65,21 @@ it('muestra los avisos recientes, el total sin leer y un enlace al historial', a
   expect(link.getAttribute('href')).toBe('/notificaciones')
   fireEvent.click(link)
   expect(onNavigate).toHaveBeenCalledOnce()
+})
+
+it('marca todo como leído desde el menú solo cuando queda algo sin leer', async () => {
+  const { unmount } = render(<TaskNotificationsBell />)
+  fireEvent.click(screen.getByRole('button', { name: 'Avisos (12 sin leer)' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Marcar todo como leído' }))
+  expect(mocks.markRead).toHaveBeenCalledWith(null, expect.any(Object))
+  unmount()
+
+  mocks.unread.mockReturnValue(0)
+  mocks.recent.mockReturnValue({ data: [] })
+  render(<TaskNotificationsBell />)
+  fireEvent.click(screen.getByRole('button', { name: 'Avisos' }))
+  expect(await screen.findByText('No tienes avisos.')).toBeTruthy()
+  expect(screen.queryByRole('menuitem', { name: 'Marcar todo como leído' })).toBeNull()
 })
 
 it('filtra el historial completo, abre tareas y permite cargar más o marcar todo', () => {

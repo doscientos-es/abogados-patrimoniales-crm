@@ -190,6 +190,7 @@ function AuthenticatedRoot() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const isMobile = useIsMobile()
+  const mainRef = useRef<HTMLElement>(null)
   const mobileTriggerRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -213,6 +214,8 @@ function AuthenticatedRoot() {
     setMobileOpen(false)
     mobileTriggerRef.current?.focus()
   }
+  // Si ya se está en Inicio el enlace no navega: al menos vuelve arriba.
+  const scrollToTop = () => mainRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' })
   const openSearch = () => {
     if (isMobile && mobileOpen) closeMobile()
     setSearchOpen(true)
@@ -237,27 +240,49 @@ function AuthenticatedRoot() {
           onNavigate={() => {
             if (isMobile) closeMobile()
           }}
+          onLogoClick={scrollToTop}
           closeButtonRef={closeButtonRef}
         />
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <header className="border-border bg-card flex h-14 shrink-0 items-center gap-2 border-b px-5 sm:px-8 lg:px-12">
+          <header className="border-border bg-card flex h-14 shrink-0 items-center gap-2 border-b px-3 sm:px-8 lg:px-12">
             <Button
               ref={mobileTriggerRef}
               aria-label="Mostrar navegación"
               aria-controls="navegacion-principal"
               aria-expanded={mobileOpen}
-              className="app-mobile-header -ml-2 shrink-0"
+              className="app-mobile-header size-10! shrink-0 sm:-ml-2"
               size="icon"
               title="Mostrar navegación"
               variant="ghost"
               onClick={() => setMobileOpen(true)}
             >
-              <PanelLeft className="h-4 w-4" />
+              <PanelLeft className="size-5" />
             </Button>
-            <GlobalSearchTrigger variant="header" onOpen={openSearch} />
+            {/* En móvil el buscador ya está en la barra de abajo. */}
+            <div className="hidden min-w-0 flex-1 md:flex">
+              <GlobalSearchTrigger variant="header" onOpen={openSearch} />
+            </div>
+            <Link
+              to="/"
+              aria-label="LEX.EUS · Inicio"
+              onClick={scrollToTop}
+              className="focus-visible:ring-ring active:bg-muted ml-auto flex h-10 items-center gap-2 rounded-lg px-2 outline-none focus-visible:ring-2 md:hidden"
+            >
+              <span className="font-serif text-sm leading-tight font-semibold tracking-wide">
+                LEX.EUS
+              </span>
+              <img
+                src="/logo-lex.svg"
+                alt=""
+                className="size-7 shrink-0 object-contain dark:brightness-0 dark:invert"
+              />
+            </Link>
           </header>
           <NavigationProgress />
-          <main className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6 lg:px-12 lg:py-8">
+          <main
+            ref={mainRef}
+            className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6 lg:px-12 lg:py-8"
+          >
             {/* Required: nested routes render here. */}
             <Outlet />
           </main>

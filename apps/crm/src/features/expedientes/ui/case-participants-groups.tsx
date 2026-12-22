@@ -540,7 +540,7 @@ export function PersonDataDialog({
         {miembro ? (
           <p className="text-sm">Profesional del despacho.</p>
         ) : contacto ? (
-          <dl className="grid grid-cols-[9rem_1fr] gap-x-3 gap-y-1.5 text-sm">
+          <dl className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[9rem_minmax(0,1fr)]">
             {fields
               .filter(([, v]) => v)
               .map(([k, v]) => (

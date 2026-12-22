@@ -8,7 +8,6 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
-  AlertTriangle,
   ChevronRight,
   Clock,
   FileCheck,
@@ -22,7 +21,6 @@ import {
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useMiembrosDespacho, type OportunidadResumen } from '@/features/crm'
@@ -43,31 +41,35 @@ import {
 const PAGE_SIZE = 8
 
 const MOTIVO_STYLE: Record<MotivoAtencion, { icon: LucideIcon; tone: string; short: string }> = {
-  tarea_vencida: { icon: Clock, tone: 'bg-destructive/10 text-destructive', short: 'Vencida' },
-  espera_vencida: { icon: Hourglass, tone: 'bg-amber-100 text-amber-700', short: 'Espera vencida' },
+  tarea_vencida: { icon: Clock, tone: 'text-destructive', short: 'Vencida' },
+  espera_vencida: {
+    icon: Hourglass,
+    tone: 'text-amber-700 dark:text-amber-400',
+    short: 'Espera vencida',
+  },
   tarea_sin_responsable: {
     icon: UserX,
-    tone: 'bg-amber-100 text-amber-700',
+    tone: 'text-amber-700 dark:text-amber-400',
     short: 'Sin responsable',
   },
   sin_siguiente_accion: {
     icon: Route,
-    tone: 'bg-blue-100 text-blue-700',
+    tone: 'text-blue-700 dark:text-blue-400',
     short: 'Sin siguiente acción',
   },
   revision_presupuesto: {
     icon: FileCheck,
-    tone: 'bg-violet-100 text-violet-700',
+    tone: 'text-violet-700 dark:text-violet-400',
     short: 'Revisar presupuesto',
   },
   presupuesto_sin_seguimiento: {
     icon: Send,
-    tone: 'bg-violet-100 text-violet-700',
+    tone: 'text-violet-700 dark:text-violet-400',
     short: 'Presupuesto sin seguimiento',
   },
   documento_por_comprobar: {
     icon: FileSearch,
-    tone: 'bg-slate-100 text-slate-700',
+    tone: 'text-muted-foreground',
     short: 'Documento por comprobar',
   },
 }
@@ -193,7 +195,7 @@ function useDocumentosPorComprobar(firmId: string) {
 
 function Destino({ incidencia, children }: { incidencia: Incidencia; children: ReactNode }) {
   const className =
-    'hover:bg-muted/50 focus-visible:ring-ring group flex items-start gap-3 rounded-lg px-2 py-3 text-sm transition-colors outline-none focus-visible:ring-2 sm:px-3'
+    'hover:bg-secondary/80 focus-visible:ring-ring group flex items-start gap-3 rounded-lg px-2 py-3 text-sm transition-colors outline-none focus-visible:ring-2'
   const destination = incidencia.destino
   if (destination.tipo === 'tarea')
     return (
@@ -270,16 +272,18 @@ export function RequiresAttention({
       : 'Sin responsable'
 
   return (
-    <Card data-testid="requires-attention" className="border-border/70 gap-0 rounded-2xl shadow-sm">
-      <CardHeader className="flex! flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="bg-warning/15 text-warning-foreground flex size-9 shrink-0 items-center justify-center rounded-xl">
-            <AlertTriangle className="size-4" aria-hidden="true" />
-          </span>
-          <CardTitle className="text-base">Requiere atención</CardTitle>
-          <Badge variant={allIncidents.length ? 'default' : 'outline'} className="shrink-0">
-            {allIncidents.length} en total
-          </Badge>
+    <Card data-testid="requires-attention" className="gap-0! rounded-xl! border p-5! shadow-sm">
+      <CardHeader className="flex! flex-wrap items-start justify-between gap-x-4 gap-y-2 p-0!">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <CardTitle className="text-sm! tracking-wide! uppercase">Requiere atención</CardTitle>
+            <span className="text-muted-foreground shrink-0 text-xs">
+              {allIncidents.length} en total
+            </span>
+          </div>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Señales que conviene resolver primero.
+          </p>
         </div>
         <div aria-label="Filtros de incidencias" className="w-full sm:ml-auto! sm:w-auto!">
           <ResponsableFilter
@@ -289,7 +293,7 @@ export function RequiresAttention({
           />
         </div>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="mt-5 space-y-2 p-0!">
         {documents.isError ? (
           <p className="text-muted-foreground text-xs">
             No se pudo consultar la documentación pendiente de comprobar.
@@ -300,20 +304,20 @@ export function RequiresAttention({
             {allIncidents.length ? 'Nada con estos filtros.' : 'Todo en orden: no hay incidencias.'}
           </p>
         ) : (
-          <ul className="divide-border/70 divide-y">
+          <ul className="-mx-2 space-y-1">
             {visible.map((incident) => {
               const { icon: Icon, tone, short } = MOTIVO_STYLE[incident.motivo]
               return (
                 <li key={incident.id}>
                   <Destino incidencia={incident}>
                     <span
-                      className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${tone}`}
+                      className={`grid size-8 shrink-0 place-items-center ${tone}`}
                       aria-hidden="true"
                     >
                       <Icon className="size-4" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold break-words">
+                      <span className="block text-sm font-medium break-words">
                         {incident.titulo}
                       </span>
                       <span className="text-muted-foreground mt-1 block text-xs leading-relaxed break-words">

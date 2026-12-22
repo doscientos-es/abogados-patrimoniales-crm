@@ -72,7 +72,7 @@ export function PipelineBoard({
 
   return (
     <section aria-label="Pipeline de Leads" className="pb-4">
-      <BoardScroller columnSelector=".fase-columna" label="Leads">
+      <BoardScroller label="Leads">
         <p id="pipeline-drag-help" className="sr-only">
           Arrastra un Lead a una fase anterior o siguiente permitida. Usa la ficha del Lead para
           cerrarlo.
@@ -83,6 +83,8 @@ export function PipelineBoard({
             return (
               <Card
                 key={stage}
+                data-board-column={OPPORTUNITY_STAGE_LABELS[stage]}
+                data-board-count={items.length}
                 className={`fase-columna ${STAGE_COLOR_CLASS[stage]} h-full gap-0 rounded-xl border py-0 shadow-none transition-colors ${canMoveTo(stage) ? 'border-primary ring-primary/20 ring-2' : ''}`}
                 onDragOver={(event) => {
                   if (canMoveTo(stage)) event.preventDefault()

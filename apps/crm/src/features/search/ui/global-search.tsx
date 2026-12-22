@@ -230,7 +230,7 @@ export function GlobalSearchTrigger({
       <Button
         aria-label="Buscar en LEX"
         aria-haspopup="dialog"
-        className="text-muted-foreground hover:text-foreground border-border bg-muted/40 hover:bg-muted h-9 w-full max-w-sm min-w-0 justify-start gap-2 rounded-lg border px-3 font-normal"
+        className="text-muted-foreground hover:text-foreground border-border bg-muted/40 hover:bg-muted h-9 w-full max-w-sm min-w-0 shrink! justify-start gap-2 rounded-lg border px-3 font-normal"
         variant="ghost"
         onClick={onOpen}
       >

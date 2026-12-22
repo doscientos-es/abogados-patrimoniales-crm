@@ -54,7 +54,7 @@ function AlertasPage() {
         tareas vencidas. No incluye incidencias de Leads, documentos ni facturas; no sustituye el
         criterio del equipo.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="stat-strip grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile label="Alertas activas" value={allAlerts.length} />
         <StatTile label="Críticas" value={criticalCount} tono="riesgo" />
         <StatTile label="Expedientes afectados" value={affectedCases} />
@@ -81,45 +81,49 @@ function AlertasPage() {
         ))}
       </div>
       {alerts.length ? (
-        <div className="space-y-4">
+        <ul
+          className="bg-card divide-y rounded-xl border shadow-sm"
+          aria-label="Expedientes con alertas"
+        >
           {Array.from(new Set(alerts.map((item) => item.caseId))).map((caseId) => {
             const caseAlerts = alerts.filter((item) => item.caseId === caseId)
             const first = caseAlerts[0]
             if (!first) return null
             return (
-              <Card key={caseId}>
-                <CardContent className="space-y-3 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="font-semibold">{first.caseTitle}</h2>
-                      <p className="text-muted-foreground text-xs">{first.caseReference}</p>
-                    </div>
-                    <Link
-                      to="/expedientes/$id"
-                      params={{ id: caseId }}
-                      className="text-primary text-sm hover:underline"
-                    >
-                      Abrir expediente
-                    </Link>
-                  </div>
-                  <ul className="divide-y">
-                    {caseAlerts.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex flex-wrap items-center gap-2 py-2.5 text-sm"
+              <li
+                key={caseId}
+                className="group hover:bg-muted/50 relative grid gap-x-6 gap-y-2 px-4 py-3 transition-colors first:rounded-t-xl last:rounded-b-xl md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto] md:items-center"
+              >
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-semibold" title={first.caseTitle}>
+                    {first.caseTitle}
+                  </h2>
+                  <p className="text-muted-foreground text-xs">{first.caseReference}</p>
+                </div>
+                <ul className="min-w-0 space-y-1.5">
+                  {caseAlerts.map((item) => (
+                    <li key={item.id} className="flex items-start gap-2 text-sm">
+                      <Badge
+                        className="shrink-0"
+                        variant={item.level === 'critical' ? 'destructive' : 'secondary'}
                       >
-                        <Badge variant={item.level === 'critical' ? 'destructive' : 'secondary'}>
-                          {item.level === 'critical' ? 'Crítica' : 'Aviso'}
-                        </Badge>
-                        <span>{item.message}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
+                        {item.level === 'critical' ? 'Crítica' : 'Aviso'}
+                      </Badge>
+                      <span className="min-w-0 break-words">{item.message}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  to="/expedientes/$id"
+                  params={{ id: caseId }}
+                  className="text-primary focus-visible:after:ring-ring text-sm outline-none group-hover:underline after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2"
+                >
+                  Abrir expediente
+                </Link>
+              </li>
             )
           })}
-        </div>
+        </ul>
       ) : (
         <Card>
           <CardContent className="text-muted-foreground py-10 text-center text-sm">

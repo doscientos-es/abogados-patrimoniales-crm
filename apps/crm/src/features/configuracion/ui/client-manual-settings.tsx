@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { FIELD_LABEL } from '@/components/ui/field-styles'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getSupabaseBrowserClient, type ClientManualRow } from '@/shared/infrastructure/supabase'
@@ -157,7 +158,7 @@ function ManualView({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid items-start gap-3 lg:grid-cols-2">
       {canPublish ? (
         <Card>
           <CardHeader>
@@ -166,7 +167,9 @@ function ManualView({
           <CardContent>
             <form onSubmit={(event) => void submit(event)} className="space-y-3">
               <div>
-                <Label htmlFor={`${id}-pdf`}>Manual en PDF</Label>
+                <Label htmlFor={`${id}-pdf`} className={FIELD_LABEL}>
+                  Manual en PDF
+                </Label>
                 <Input
                   id={`${id}-pdf`}
                   type="file"
@@ -224,7 +227,9 @@ function ManualView({
         <CardContent className="space-y-3">
           {versions.length ? (
             <div className="space-y-1">
-              <Label htmlFor={`${id}-version`}>Versión</Label>
+              <Label htmlFor={`${id}-version`} className={FIELD_LABEL}>
+                Versión
+              </Label>
               <select
                 id={`${id}-version`}
                 value={selected ?? ''}

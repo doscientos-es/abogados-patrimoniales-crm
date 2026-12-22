@@ -8,6 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { MobileFilterSelect } from '@/components/ui/mobile-filter-select'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
 import { useMiembrosDespacho } from '@/features/crm'
 import {
@@ -158,7 +159,7 @@ function EjecucionesPage() {
           </Button>
         }
       />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="stat-strip grid gap-3 sm:grid-cols-3">
         <Metric label="Importe reclamado" value={money(claimed)} />
         <Metric label="Importe recuperado" value={money(recovered)} />
         <Metric label="Pendiente de recuperar" value={money(claimed - recovered)} />
@@ -253,7 +254,20 @@ function EjecucionesPage() {
           </CardContent>
         </Card>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2" aria-label="Filtrar ejecuciones">
+      <MobileFilterSelect
+        label="Modalidad"
+        value={filter}
+        options={[
+          ['judicial', 'Judiciales'],
+          ['extrajudicial', 'Extrajudiciales'],
+          ['all', 'Todas las modalidades'],
+        ]}
+        onChange={setFilter}
+      />
+      <div
+        className="flex flex-wrap items-center gap-2 max-sm:hidden!"
+        aria-label="Filtrar ejecuciones"
+      >
         <span className="text-muted-foreground text-sm">Modalidad</span>
         {(['judicial', 'extrajudicial', 'all'] as const).map((value) => (
           <Button
@@ -413,9 +427,9 @@ function EjecucionesPage() {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <Card>
-      <CardContent className="space-y-1 pt-4">
+      <CardContent className="stat-item space-y-1 pt-4">
         <p className="text-muted-foreground text-xs">{label}</p>
-        <p className="text-xl font-semibold tabular-nums">{value}</p>
+        <p className="stat-value text-xl font-semibold tabular-nums">{value}</p>
       </CardContent>
     </Card>
   )

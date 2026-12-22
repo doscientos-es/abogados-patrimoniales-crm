@@ -626,7 +626,7 @@ export function NuevoContactoPage({
                 <article
                   key={index}
                   className={cn(
-                    'relative w-full max-w-xs rounded-sm border p-4 text-sm shadow-md',
+                    'relative w-full max-w-xs wrap-anywhere rounded-sm border p-4 text-sm shadow-md',
                     note.critical
                       ? 'rotate-2 border-red-400 bg-red-100 pt-6 text-red-950 shadow-xl ring-2 ring-red-500/60'
                       : note.highlighted

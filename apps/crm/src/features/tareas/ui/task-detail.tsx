@@ -564,7 +564,7 @@ export function TaskDetail({
     'text-muted-foreground hover:bg-muted hover:text-foreground inline-flex size-9 items-center justify-center rounded-md transition-colors'
 
   return (
-    <Root className={embedded ? 'space-y-6' : 'mx-auto max-w-6xl space-y-6 p-6'}>
+    <Root className={embedded ? 'space-y-6' : 'mx-auto max-w-6xl space-y-6 sm:p-6'}>
       <header className="flex items-start justify-between gap-4 border-b pb-5">
         <div className="min-w-0 space-y-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -595,8 +595,11 @@ export function TaskDetail({
               </Badge>
             ) : null}
             {task.bloqueada ? (
-              <Badge variant="destructive" className="h-6 gap-1 px-2 text-[11px]">
-                <Lock className="h-3 w-3" aria-hidden="true" />
+              <Badge
+                variant="destructive"
+                className="h-auto! min-h-6 max-w-full shrink! justify-start! gap-1 rounded-xl! px-2 text-left text-[11px] whitespace-normal!"
+              >
+                <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
                 {blockingTask && taskById.get(blockingTask.predecessor_task_id)?.titulo
                   ? `Espera: ${taskById.get(blockingTask.predecessor_task_id)?.titulo}`
                   : 'Bloqueada por dependencia'}
@@ -1103,9 +1106,9 @@ export function TaskDetail({
               {task.subtareas.map((subtask) => (
                 <div
                   key={subtask.id}
-                  className="group hover:bg-muted/60 flex items-start gap-2 rounded-md px-2 py-1.5 text-sm transition-colors"
+                  className="group hover:bg-muted/60 flex items-start gap-2 rounded-md px-2 py-1.5 text-sm transition-colors max-sm:flex-wrap"
                 >
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 max-sm:basis-full">
                     <input
                       type="checkbox"
                       aria-label={subtask.texto}
@@ -1148,7 +1151,7 @@ export function TaskDetail({
                       variant="ghost"
                       size="sm"
                       aria-label={`Convertir en tarea: ${subtask.texto}`}
-                      className="text-muted-foreground h-6 shrink-0 px-2 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                      className="text-muted-foreground h-6 shrink-0 px-2 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-sm:ml-4 max-sm:h-8 max-sm:opacity-100 pointer-coarse:opacity-100"
                       onClick={() => setConvertingSubtask(subtask)}
                     >
                       Convertir en tarea

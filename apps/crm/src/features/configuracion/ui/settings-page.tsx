@@ -3,7 +3,8 @@ import { Link } from '@tanstack/react-router'
 import { SectionHeader } from '@/components/common'
 import { lexMcpOrigin } from '@/features/conexion-chatgpt'
 
-import { FirmSettings, type SettingsTab } from './firm-settings'
+import type { SettingsTab } from '../application/settings-tabs'
+import { FirmSettings } from './firm-settings'
 
 export function SettingsPage({
   activeTab,

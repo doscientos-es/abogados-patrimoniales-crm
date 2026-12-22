@@ -288,7 +288,7 @@ export function NuevaOportunidadPage() {
                 }}
                 selectedKey={selectedContactId || null}
               >
-                <ComboboxInput id="lead-contact" placeholder="Buscar contacto…" />
+                <ComboboxInput id="lead-contact" className="h-10!" placeholder="Buscar contacto…" />
                 <ComboboxContent>
                   <ComboboxList<ContactAutocompleteOption> emptyState="No hay coincidencias.">
                     {(contact) => <ContactOption contact={contact} query={contactSearch} />}
@@ -413,6 +413,7 @@ export function NuevaOportunidadPage() {
                 <Label htmlFor="lead-role">Rol en el Lead</Label>
                 <Input
                   id="lead-role"
+                  className="h-10!"
                   name="role"
                   list="lead-role-options"
                   maxLength={120}
@@ -434,7 +435,6 @@ export function NuevaOportunidadPage() {
                 name="situation"
                 label="¿Qué ha ocurrido?"
                 hint="Relato inicial del contacto, sin valoración jurídica."
-                rows={8}
               />
               <TextField name="request" label="¿Qué solicita al despacho?" />
               <TextField
@@ -630,6 +630,7 @@ function Field({
       <Label htmlFor={`lead-${name}`}>{label}</Label>
       <Input
         id={`lead-${name}`}
+        className="h-10!"
         name={name}
         onChange={onChange ? (event) => onChange(event.target.value) : undefined}
         {...rest}
@@ -638,17 +639,7 @@ function Field({
   )
 }
 
-function TextField({
-  name,
-  label,
-  hint,
-  rows = 3,
-}: {
-  name: string
-  label: string
-  hint?: string
-  rows?: number
-}) {
+function TextField({ name, label, hint }: { name: string; label: string; hint?: string }) {
   return (
     <div className="space-y-2">
       <div className="space-y-0.5">
@@ -657,7 +648,7 @@ function TextField({
         </Label>
         {hint ? <p className="text-muted-foreground text-sm">{hint}</p> : null}
       </div>
-      <Textarea id={`lead-${name}`} name={name} rows={rows} maxLength={20_000} />
+      <Textarea id={`lead-${name}`} name={name} rows={4} maxLength={20_000} />
     </div>
   )
 }
@@ -685,7 +676,7 @@ function BlockHeading({
 }
 
 const selectClassName =
-  'border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  'border-input bg-background h-10 w-full rounded-md border px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 function formText(form: FormData, key: string) {
   const value = form.get(key)
@@ -805,6 +796,7 @@ function DocumentList({
       <div className="flex gap-2">
         <Input
           aria-label="Nuevo documento"
+          className="h-10!"
           value={draft}
           maxLength={200}
           placeholder="Ej.: TESTAMENTO, ESCRITURA, CONTRATO DE ARRENDAMIENTO…"
@@ -819,7 +811,7 @@ function DocumentList({
             }
           }}
         />
-        <Button type="button" onClick={add}>
+        <Button type="button" className="h-10!" onClick={add}>
           <Plus className="size-4" /> Añadir
         </Button>
       </div>

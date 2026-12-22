@@ -25,7 +25,9 @@ export function migrationTarget(value) {
     url.pathname !== '/postgres' ||
     !url.password
   ) {
-    throw new Error('Use the PostgreSQL direct or Session pooler URL for Supabase project ' + projectRef)
+    throw new Error(
+      'Use the PostgreSQL direct or Session pooler URL for Supabase project ' + projectRef,
+    )
   }
 
   if (url.hash || [...url.searchParams.keys()].some((key) => key !== 'sslmode')) {
@@ -46,12 +48,25 @@ export function runMigrations(env, run = spawnSync) {
   const { SUPABASE_MIGRATION_DB_URL: _migrationUrl, ...cliEnv } = env
   const result = run(
     'npx',
-    ['--yes', 'supabase@' + cliVersion, 'db', 'push', '--remote=' + target, '--yes', '--skip-vault'],
+    [
+      '--yes',
+      'supabase@' + cliVersion,
+      'db',
+      'push',
+      '--remote=' + target,
+      '--yes',
+      '--skip-vault',
+    ],
     { env: cliEnv, encoding: 'utf8' },
   )
   if (result.status !== 0) {
     let details = [result.stdout, result.stderr].filter(Boolean).join('\n')
-    for (const secret of [target, env.SUPABASE_MIGRATION_DB_URL, url.password, decodeURIComponent(url.password)]) {
+    for (const secret of [
+      target,
+      env.SUPABASE_MIGRATION_DB_URL,
+      url.password,
+      decodeURIComponent(url.password),
+    ]) {
       if (secret) details = details.replaceAll(secret, '[redacted]')
     }
     const message = 'Supabase migrations failed. The deployment has been stopped.'

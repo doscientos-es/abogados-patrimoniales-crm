@@ -106,7 +106,7 @@ export function ExtraWorkBlock({
         </Button>
       </CardHeader>
       <CardContent className="space-y-3 pt-0">
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="stat-strip grid gap-2 sm:grid-cols-3">
           <MiniMetric label="Total devengado" value={eur(totals.devengado)} />
           <MiniMetric
             label="Pendiente de facturar"

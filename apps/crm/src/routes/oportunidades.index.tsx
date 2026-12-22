@@ -77,7 +77,7 @@ function NuevaOportunidadBoton() {
       search={{}}
       className={cn(
         buttonVariants({ size: 'lg' }),
-        'h-10 gap-2 rounded-lg px-4 text-[15px] shadow-sm',
+        'h-10 gap-2 rounded-lg px-4 text-[15px] shadow-sm max-sm:flex-1',
       )}
     >
       <Plus className="size-4.5" /> Nuevo Lead
@@ -255,7 +255,7 @@ function LeadsPersistidos({
           </>
         }
       />
-      <div className="border-border/80 mb-5 space-y-2 border-b pb-4">
+      <div className="border-border/80 mb-4 space-y-2 border-b pb-3 sm:mb-5 sm:pb-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:items-center">
           <label htmlFor="lead-search" className="relative min-w-0">
             <span className="sr-only">Buscar Leads</span>
@@ -273,14 +273,14 @@ function LeadsPersistidos({
           </label>
           <PopoverTrigger>
             <Button
-              className="border-border/80 bg-background hover:bg-muted/60 h-10 gap-2 rounded-lg px-4 text-sm font-normal shadow-none"
+              className="border-border/80 bg-background hover:bg-muted/60 relative h-10 gap-2 rounded-lg px-4 text-sm font-normal shadow-none max-sm:w-10 max-sm:px-0!"
               size="lg"
               variant="outline"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              Filtros
+              <span className="max-sm:sr-only">Filtros</span>
               {activeFilters.length ? (
-                <span className="bg-primary text-primary-foreground flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums">
+                <span className="bg-primary text-primary-foreground flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums max-sm:absolute max-sm:-top-1.5 max-sm:-right-1.5">
                   {activeFilters.length}
                 </span>
               ) : null}
@@ -386,8 +386,10 @@ function LeadsPersistidos({
         <div className="flex flex-wrap items-center gap-1.5">
           <p className="text-muted-foreground text-xs">
             {filtradas.length} {filtradas.length === 1 ? 'Lead' : 'Leads'}
-            {' en la vista actual, incluidos aceptados y perdidos si coinciden con los filtros'}
-            {modo === 'kanban' ? ' · Arrastra las tarjetas para cambiar de fase' : ''}
+            <span className="max-sm:hidden">
+              {' en la vista actual, incluidos aceptados y perdidos si coinciden con los filtros'}
+              {modo === 'kanban' ? ' · Arrastra las tarjetas para cambiar de fase' : ''}
+            </span>
           </p>
           {activeFilters.length ? (
             <>
@@ -429,7 +431,7 @@ function LeadsPersistidos({
       ) : (
         <Card className="border-border/60 py-0 shadow-none">
           <CardContent className="overflow-x-auto p-0">
-            <Table className="min-w-[900px]">
+            <Table className="stack-table sm:min-w-[900px]">
               <TableHeader>
                 <TableRow className="bg-muted/20 hover:bg-muted/20">
                   <TableHead>Código</TableHead>
@@ -455,13 +457,16 @@ function LeadsPersistidos({
                 ) : null}
                 {filtradas.map((oportunidad) => (
                   <TableRow key={oportunidad.id}>
-                    <TableCell className="text-muted-foreground font-mono text-xs">
+                    <TableCell
+                      data-label="Código"
+                      className="text-muted-foreground font-mono text-xs"
+                    >
                       {oportunidad.referencia}
                     </TableCell>
-                    <TableCell className="font-medium">
+                    <TableCell data-label="Contacto" className="font-medium">
                       {contactosPorId.get(oportunidad.contactoId) ?? 'Contacto eliminado'}
                     </TableCell>
-                    <TableCell className="max-w-[360px] truncate">
+                    <TableCell data-cell="main" className="truncate sm:max-w-[360px]">
                       <Link
                         to="/oportunidades/$id"
                         params={{ id: oportunidad.id }}
@@ -470,23 +475,26 @@ function LeadsPersistidos({
                         {oportunidad.titulo}
                       </Link>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Fase">
                       <span
                         className={`fase-chip ${STAGE_COLOR_CLASS[oportunidad.fase]} inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium`}
                       >
                         {NOMBRES_FASE[oportunidad.fase] ?? oportunidad.fase}
                       </span>
                     </TableCell>
-                    <TableCell className="text-muted-foreground text-xs">
+                    <TableCell data-cell="extra" className="text-muted-foreground text-xs">
                       {oportunidad.subestadoMostrado ?? oportunidad.subestado}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell data-cell="extra" className="text-muted-foreground">
                       {oportunidad.origen || '—'}
                     </TableCell>
-                    <TableCell className="text-muted-foreground tabular-nums">
+                    <TableCell
+                      data-label="Actualizado"
+                      className="text-muted-foreground tabular-nums"
+                    >
                       {new Intl.DateTimeFormat('es-ES').format(new Date(oportunidad.actualizada))}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-cell="actions">
                       <div className="flex justify-end gap-1.5">
                         <Link
                           to="/oportunidades/$id"

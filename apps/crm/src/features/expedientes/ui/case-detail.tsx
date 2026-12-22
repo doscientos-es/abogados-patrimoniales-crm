@@ -76,6 +76,7 @@ import {
   needsDeadlineValidation,
 } from '@/features/tareas/application/task-visibility'
 import { REMINDER_PREFIX, RemindAssigneeDialog } from '@/features/tareas/ui/task-detail'
+import { cn } from '@/lib/utils'
 import type { CaseCommunicationRow, CaseDocumentRow, Json } from '@/shared/infrastructure/supabase'
 import { NoteAuthor } from '@/shared/ui/note-author'
 
@@ -551,7 +552,7 @@ function CaseNotes({
             return (
               <article
                 key={note.id}
-                className={`nota-tono-expediente w-full max-w-sm rounded-sm border px-3 py-2.5 shadow-md ${
+                className={`nota-tono-expediente w-full max-w-sm rounded-sm border px-3 py-2.5 wrap-anywhere shadow-md ${
                   note.critical
                     ? 'nota-sticker nota-sticker-critica'
                     : note.highlighted
@@ -1830,8 +1831,8 @@ function ActivityCard({
 }) {
   const milestone = activity.relevancia === 'milestone'
   return (
-    <Card className={milestone ? 'border-l-4 border-amber-500/60' : undefined}>
-      <CardContent className="space-y-2 py-4">
+    <Card className={cn('py-3 shadow-none', milestone && 'border-l-4 border-amber-500/60')}>
+      <CardContent className="space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Badge
             variant="secondary"
@@ -1885,7 +1886,7 @@ function EconomicSection({
       title="Situación económica"
       subtitle="Facturas, trabajos extras y gastos adelantados de este expediente."
     >
-      <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="stat-strip grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <Metric label="Facturado" amount={money(total, invoices[0]?.moneda ?? 'EUR')} />
         <Metric label="Cobrado" amount={money(collected, invoices[0]?.moneda ?? 'EUR')} />
         <Metric label="Pendiente de cobro" amount={money(pending, invoices[0]?.moneda ?? 'EUR')} />
@@ -1953,9 +1954,9 @@ function EconomicSection({
 function Metric({ label, amount }: { label: string; amount: string }) {
   return (
     <Card>
-      <CardContent className="py-4">
+      <CardContent className="stat-item py-4">
         <p className="text-muted-foreground text-xs">{label}</p>
-        <p className="mt-1 text-xl font-semibold tabular-nums">{amount}</p>
+        <p className="stat-value mt-1 text-xl font-semibold tabular-nums">{amount}</p>
       </CardContent>
     </Card>
   )

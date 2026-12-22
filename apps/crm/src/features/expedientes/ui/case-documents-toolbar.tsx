@@ -9,7 +9,7 @@ import {
 } from '../application/case-documents-list'
 
 const selectClass =
-  'border-input bg-background h-9 rounded-md border px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  'border-input bg-background h-9 rounded-md border px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:w-full max-sm:min-w-0'
 
 export type DocumentFilters = {
   query: string
@@ -31,15 +31,15 @@ export function CaseDocumentsToolbar({
   folders: FolderNode[]
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="relative min-w-56 flex-1">
+    <div className="flex flex-wrap items-center gap-2 max-sm:grid! max-sm:grid-cols-2">
+      <div className="relative min-w-0 flex-1 max-sm:col-span-2 sm:min-w-56">
         <Search
           className="text-muted-foreground absolute top-2.5 left-2.5 size-4"
           aria-hidden="true"
         />
         <Input
           aria-label="Buscar documentos"
-          className="pl-8"
+          className="pl-8!"
           placeholder="Buscar por nombre o categoría…"
           value={filters.query}
           onChange={(event) => onChange({ query: event.target.value })}

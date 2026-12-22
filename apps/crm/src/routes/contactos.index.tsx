@@ -269,8 +269,8 @@ function ContactosPage() {
           </button>
         </div>
         <div className="space-y-2 py-4">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_12rem] sm:items-center">
-            <label htmlFor="contact-search" className="relative col-span-2 min-w-0 sm:col-span-1">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_12rem] sm:items-center">
+            <label htmlFor="contact-search" className="relative min-w-0">
               <span className="sr-only">Buscar contactos</span>
               <Search
                 className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 z-10 h-4 w-4 -translate-y-1/2"
@@ -290,14 +290,14 @@ function ContactosPage() {
             <div className="min-w-0">
               <PopoverTrigger>
                 <Button
-                  className="border-border/80 bg-background hover:bg-muted/60 h-9 w-full px-3 font-normal shadow-none sm:w-auto"
+                  className="border-border/80 bg-background hover:bg-muted/60 relative h-9 px-3 font-normal shadow-none max-sm:w-9 max-sm:px-0!"
                   size="sm"
                   variant="outline"
                 >
                   <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                  Filtros
+                  <span className="max-sm:sr-only">Filtros</span>
                   {activeFilterCount ? (
-                    <span className="bg-primary text-primary-foreground flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums">
+                    <span className="bg-primary text-primary-foreground flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums max-sm:absolute max-sm:-top-1.5 max-sm:-right-1.5">
                       {activeFilterCount}
                     </span>
                   ) : null}
@@ -419,7 +419,7 @@ function ContactosPage() {
                 </PopoverContent>
               </PopoverTrigger>
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 max-sm:col-span-2">
               <ContactFilter
                 label="Ordenar contactos"
                 value={sortBy}
@@ -466,7 +466,7 @@ function ContactosPage() {
           </div>
         </div>
         <div className="border-border/60 bg-card overflow-hidden rounded-xl border">
-          <Table>
+          <Table className="stack-table">
             <TableHeader>
               <TableRow className="bg-muted/20 hover:bg-muted/20">
                 {columns.isVisible('reference') ? (
@@ -583,7 +583,7 @@ function ContactosPage() {
               {(contacts.data?.contacts ?? []).map((contact) => (
                 <TableRow key={contact.id} className="contact-table-row h-16">
                   {columns.isVisible('reference') ? (
-                    <TableCell className="pl-3">
+                    <TableCell data-label="Referencia" className="pl-3">
                       {contact.referencia ? (
                         <button
                           type="button"
@@ -600,7 +600,7 @@ function ContactosPage() {
                       )}
                     </TableCell>
                   ) : null}
-                  <TableCell>
+                  <TableCell data-cell="main">
                     <Link
                       to="/contactos/$id"
                       params={{ id: contact.id }}
@@ -618,51 +618,59 @@ function ContactosPage() {
                     </Link>
                   </TableCell>
                   {columns.isVisible('relationship') ? (
-                    <TableCell>
+                    <TableCell data-label="Relación">
                       <RelationshipBadge value={contact.relacion} />
                     </TableCell>
                   ) : null}
                   {columns.isVisible('nature') ? (
-                    <TableCell className="text-muted-foreground text-xs">
+                    <TableCell data-label="Naturaleza" className="text-muted-foreground text-xs">
                       {contact.tipoPersona}
                     </TableCell>
                   ) : null}
                   {columns.isVisible('primaryContact') ? (
-                    <TableCell>
-                      <p className="max-w-40 truncate text-xs">{primaryContact(contact)}</p>
-                      {contact.cargoContacto ? (
-                        <p className="text-muted-foreground max-w-40 truncate text-xs">
-                          {contact.cargoContacto}
-                        </p>
-                      ) : null}
+                    <TableCell data-label="Contacto principal">
+                      <div className="min-w-0">
+                        <p className="max-w-40 truncate text-xs">{primaryContact(contact)}</p>
+                        {contact.cargoContacto ? (
+                          <p className="text-muted-foreground max-w-40 truncate text-xs">
+                            {contact.cargoContacto}
+                          </p>
+                        ) : null}
+                      </div>
                     </TableCell>
                   ) : null}
                   {columns.isVisible('source') ? (
-                    <TableCell className="text-muted-foreground text-xs">
+                    <TableCell data-label="Origen" className="text-muted-foreground text-xs">
                       {contact.origen || '—'}
                     </TableCell>
                   ) : null}
                   {columns.isVisible('satisfaction') ? (
-                    <TableCell>
+                    <TableCell data-label="Satisfacción">
                       <SatisfactionMeter value={contact.profile.satisfaction} showLabel={false} />
                     </TableCell>
                   ) : null}
                   {columns.isVisible('documents') ? (
-                    <TableCell>
+                    <TableCell data-label="Documentación">
                       <MissingData label="Sin datos" />
                     </TableCell>
                   ) : null}
                   {columns.isVisible('status') ? (
-                    <TableCell>
+                    <TableCell data-label="Estado">
                       <ContactStatus value={contact.estado} />
                     </TableCell>
                   ) : null}
                   {columns.isVisible('modified') ? (
-                    <TableCell className="text-muted-foreground text-xs tabular-nums">
+                    <TableCell
+                      data-label="Modificado"
+                      className="text-muted-foreground text-xs tabular-nums"
+                    >
                       {contact.modificado}
                     </TableCell>
                   ) : null}
-                  <TableCell className="contact-table-actions border-border/60 sticky right-0 z-10 border-l px-2">
+                  <TableCell
+                    data-cell="corner"
+                    className="contact-table-actions border-border/60 sticky right-0 z-10 border-l px-2"
+                  >
                     <div className="flex justify-end">
                       <DropdownMenu
                         trigger={

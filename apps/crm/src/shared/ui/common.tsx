@@ -56,7 +56,7 @@ export function SectionHeader({
   logo?: boolean
 }) {
   return (
-    <div className="mb-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+    <div className="mb-4 grid gap-3 sm:mb-5 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
       <div className="min-w-0">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {logo ? (
@@ -114,7 +114,7 @@ export function StatTile({
   return (
     <div
       className={cn(
-        'border-border/60 bg-card rounded-lg border',
+        'stat-item border-border/60 bg-card rounded-lg border',
         compact
           ? cn(
               'flex min-h-20 items-center justify-between gap-3 border-l-2 px-3.5 py-3',
@@ -125,12 +125,12 @@ export function StatTile({
     >
       <div className="min-w-0">
         <p className="text-muted-foreground text-sm font-medium">{label}</p>
-        {hint ? <p className="text-muted-foreground mt-1 text-xs">{hint}</p> : null}
+        {hint ? <p className="text-muted-foreground stat-note mt-1 text-xs">{hint}</p> : null}
       </div>
       <p
         className={cn(
           compact ? 'shrink-0 text-right text-xl sm:text-2xl' : 'mt-1.5 text-2xl',
-          'font-serif font-semibold tabular-nums',
+          'stat-value font-serif font-semibold tabular-nums',
           statTono[tono],
         )}
       >

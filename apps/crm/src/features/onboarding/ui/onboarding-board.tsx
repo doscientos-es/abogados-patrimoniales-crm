@@ -1,10 +1,11 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type DragEvent } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { BoardScroller } from '@/shared/ui/board-scroller'
 
 import type { OnboardingPersistido } from '../application/onboarding-types'
 import {
@@ -20,6 +21,12 @@ type TarjetaTablero = {
   cliente: string
   responsable: string | undefined
   resumen: ReturnType<typeof resumenOnboarding>
+}
+
+/** Hito al que puede arrastrarse una tarjeta: solo el siguiente del tablero. */
+function siguienteHito(columna: ColumnaOnboarding): ColumnaOnboarding | undefined {
+  const index = (HITOS_TABLERO as readonly ColumnaOnboarding[]).indexOf(columna)
+  return index >= 0 ? HITOS_TABLERO[index + 1] : undefined
 }
 
 const ESTADO_LABEL: Record<EstadoHitoTablero, string> = {
@@ -42,6 +49,18 @@ export function OnboardingBoard({
   onCreateRequest?: (() => void) | undefined
 }) {
   const [mostrarHistorico, setMostrarHistorico] = useState(false)
+  const [arrastrada, setArrastrada] = useState<TarjetaTablero | null>(null)
+  const navigate = useNavigate()
+  const destino = arrastrada ? siguienteHito(arrastrada.resumen.columna) : undefined
+  // Los hitos se completan registrando su dato (proforma, pago, RECIBÍ…), así que al
+  // soltar la tarjeta en el siguiente se abre el onboarding para completar ese paso.
+  const soltar = (event: DragEvent<HTMLElement>, columna: ColumnaOnboarding) => {
+    event.preventDefault()
+    const tarjeta = arrastrada
+    setArrastrada(null)
+    if (tarjeta && columna === destino)
+      void navigate({ to: '/onboarding', search: { abrir: tarjeta.item.id } })
+  }
   const porColumna = new Map<ColumnaOnboarding, TarjetaTablero[]>()
   for (const tarjeta of tarjetas) {
     const { columna } = tarjeta.resumen
@@ -57,17 +76,27 @@ export function OnboardingBoard({
         aria-label="Kanban de Onboarding"
         className="rounded-md xl:flex xl:flex-1 xl:flex-col"
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:flex-1 xl:grid-cols-5">
-          {HITOS_TABLERO.map((columna) => (
-            <ColumnaTablero
-              key={columna}
-              columna={columna}
-              tarjetas={porColumna.get(columna) ?? []}
-              loading={loading}
-              onCreateRequest={onCreateRequest}
-            />
-          ))}
-        </div>
+        <p id="onboarding-drag-help" className="sr-only">
+          Arrastra un onboarding al siguiente hito para abrirlo y completar ese paso.
+        </p>
+        <BoardScroller label="Onboarding" mobileOnly>
+          <div className="grid gap-3 max-sm:w-max max-sm:auto-cols-72 max-sm:grid-flow-col sm:grid-cols-2 lg:grid-cols-3 xl:flex-1 xl:grid-cols-5">
+            {HITOS_TABLERO.map((columna) => (
+              <ColumnaTablero
+                key={columna}
+                columna={columna}
+                tarjetas={porColumna.get(columna) ?? []}
+                loading={loading}
+                onCreateRequest={onCreateRequest}
+                arrastrandoId={arrastrada?.item.id}
+                puedeSoltar={columna === destino}
+                onDrop={soltar}
+                onDragStart={setArrastrada}
+                onDragEnd={() => setArrastrada(null)}
+              />
+            ))}
+          </div>
+        </BoardScroller>
       </section>
       {showCompleted && historico.length ? (
         <section className="mt-4 rounded-lg border" aria-label="Histórico de onboarding">
@@ -98,15 +127,37 @@ function ColumnaTablero({
   tarjetas,
   loading,
   onCreateRequest,
+  arrastrandoId,
+  puedeSoltar,
+  onDrop,
+  onDragStart,
+  onDragEnd,
 }: {
   columna: ColumnaOnboarding
   tarjetas: TarjetaTablero[]
   loading: boolean
   onCreateRequest?: (() => void) | undefined
+  arrastrandoId: string | undefined
+  puedeSoltar: boolean
+  onDrop: (event: DragEvent<HTMLElement>, columna: ColumnaOnboarding) => void
+  onDragStart: (tarjeta: TarjetaTablero) => void
+  onDragEnd: () => void
 }) {
   const nombre = COLUMNA_ONBOARDING_LABEL[columna]
   return (
-    <section aria-label={nombre} className="bg-muted/40 min-w-0 rounded-lg border">
+    <section
+      aria-label={nombre}
+      data-board-column={nombre}
+      data-board-count={tarjetas.length}
+      className={cn(
+        'bg-muted/40 min-w-0 rounded-lg border transition-colors',
+        puedeSoltar && 'border-primary bg-primary/5 ring-primary/20 ring-2',
+      )}
+      onDragOver={(event) => {
+        if (puedeSoltar) event.preventDefault()
+      }}
+      onDrop={(event) => onDrop(event, columna)}
+    >
       <header className="flex items-center justify-between gap-2 border-b px-3 py-2.5">
         <h2 className="text-sm font-semibold">{nombre}</h2>
         {tarjetas.length ? <Badge variant="secondary">{tarjetas.length}</Badge> : null}
@@ -116,7 +167,7 @@ function ColumnaTablero({
           <div aria-hidden="true" className="bg-card h-24 animate-pulse rounded-md border" />
         ) : null}
         {!loading && !tarjetas.length ? (
-          onCreateRequest ? (
+          onCreateRequest && !arrastrandoId ? (
             <button
               type="button"
               aria-label="Iniciar onboarding"
@@ -137,7 +188,13 @@ function ColumnaTablero({
           )
         ) : null}
         {tarjetas.map((tarjeta) => (
-          <TarjetaCompacta key={tarjeta.item.id} tarjeta={tarjeta} />
+          <TarjetaCompacta
+            key={tarjeta.item.id}
+            tarjeta={tarjeta}
+            arrastrando={arrastrandoId === tarjeta.item.id}
+            onDragStart={onDragStart}
+            onDragEnd={onDragEnd}
+          />
         ))}
       </div>
     </section>
@@ -145,14 +202,38 @@ function ColumnaTablero({
 }
 
 function TarjetaCompacta({
-  tarjeta: { item, cliente, responsable, resumen },
+  tarjeta,
+  arrastrando = false,
+  onDragStart,
+  onDragEnd,
 }: {
   tarjeta: TarjetaTablero
+  arrastrando?: boolean
+  onDragStart?: ((tarjeta: TarjetaTablero) => void) | undefined
+  onDragEnd?: (() => void) | undefined
 }) {
+  const { item, cliente, responsable, resumen } = tarjeta
+  const arrastrable = Boolean(onDragStart && siguienteHito(resumen.columna))
   return (
     <article
       aria-label={item.referencia}
-      className="bg-card space-y-2 rounded-md border px-3 py-2.5"
+      aria-describedby={arrastrable ? 'onboarding-drag-help' : undefined}
+      draggable={arrastrable}
+      onDragStart={
+        arrastrable
+          ? (event) => {
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('text/plain', item.id)
+              onDragStart?.(tarjeta)
+            }
+          : undefined
+      }
+      onDragEnd={onDragEnd}
+      className={cn(
+        'bg-card hover:border-primary/40 space-y-2 rounded-md border px-3 py-2.5 transition-colors',
+        arrastrable && 'cursor-grab active:cursor-grabbing',
+        arrastrando && 'opacity-50',
+      )}
     >
       <div>
         <p className="text-muted-foreground text-xs">

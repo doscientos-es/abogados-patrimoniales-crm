@@ -42,7 +42,7 @@ const openTask = (status: string) => !['Completada', 'Cancelada'].includes(statu
 const PENDING_INVOICE_STATUSES = ['draft', 'cancelled', 'paid']
 const UPCOMING_WINDOW_MS = 14 * 86_400_000
 const ROW_CLASS =
-  'hover:bg-muted/50 focus-visible:ring-ring flex min-w-0 items-center gap-3 rounded-md px-2 py-2.5 transition-colors outline-none focus-visible:ring-2'
+  'hover:bg-secondary/80 focus-visible:ring-ring flex min-w-0 items-center gap-3 rounded-lg px-2 py-2.5 transition-colors outline-none focus-visible:ring-2'
 type DashboardRoute = '/tareas' | '/oportunidades' | '/expedientes' | '/facturacion' | '/onboarding'
 
 type DashboardData = {
@@ -231,9 +231,6 @@ export function Dashboard() {
   const maxStageCount = Math.max(1, ...stageCounts.map((item) => item.value))
   const currency = dashboard.pendingInvoices[0]?.moneda ?? 'EUR'
   const openTaskCount = dashboard.openTasks.length
-  const onTimeShare = openTaskCount
-    ? Math.round(((openTaskCount - dashboard.overdueTasks.length) / openTaskCount) * 100)
-    : 100
 
   const kpis: KpiItem[] = [
     {
@@ -241,11 +238,10 @@ export function Dashboard() {
       value: openTaskCount,
       to: '/tareas',
       icon: ListTodo,
-      tone: 'info',
+      tone: dashboard.overdueTasks.length ? 'riesgo' : 'info',
       footer: dashboard.overdueTasks.length
         ? `${dashboard.overdueTasks.length} con fecha vencida`
         : 'Todas en plazo',
-      progress: onTimeShare,
     },
     {
       label: 'Expedientes activos',
@@ -272,7 +268,7 @@ export function Dashboard() {
       value: dashboard.pendingInvoices.length,
       to: '/facturacion',
       icon: CircleDollarSign,
-      tone: 'aviso',
+      tone: 'info',
       footer: dashboard.pendingInvoices.length
         ? `${formatCurrency(dashboard.pendingAmount, currency)} por cobrar`
         : 'Sin cobros pendientes',
@@ -313,22 +309,22 @@ export function Dashboard() {
       />
       <section
         aria-label="Resumen del despacho"
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        className="stat-strip grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
       >
         {kpis.map((kpi) => (
           <KpiCard key={kpi.label} {...kpi} />
         ))}
       </section>
       {session.user ? <PersonalGmailCard firmId={firmId} userId={session.user.id} /> : null}
-      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(20rem,0.9fr)]">
         <Panel
           title="Bandeja de hoy"
-          subtitle="Plazos, seguimientos y cobros que requieren atención"
+          subtitle="Plazos, seguimientos y cobros que requieren atención."
           badge={todayActions.length ? `${todayActions.length} pendientes` : undefined}
           action={<CardAction to="/tareas" label="Ver todas" />}
         >
           {todayActions.length ? (
-            <ul className="max-h-[19rem] divide-y overflow-y-auto px-2 pb-2">
+            <ul className="-mx-2 space-y-1">
               {todayActions.map((action) => (
                 <TodayActionRow
                   key={action.id}
@@ -356,13 +352,51 @@ export function Dashboard() {
             </EmptyPanel>
           )}
         </Panel>
+        <Panel title="Leads por fase" subtitle="Cómo se reparten los Leads en el embudo.">
+          <ul className="space-y-3">
+            {stageCounts.map(({ stage, label, value }) => (
+              <li key={stage}>
+                <div>
+                  <span className="mb-1.5 flex items-center justify-between gap-3 text-xs">
+                    <span className="truncate font-medium">{label}</span>
+                    <span className="text-muted-foreground tabular-nums">{value}</span>
+                  </span>
+                  <span className="bg-secondary block h-2 overflow-hidden rounded-full">
+                    <span
+                      className={cn(
+                        'block h-full rounded-full transition-[width]',
+                        stage === 'won'
+                          ? 'bg-success'
+                          : stage === 'lost'
+                            ? 'bg-muted-foreground/40'
+                            : 'bg-primary',
+                      )}
+                      style={{ width: `${(value / maxStageCount) * 100}%` }}
+                    />
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)]">
+        <RequiresAttention
+          firmId={firmId}
+          userId={session.user?.id ?? null}
+          tasks={tasksQuery.data ?? []}
+          cases={casesQuery.data ?? []}
+          opportunities={opportunitiesQuery.data ?? []}
+          now={dashboardTime}
+          pageSize={5}
+        />
         <Panel
           title="Próximas fechas"
-          subtitle="Tareas abiertas · Por vencimiento"
+          subtitle="Tareas abiertas por orden de vencimiento."
           action={<CardAction to="/tareas" label="Ver todas" />}
         >
           {dashboard.immediateTasks.length ? (
-            <ul className="divide-y px-2 pb-2">
+            <ul className="-mx-2 space-y-1">
               {dashboard.immediateTasks.map((task) => {
                 const overdue = isOverdue(task.venceEn, dashboardTime)
                 const today = isSameCalendarDay(task.venceEn, dashboardTime)
@@ -394,88 +428,46 @@ export function Dashboard() {
             <EmptyPanel>No hay tareas abiertas.</EmptyPanel>
           )}
         </Panel>
-        <Panel
-          className="lg:col-span-2 xl:col-span-1"
-          title="Leads por fase"
-          subtitle="Distribución actual del embudo"
-        >
-          <ul className="space-y-3 px-4 pb-4">
-            {stageCounts.map(({ stage, label, value }) => (
-              <li key={stage}>
-                <div>
-                  <span className="mb-1.5 flex items-center justify-between gap-3 text-sm">
-                    <span className="truncate">{label}</span>
-                    <span className="text-muted-foreground tabular-nums">{value}</span>
-                  </span>
-                  <span className="bg-muted block h-2 overflow-hidden rounded-full">
-                    <span
-                      className={cn(
-                        'block h-full rounded-full transition-[width]',
-                        stage === 'won'
-                          ? 'bg-success'
-                          : stage === 'lost'
-                            ? 'bg-muted-foreground/40'
-                            : 'bg-primary',
-                      )}
-                      style={{ width: `${(value / maxStageCount) * 100}%` }}
-                    />
-                  </span>
-                </div>
-              </li>
-            ))}
+      </div>
+      <Panel
+        title="Oportunidades que requieren avance"
+        subtitle="Primero las que no tienen seguimiento."
+        action={<CardAction to="/oportunidades" label="Ver tablero" />}
+      >
+        {dashboard.attentionOpportunities.length ? (
+          <ul className="-mx-2 space-y-1">
+            {dashboard.attentionOpportunities.slice(0, 8).map((item) => {
+              return (
+                <li key={item.id}>
+                  <Link to="/oportunidades/$id" params={{ id: item.id }} className={ROW_CLASS}>
+                    <span className="text-muted-foreground w-16 shrink-0 truncate text-xs">
+                      {item.referencia}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm">{item.titulo}</span>
+                    <span className="text-muted-foreground hidden min-w-0 flex-1 truncate text-xs md:block">
+                      {contactNames.get(item.contactoId) ?? 'Contacto no disponible'}
+                    </span>
+                    <span className="text-muted-foreground shrink-0 text-xs">
+                      {OPPORTUNITY_STAGE_LABELS[item.fase]}
+                    </span>
+                    <span className="text-muted-foreground hidden w-14 shrink-0 text-right text-xs tabular-nums sm:block">
+                      {formatShortDate(item.actualizada)}
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
-        </Panel>
-      </div>
-      <div className="grid gap-4 xl:grid-cols-2">
-        <RequiresAttention
-          firmId={firmId}
-          userId={session.user?.id ?? null}
-          tasks={tasksQuery.data ?? []}
-          cases={casesQuery.data ?? []}
-          opportunities={opportunitiesQuery.data ?? []}
-          now={dashboardTime}
-          pageSize={5}
-        />
-        <Panel
-          title="Oportunidades que requieren avance"
-          subtitle="Primero las que no tienen seguimiento"
-          action={<CardAction to="/oportunidades" label="Ver tablero" />}
-        >
-          {dashboard.attentionOpportunities.length ? (
-            <ul className="divide-y px-2 pb-2">
-              {dashboard.attentionOpportunities.slice(0, 8).map((item) => {
-                return (
-                  <li key={item.id}>
-                    <Link to="/oportunidades/$id" params={{ id: item.id }} className={ROW_CLASS}>
-                      <span className="text-muted-foreground w-16 shrink-0 truncate text-xs">
-                        {item.referencia}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-sm">{item.titulo}</span>
-                      <span className="text-muted-foreground hidden min-w-0 flex-1 truncate text-xs md:block">
-                        {contactNames.get(item.contactoId) ?? 'Contacto no disponible'}
-                      </span>
-                      <span className="text-muted-foreground shrink-0 text-xs">
-                        {OPPORTUNITY_STAGE_LABELS[item.fase]}
-                      </span>
-                      <span className="text-muted-foreground hidden w-14 shrink-0 text-right text-xs tabular-nums sm:block">
-                        {formatShortDate(item.actualizada)}
-                      </span>
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <EmptyPanel>No hay oportunidades que requieran seguimiento.</EmptyPanel>
-          )}
-        </Panel>
-      </div>
+        ) : (
+          <EmptyPanel>No hay oportunidades que requieran seguimiento.</EmptyPanel>
+        )}
+      </Panel>
       <PendingHandoffs firmId={firmId} userId={session.user?.id ?? null} />
     </main>
   )
 }
 
-type KpiTone = 'neutro' | 'info' | 'exito' | 'aviso'
+type KpiTone = 'neutro' | 'info' | 'exito' | 'riesgo'
 
 type KpiItem = {
   label: string
@@ -484,39 +476,30 @@ type KpiItem = {
   icon: typeof ListTodo
   tone: KpiTone
   footer: string
-  progress?: number
 }
 
 const KPI_TONES: Record<KpiTone, string> = {
-  neutro: 'bg-muted text-foreground',
-  info: 'bg-primary/10 text-primary',
-  exito: 'bg-success/15 text-success-foreground',
-  aviso: 'bg-warning/15 text-warning-foreground',
+  neutro: 'text-foreground',
+  info: 'text-primary',
+  exito: 'text-success',
+  riesgo: 'text-destructive',
 }
 
-function KpiCard({ label, value, to, tone, footer }: KpiItem) {
+function KpiCard({ label, value, to, icon: Icon, tone, footer }: KpiItem) {
   return (
     <Link
       to={to}
       aria-label={`${value} ${label}`}
-      title={footer}
-      className="group bg-card hover:border-primary/40 hover:bg-muted/50 focus-visible:ring-ring flex min-h-20 items-center justify-between gap-3 rounded-lg border px-3.5 py-3 transition-colors outline-none focus-visible:ring-2"
+      className="stat-item bg-card hover:border-primary/40 focus-visible:ring-ring block min-w-0 rounded-xl border p-4 shadow-sm transition-colors outline-none focus-visible:ring-2"
     >
-      <span className="flex min-w-0 flex-col items-start gap-2">
-        <span className="text-foreground truncate text-sm font-medium">{label}</span>
-        <span
-          className={cn(
-            'rounded-md px-2 py-0.5 text-xl font-semibold tabular-nums',
-            KPI_TONES[tone],
-          )}
-        >
-          {value}
-        </span>
+      <span className={cn('mb-4 flex items-center gap-2 text-xs font-medium', KPI_TONES[tone])}>
+        <Icon className="size-4 shrink-0" aria-hidden="true" />
+        <span className="truncate">{label}</span>
       </span>
-      <ArrowRight
-        className="text-muted-foreground group-hover:text-primary h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
-        aria-hidden="true"
-      />
+      <span className="stat-value block font-serif text-2xl font-semibold tabular-nums sm:text-3xl">
+        {value}
+      </span>
+      <span className="text-muted-foreground stat-note mt-1 block text-xs">{footer}</span>
     </Link>
   )
 }
@@ -539,36 +522,29 @@ function Panel({
   return (
     <section
       aria-label={title}
-      className={cn(
-        'border-border/80 bg-card flex min-w-0 flex-col rounded-xl border shadow-sm',
-        className,
-      )}
+      className={cn('bg-card flex min-w-0 flex-col rounded-xl border p-5 shadow-sm', className)}
     >
-      <header className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
-        <div className="min-w-0 space-y-1.5">
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide uppercase">
             {title}
             {badge ? (
-              <span className="bg-primary/10 text-primary rounded-full px-1.5 py-0.5 text-[10px] font-medium">
+              <span className="text-muted-foreground text-xs font-normal tracking-normal normal-case">
                 {badge}
               </span>
             ) : null}
           </h2>
-          {subtitle ? (
-            <p className="text-muted-foreground text-xs leading-relaxed">{subtitle}</p>
-          ) : null}
+          {subtitle ? <p className="text-muted-foreground mt-1 text-sm">{subtitle}</p> : null}
         </div>
         {action}
       </header>
-      {children}
+      <div className="mt-5">{children}</div>
     </section>
   )
 }
 
 function EmptyPanel({ children }: { children: ReactNode }) {
-  return (
-    <p className="text-muted-foreground flex items-center gap-2 px-4 pb-4 text-sm">{children}</p>
-  )
+  return <p className="text-muted-foreground flex items-center gap-2 text-sm">{children}</p>
 }
 
 function CardAction({ to, label }: { to: DashboardRoute; label: string }) {
@@ -596,16 +572,14 @@ function TodayActionRow({
   onComplete: (task: TareaPersistida) => Promise<void>
 }) {
   const iconClass = cn(
-    'flex size-8 shrink-0 items-center justify-center rounded-lg',
-    action.tone === 'riesgo'
-      ? 'bg-destructive/10 text-destructive'
-      : 'bg-warning/15 text-warning-foreground',
+    'grid size-8 shrink-0 place-items-center',
+    action.tone === 'riesgo' ? 'text-destructive' : 'text-warning-foreground',
   )
 
   if (action.type === 'task') {
     const { task } = action
     return (
-      <li className="flex items-center gap-3 px-2 py-2.5">
+      <li className="hover:bg-secondary/80 flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors">
         <span className={iconClass}>
           <ListTodo className="h-4 w-4" aria-hidden="true" />
         </span>
@@ -637,7 +611,7 @@ function TodayActionRow({
         <Link
           to="/oportunidades/$id"
           params={{ id: opportunity.id }}
-          className="hover:bg-muted/50 flex items-center gap-3 rounded-md px-2 py-2.5 outline-none focus-visible:ring-2"
+          className="hover:bg-secondary/80 flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors outline-none focus-visible:ring-2"
         >
           <span className={iconClass}>
             <UsersRound className="h-4 w-4" aria-hidden="true" />
@@ -661,7 +635,7 @@ function TodayActionRow({
     <li>
       <Link
         to="/facturacion"
-        className="hover:bg-muted/50 flex items-center gap-3 rounded-md px-2 py-2.5 outline-none focus-visible:ring-2"
+        className="hover:bg-secondary/80 flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors outline-none focus-visible:ring-2"
       >
         <span className={iconClass}>
           <CircleDollarSign className="h-4 w-4" aria-hidden="true" />
