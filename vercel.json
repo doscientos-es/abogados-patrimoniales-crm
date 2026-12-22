@@ -1,3 +1,3 @@
 {
-  "buildCommand": "pnpm run build && node scripts/deploy-migrations.mjs"
+  "buildCommand": "pnpm run build && node ../../scripts/deploy-migrations.mjs"
 }
