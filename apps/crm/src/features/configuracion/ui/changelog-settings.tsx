@@ -21,16 +21,14 @@ export function ChangelogSettings() {
   }
 
   return (
-    <div aria-label="Novedades del producto" className="space-y-4">
+    <div aria-label="Novedades del producto" className="space-y-3">
       {changelog.releases.map((release) => (
         <Card key={release.date}>
           <CardHeader>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-foreground font-serif text-base font-semibold tracking-wide uppercase">
-                  {release.title}
-                </h2>
-                <CardDescription className="mt-2 flex items-center gap-1.5">
+                <h2 className="text-foreground text-sm font-medium">{release.title}</h2>
+                <CardDescription className="mt-1 flex items-center gap-1.5">
                   <CalendarDays aria-hidden="true" className="size-3.5" />
                   <time dateTime={release.date}>
                     {dateFormatter.format(new Date(`${release.date}T00:00:00Z`))}
@@ -39,11 +37,11 @@ export function ChangelogSettings() {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="space-y-5">
+          <CardContent className="space-y-4">
             {release.sections.map((section) => (
               <section key={section.title}>
-                <h3 className="text-foreground text-sm font-semibold">{section.title}</h3>
-                <ul className="text-muted-foreground mt-2 list-disc space-y-2 pl-5 text-sm">
+                <h3 className="text-foreground text-[13px] font-medium">{section.title}</h3>
+                <ul className="text-muted-foreground mt-1.5 list-disc space-y-1 pl-5 text-[13px]">
                   {section.items.map((item) => (
                     <li key={item}>{item}</li>
                   ))}

@@ -1,14 +1,25 @@
 import { Link } from '@tanstack/react-router'
 import {
+  Workflow,
+  UserPlus,
+  Target,
+  Receipt,
+  ListTodo,
+  FolderOpen,
+  FileText,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BriefcaseBusiness,
+  Handshake,
+  IdCard,
   LoaderCircle,
   Mail,
+  MapPin,
   Phone,
   Plus,
   StickyNote,
+  type LucideIcon,
 } from 'lucide-react'
 import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -25,8 +36,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { FIELD_BOX, FIELD_LABEL } from '@/components/ui/field-styles'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { SectionCard, SummaryValue } from '@/components/ui/section-card'
 import { Textarea } from '@/components/ui/textarea'
 import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
@@ -216,8 +229,8 @@ export function ContactDetail({
   }
 
   return (
-    <main className="space-y-5">
-      <div className="pb-2">
+    <main className="space-y-4 sm:space-y-5">
+      <div className="sm:pb-2">
         <Link
           to="/contactos"
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm font-medium transition-colors"
@@ -225,11 +238,11 @@ export function ContactDetail({
           <ArrowLeft className="size-4" aria-hidden="true" /> Volver a contactos
         </Link>
       </div>
-      <Card>
-        <CardContent className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-4 p-4 sm:p-5 lg:grid-cols-[3.5rem_minmax(0,1fr)_auto] xl:p-6">
+      <Card className="max-sm:py-0!">
+        <CardContent className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-4 p-4 max-sm:items-start sm:gap-x-4 sm:p-5 lg:grid-cols-[3.5rem_minmax(0,1fr)_auto] xl:p-6">
           <div
             aria-hidden="true"
-            className="bg-primary text-primary-foreground flex h-14 w-14 shrink-0 items-center justify-center rounded-lg font-serif text-lg font-semibold"
+            className="bg-primary text-primary-foreground flex size-11 shrink-0 items-center justify-center rounded-lg font-serif text-base font-semibold sm:size-14! sm:text-lg!"
           >
             {displayName(contact)
               .split(/\s+/)
@@ -240,7 +253,7 @@ export function ContactDetail({
           </div>
           <div className="min-w-0 space-y-2">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <h1 className="min-w-0 font-serif text-xl font-semibold tracking-tight sm:text-2xl">
+              <h1 className="min-w-0 font-serif text-lg font-semibold tracking-tight wrap-anywhere max-sm:w-full max-sm:leading-tight sm:text-2xl!">
                 {displayName(contact)}
               </h1>
               <Badge variant="outline">{contact.relacion}</Badge>
@@ -256,8 +269,8 @@ export function ContactDetail({
                 </span>
               ) : null}
               {contact.email ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <Mail className="size-4" aria-hidden="true" /> {contact.email}
+                <span className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere">
+                  <Mail className="size-4 shrink-0" aria-hidden="true" /> {contact.email}
                 </span>
               ) : null}
               {cases.length === 0 ? (
@@ -284,13 +297,13 @@ export function ContactDetail({
               )}
             </div>
           </div>
-          <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap lg:col-span-1 lg:ml-auto">
+          <div className="col-span-2 grid grid-cols-2 gap-2 sm:flex! sm:items-center sm:justify-end lg:col-span-1! lg:ml-auto">
             {contact.relacion === 'Lead' ? (
               opportunitiesQuery.isPending ? (
                 <Button
                   type="button"
                   size="lg"
-                  className="h-10 gap-2 rounded-lg px-4 text-[15px] whitespace-nowrap"
+                  className="h-10 gap-2 rounded-lg px-4 text-[15px] whitespace-nowrap max-sm:col-span-2"
                   disabled
                 >
                   <LoaderCircle className="size-4.5 animate-spin" aria-hidden="true" />
@@ -302,7 +315,7 @@ export function ContactDetail({
                   search={{ vista: 'todas', abrir: '' }}
                   className={cn(
                     buttonVariants({ size: 'lg', variant: 'default' }),
-                    'h-10 gap-2 rounded-lg px-4 text-[15px] whitespace-nowrap shadow-sm',
+                    'h-10 gap-2 rounded-lg px-4 text-[15px] whitespace-nowrap shadow-sm max-sm:col-span-2',
                   )}
                 >
                   <BriefcaseBusiness className="size-4" aria-hidden="true" />
@@ -314,7 +327,7 @@ export function ContactDetail({
                   params={{ id: leadToView.id }}
                   className={cn(
                     buttonVariants({ size: 'lg', variant: 'default' }),
-                    'h-10 gap-2 rounded-lg px-4 text-[15px] whitespace-nowrap shadow-sm',
+                    'h-10 gap-2 rounded-lg px-4 text-[15px] whitespace-nowrap shadow-sm max-sm:col-span-2',
                   )}
                 >
                   <ArrowUpRight className="size-4.5" aria-hidden="true" />
@@ -326,7 +339,7 @@ export function ContactDetail({
                   search={{ contactId: contact.id }}
                   className={cn(
                     buttonVariants({ size: 'lg', variant: 'default' }),
-                    'h-10 gap-2 rounded-lg px-4 text-[15px] whitespace-nowrap shadow-sm',
+                    'h-10 gap-2 rounded-lg px-4 text-[15px] whitespace-nowrap shadow-sm max-sm:col-span-2',
                   )}
                 >
                   <Plus className="size-4.5" aria-hidden="true" />
@@ -381,20 +394,18 @@ export function ContactDetail({
           id="contact-panel-summary"
           role="tabpanel"
           aria-labelledby="contact-tab-summary"
-          className="space-y-4"
+          className="space-y-3"
         >
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle className="text-sm font-semibold tracking-wide uppercase">
-                  Información principal
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                <SummaryValue label="Nombre o razón social" value={displayName(contact)} />
-                <SummaryValue label="Relación con el despacho" value={contact.relacion} />
+          <div className="grid gap-3 xl:grid-cols-2!">
+            <SectionCard icon={IdCard} title="Identificación">
+              <div className="grid gap-3 sm:grid-cols-2!">
+                <SummaryValue label="Nombre o razón social" value={displayName(contact)} wide />
                 <SummaryValue label="Naturaleza" value={contact.tipoPersona} />
                 <SummaryValue label="NIF / CIF" value={contact.nif} />
+              </div>
+            </SectionCard>
+            <SectionCard icon={Phone} title="Contacto y dirección">
+              <div className="grid gap-3 sm:grid-cols-2!">
                 <SummaryValue label="Teléfono principal" value={contact.telefono} />
                 <SummaryValue label="Correo principal" value={contact.email} />
                 <SummaryValue
@@ -410,9 +421,14 @@ export function ContactDetail({
                     .join(', ')}
                   wide
                 />
+              </div>
+            </SectionCard>
+            <SectionCard icon={Handshake} title="Relación con el despacho">
+              <div className="grid gap-3 sm:grid-cols-3!">
+                <SummaryValue label="Relación" value={contact.relacion} />
                 <SummaryValue label="Origen del contacto" value={contact.origen} />
-                <SummaryValue label="Expedientes" value={`${cases.length} vinculados`} />
                 <SummaryValue label="Estado" value={contact.estado} />
+                <SummaryValue label="Expedientes" value={`${cases.length} vinculados`} />
                 <SummaryValue
                   label="Fecha de creación"
                   value={contact.creadoEn ? formatContactDate(contact.creadoEn) : ''}
@@ -421,19 +437,14 @@ export function ContactDetail({
                   label="Última modificación"
                   value={contact.modificadoEn ? formatContactDate(contact.modificadoEn) : ''}
                 />
-              </CardContent>
-              <p className="text-muted-foreground px-6 pb-5 text-xs">
+              </div>
+              <p className="text-muted-foreground mt-3 text-xs">
                 El papel que desempeña una persona se define en cada expediente y puede ser distinto
                 en cada asunto.
               </p>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm font-semibold tracking-wide uppercase">
-                  Documentación
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
+            </SectionCard>
+            <SectionCard icon={FileText} title="Documentación">
+              <div className="space-y-3">
                 {contact.relacion === 'Lead' ? (
                   <>
                     <p className="text-muted-foreground text-sm">
@@ -452,10 +463,11 @@ export function ContactDetail({
                     Lead.
                   </p>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </SectionCard>
           </div>
           <Related
+            icon={FolderOpen}
             title="Interviene en expedientes"
             empty="No interviene en expedientes vinculados."
           >
@@ -472,8 +484,9 @@ export function ContactDetail({
               </Link>
             ))}
           </Related>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-3 xl:grid-cols-2!">
             <Related
+              icon={Target}
               title="Leads"
               empty="Sin Leads."
               loading={opportunitiesQuery.isPending}
@@ -491,6 +504,7 @@ export function ContactDetail({
               ))}
             </Related>
             <Related
+              icon={Workflow}
               title="Onboarding"
               empty="Sin onboarding iniciado."
               loading={onboardingsQuery.isPending}
@@ -510,6 +524,7 @@ export function ContactDetail({
               ))}
             </Related>
             <Related
+              icon={ListTodo}
               title="Tareas"
               empty="Sin tareas relacionadas."
               loading={tasksQuery.isPending}
@@ -540,6 +555,7 @@ export function ContactDetail({
               )}
             </Related>
             <Related
+              icon={Receipt}
               title="Facturación"
               empty="Sin facturas."
               loading={invoicesQuery.isPending}
@@ -558,9 +574,10 @@ export function ContactDetail({
               ))}
             </Related>
           </div>
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-              <CardTitle className="text-base">Últimas notas internas</CardTitle>
+          <SectionCard
+            icon={StickyNote}
+            title="Últimas notas internas"
+            action={
               <Button
                 type="button"
                 size="sm"
@@ -570,47 +587,41 @@ export function ContactDetail({
                 <ArrowRight className="size-4" aria-hidden="true" />
                 Ver todas
               </Button>
-            </CardHeader>
-            <CardContent>
-              {notesQuery.isPending || opportunitiesQuery.isPending ? (
-                <p className="text-muted-foreground text-sm">Cargando notas internas…</p>
-              ) : notesQuery.isError || opportunitiesQuery.isError ? (
-                <p className="text-muted-foreground text-sm">
-                  No se pudieron cargar las notas internas.
+            }
+          >
+            {notesQuery.isPending || opportunitiesQuery.isPending ? (
+              <p className="text-muted-foreground text-sm">Cargando notas internas…</p>
+            ) : notesQuery.isError || opportunitiesQuery.isError ? (
+              <p className="text-muted-foreground text-sm">
+                No se pudieron cargar las notas internas.
+              </p>
+            ) : latestNotes.length ? (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {latestNotes.map((note) => (
+                  <InternalNoteSticker key={note.id} note={note} firmId={firmId} />
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-col items-start gap-3 rounded-md border border-dashed p-4 sm:flex-row sm:items-center">
+                <StickyNote className="text-muted-foreground size-5 shrink-0" aria-hidden="true" />
+                <p className="text-muted-foreground flex-1 text-sm">
+                  No hay notas internas relacionadas con este contacto. Añade contexto útil para el
+                  equipo.
                 </p>
-              ) : latestNotes.length ? (
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {latestNotes.map((note) => (
-                    <InternalNoteSticker key={note.id} note={note} />
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-start gap-3 rounded-md border border-dashed p-4 sm:flex-row sm:items-center">
-                  <StickyNote
-                    className="text-muted-foreground size-5 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <p className="text-muted-foreground flex-1 text-sm">
-                    No hay notas internas relacionadas con este contacto. Añade contexto útil para
-                    el equipo.
-                  </p>
-                  <Button type="button" size="sm" onClick={() => setActiveTab('notes')}>
-                    <Plus className="size-4" aria-hidden="true" />
-                    Añadir nota
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                <Button type="button" size="sm" onClick={() => setActiveTab('notes')}>
+                  <Plus className="size-4" aria-hidden="true" />
+                  Añadir nota
+                </Button>
+              </div>
+            )}
+          </SectionCard>
           {contact.recomendadoPor ? (
-            <Card>
-              <CardContent className="space-y-1 py-4">
-                <p className="text-sm font-medium">Recomendado por</p>
-                <p className="text-sm">{contact.recomendadoPor}</p>
-              </CardContent>
-            </Card>
+            <SectionCard icon={UserPlus} title="Recomendado por">
+              <p className="text-sm">{contact.recomendadoPor}</p>
+            </SectionCard>
           ) : contact.recommendedById ? (
             <Related
+              icon={UserPlus}
               title="Recomendado por"
               empty="Sin contacto vinculado."
               loading={contactsQuery.isPending}
@@ -633,14 +644,11 @@ export function ContactDetail({
         </section>
       ) : null}
       {activeTab === 'general' ? (
-        <Card id="datos-generales" role="tabpanel" aria-labelledby="contact-tab-general">
-          <CardHeader>
-            <CardTitle className="text-base">Datos generales</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ContactGeneralForm onSubmit={(event) => void save(event)}>
-              {(postalLookup) => (
-                <>
+        <section id="datos-generales" role="tabpanel" aria-labelledby="contact-tab-general">
+          <ContactGeneralForm onSubmit={(event) => void save(event)}>
+            {(postalLookup) => (
+              <>
+                <FormSection icon={IdCard} title="Identificación">
                   <Field
                     name="name"
                     label="Nombre"
@@ -687,10 +695,13 @@ export function ContactDetail({
                       />
                     </>
                   ) : null}
-                  <div className="space-y-2">
-                    <Label htmlFor="contact-taxId">NIF / CIF</Label>
+                  <div className="space-y-1">
+                    <Label htmlFor="contact-taxId" className={FIELD_LABEL}>
+                      NIF / CIF
+                    </Label>
                     <Input
                       id="contact-taxId"
+                      className={FIELD_BOX}
                       name="taxId"
                       value={editedDocument}
                       autoCapitalize="characters"
@@ -729,6 +740,19 @@ export function ContactDetail({
                     type="date"
                     autoComplete="bday"
                   />
+                </FormSection>
+                <FormSection icon={Phone} title="Contacto">
+                  {contact.tipoPersona === 'Persona jurídica' ||
+                  contact.tipoPersona === 'Público' ? (
+                    <>
+                      <Field
+                        name="contactPerson"
+                        label="Persona de contacto"
+                        value={contact.personaContacto ?? ''}
+                      />
+                      <Field name="contactRole" label="Cargo" value={contact.cargoContacto ?? ''} />
+                    </>
+                  ) : null}
                   <Field
                     name="email"
                     label="Correo"
@@ -763,12 +787,16 @@ export function ContactDetail({
                     pattern="[0-9+() -]+"
                     maxLength={20}
                   />
-                  <Field
-                    name="address"
-                    label="Dirección"
-                    value={contact.direccion}
-                    autoComplete="street-address"
-                  />
+                </FormSection>
+                <FormSection icon={MapPin} title="Dirección">
+                  <div className="sm:col-span-2!">
+                    <Field
+                      name="address"
+                      label="Dirección"
+                      value={contact.direccion}
+                      autoComplete="street-address"
+                    />
+                  </div>
                   <Field
                     name="postalCode"
                     label="Código postal"
@@ -797,24 +825,17 @@ export function ContactDetail({
                     value={contact.pais}
                     autoComplete="country-name"
                   />
-                  {contact.tipoPersona === 'Persona jurídica' ||
-                  contact.tipoPersona === 'Público' ? (
-                    <>
-                      <Field
-                        name="contactPerson"
-                        label="Persona de contacto"
-                        value={contact.personaContacto ?? ''}
-                      />
-                      <Field name="contactRole" label="Cargo" value={contact.cargoContacto ?? ''} />
-                    </>
-                  ) : null}
+                </FormSection>
+                <FormSection icon={Handshake} title="Relación con el despacho">
                   <div className="space-y-1">
-                    <Label htmlFor="contact-source">Origen</Label>
+                    <Label htmlFor="contact-source" className={FIELD_LABEL}>
+                      Origen
+                    </Label>
                     <select
                       id="contact-source"
                       name="source"
                       defaultValue={contact.origen}
-                      className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+                      className={cn(FIELD_BOX, 'w-full px-1.5!')}
                     >
                       <option value="">Seleccionar</option>
                       {contact.origen && !CONTACT_ORIGINS.includes(contact.origen) ? (
@@ -828,12 +849,14 @@ export function ContactDetail({
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="contact-relationship">Relación con el despacho</Label>
+                    <Label htmlFor="contact-relationship" className={FIELD_LABEL}>
+                      Relación con el despacho
+                    </Label>
                     <select
                       id="contact-relationship"
                       name="relationship"
                       defaultValue={contact.relacion}
-                      className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+                      className={cn(FIELD_BOX, 'w-full px-1.5!')}
                     >
                       {[
                         'Lead',
@@ -849,7 +872,9 @@ export function ContactDetail({
                   </div>
                   {contact.recomendadoPor || contact.recommendedById ? (
                     <div className="space-y-1">
-                      <Label htmlFor="contact-recommended-by">Recomendado por</Label>
+                      <Label htmlFor="contact-recommended-by" className={FIELD_LABEL}>
+                        Recomendado por
+                      </Label>
                       <Input
                         id="contact-recommended-by"
                         name="recommendedBy"
@@ -858,20 +883,20 @@ export function ContactDetail({
                           (recommendedContact ? displayName(recommendedContact) : '')
                         }
                         placeholder="Nombre de quien lo recomienda"
-                        className="uppercase"
+                        className={cn(FIELD_BOX, 'uppercase')}
                       />
                     </div>
                   ) : null}
-                  <div className="flex items-end gap-2">
-                    <Button type="submit" disabled={update.isPending}>
-                      Guardar
-                    </Button>
-                  </div>
-                </>
-              )}
-            </ContactGeneralForm>
-          </CardContent>
-        </Card>
+                </FormSection>
+                <div className="flex justify-end xl:col-span-2!">
+                  <Button type="submit" disabled={update.isPending}>
+                    Guardar
+                  </Button>
+                </div>
+              </>
+            )}
+          </ContactGeneralForm>
+        </section>
       ) : null}
       {activeTab === 'banking' ? (
         <section id="contact-panel-banking" role="tabpanel" aria-labelledby="contact-tab-banking">
@@ -901,6 +926,7 @@ export function ContactDetail({
       ) : null}
       {activeTab === 'notes' ? (
         <ContactInternalNotes
+          firmId={firmId}
           notes={notes}
           loading={notesQuery.isPending || opportunitiesQuery.isPending}
           error={notesQuery.isError || opportunitiesQuery.isError}
@@ -1395,6 +1421,7 @@ export function LegacyContactInternalNotes({
 }
 
 export function ContactInternalNotes({
+  firmId,
   notes,
   loading,
   error,
@@ -1403,6 +1430,7 @@ export function ContactInternalNotes({
   onCreated,
   onError,
 }: {
+  firmId?: string | undefined
   notes: ReturnType<typeof notaDesdeRemota>[]
   loading: boolean
   error: boolean
@@ -1434,6 +1462,7 @@ export function ContactInternalNotes({
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <DraftNote
+          fill
           disabled={creating}
           onAdd={async (note) => {
             await onCreate(note)
@@ -1453,7 +1482,7 @@ export function ContactInternalNotes({
             />
           </div>
         ) : (
-          notes.map((note) => <InternalNoteSticker key={note.id} note={note} />)
+          notes.map((note) => <InternalNoteSticker key={note.id} note={note} firmId={firmId} />)
         )}
       </div>
     </section>
@@ -1499,13 +1528,31 @@ function ContactGeneralForm({
     pais: 'country',
   })
   return (
-    <form
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-      onChange={lookup.onFormChange}
-      onSubmit={onSubmit}
-    >
+    <form className="grid gap-3 xl:grid-cols-2!" onChange={lookup.onFormChange} onSubmit={onSubmit}>
       {children(lookup)}
     </form>
+  )
+}
+
+/** Apartado del formulario en su propia tarjeta, con los campos de dos en dos. */
+function FormSection({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: LucideIcon
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <fieldset className="bg-card min-w-0 rounded-lg border p-4">
+      <legend className="sr-only">{title}</legend>
+      <p className="mb-3 flex items-center gap-2 text-sm font-medium" aria-hidden="true">
+        <Icon className="text-muted-foreground size-4" />
+        {title}
+      </p>
+      <div className="grid items-start gap-3 sm:grid-cols-2!">{children}</div>
+    </fieldset>
   )
 }
 
@@ -1528,12 +1575,13 @@ function Field({
 }) {
   return (
     <div className="space-y-1">
-      <Label htmlFor={`contact-${name}`}>
+      <Label htmlFor={`contact-${name}`} className={FIELD_LABEL}>
         {label}
         {props.required ? ' *' : ''}
       </Label>
       <Input
         id={`contact-${name}`}
+        className={FIELD_BOX}
         name={name}
         type={type}
         defaultValue={value}
@@ -1544,33 +1592,13 @@ function Field({
   )
 }
 
-function SummaryValue({
-  label,
-  value,
-  wide = false,
-}: {
-  label: string
-  value: string
-  wide?: boolean
-}) {
-  return (
-    <div className={wide ? 'sm:col-span-2 xl:col-span-3' : ''}>
-      <p className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
-        {label}
-      </p>
-      <p className="bg-muted/30 mt-1 min-h-10 rounded-md border px-3 py-2 text-sm">
-        {value || '—'}
-      </p>
-    </div>
-  )
-}
-
 function sanitizePhoneInput(event: FormEvent<HTMLInputElement>) {
   const input = event.currentTarget
   const sanitized = input.value.replace(/[^\d+()\s-]/g, '')
   if (input.value !== sanitized) input.value = sanitized
 }
 function Related({
+  icon,
   title,
   empty,
   wide,
@@ -1578,6 +1606,7 @@ function Related({
   error = false,
   children,
 }: {
+  icon: LucideIcon
   title: string
   empty: string
   wide?: boolean
@@ -1587,24 +1616,19 @@ function Related({
 }) {
   const present = Array.isArray(children) ? children.length > 0 : Boolean(children)
   return (
-    <Card className={wide ? 'lg:col-span-2' : ''}>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <p className="text-muted-foreground text-sm">Cargando relaciones…</p>
-        ) : error ? (
-          <p className="text-destructive text-sm">
-            No se pudo cargar esta relación. Reinténtalo más tarde.
-          </p>
-        ) : present ? (
-          children
-        ) : (
-          <p className="text-muted-foreground text-sm">{empty}</p>
-        )}
-      </CardContent>
-    </Card>
+    <SectionCard icon={icon} title={title} className={wide ? 'xl:col-span-2!' : undefined}>
+      {loading ? (
+        <p className="text-muted-foreground text-sm">Cargando relaciones…</p>
+      ) : error ? (
+        <p className="text-destructive text-sm">
+          No se pudo cargar esta relación. Reinténtalo más tarde.
+        </p>
+      ) : present ? (
+        children
+      ) : (
+        <p className="text-muted-foreground text-sm">{empty}</p>
+      )}
+    </SectionCard>
   )
 }
 function text(data: FormData, key: string) {

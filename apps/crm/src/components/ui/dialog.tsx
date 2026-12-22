@@ -46,7 +46,11 @@ export function DialogContent({
   return (
     <DoscientosDialogContent
       {...props}
-      className={cn('max-h-[calc(100dvh-2rem)] overflow-y-auto', DIALOG_SIZES[size], className)}
+      className={cn(
+        'max-h-[calc(100dvh-2rem)] max-w-full grid-cols-[minmax(0,1fr)] overflow-y-auto break-words',
+        DIALOG_SIZES[size],
+        className,
+      )}
     />
   )
 }
@@ -58,7 +62,10 @@ export function DialogFooter({
   return (
     <DoscientosDialogFooter
       {...props}
-      className={cn('bg-background sticky bottom-0 z-10', className)}
+      className={cn(
+        'bg-background sticky bottom-[calc(var(--dialog-pad,0rem)*-1)] z-10',
+        className,
+      )}
     />
   )
 }

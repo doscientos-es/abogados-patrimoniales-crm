@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { FIELD_LABEL } from '@/components/ui/field-styles'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -88,7 +89,7 @@ export function DriveSettings({ firmId, actorRole }: { firmId: string; actorRole
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <HardDrive className="text-primary mt-1 h-4 w-4" />
+            <HardDrive className="text-muted-foreground mt-0.5 h-4 w-4" />
             <div>
               <CardTitle className="text-base">Google Drive</CardTitle>
               <CardDescription className="mt-1">
@@ -109,7 +110,9 @@ export function DriveSettings({ firmId, actorRole }: { firmId: string; actorRole
         ) : (
           <form className="space-y-4" onSubmit={submit}>
             <div className="space-y-1.5">
-              <Label htmlFor="drive-root-folder">Carpeta raíz de Drive</Label>
+              <Label htmlFor="drive-root-folder" className={FIELD_LABEL}>
+                Carpeta raíz de Drive
+              </Label>
               <Input
                 id="drive-root-folder"
                 disabled={!canManage || verify.isPending}

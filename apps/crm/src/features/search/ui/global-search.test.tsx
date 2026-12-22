@@ -61,6 +61,8 @@ describe('GlobalSearch', () => {
     expect(css).toMatch(
       /@media\s*\(min-width:\s*48rem\)\s*\{\s*\.global-search-dialog\s*\{[^}]*height:\s*auto/s,
     )
+    // Con position: fixed, la animación de apertura lo dejaba a media pantalla en móvil.
+    expect(css).not.toMatch(/\.global-search-dialog\s*\{[^}]*position:\s*fixed/s)
     expect(css).toMatch(/\.global-search-results\s*\{\s*max-height:\s*min\(60dvh, 30rem\)/)
     render(<SearchHarness />)
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })

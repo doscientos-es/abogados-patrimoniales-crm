@@ -144,11 +144,11 @@ export function InformesDashboard() {
   )
 
   return (
-    <div className="pb-6">
+    <div>
       <SectionHeader title="Informes" />
 
       <section
-        className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        className="stat-strip mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
         aria-label="Indicadores principales"
       >
         <MetricTile
@@ -222,13 +222,15 @@ function MetricTile({
     danger: 'text-destructive',
   }
   return (
-    <article className="bg-card min-w-0 rounded-xl border p-4 shadow-sm">
-      <div className={`mb-4 flex items-center gap-2 text-xs font-medium ${tones[tone]}`}>
+    <article className="stat-item bg-card min-w-0 rounded-xl border p-4 shadow-sm">
+      <div className={`mb-2.5 flex items-center gap-2 text-xs font-medium ${tones[tone]}`}>
         <Icon className="size-4" aria-hidden="true" />
         <span>{label}</span>
       </div>
-      <p className="font-serif text-2xl font-semibold tabular-nums sm:text-3xl">{value}</p>
-      <p className="text-muted-foreground mt-1 text-xs">{note}</p>
+      <p className="stat-value font-serif text-2xl font-semibold tabular-nums sm:text-3xl">
+        {value}
+      </p>
+      <p className="text-muted-foreground stat-note mt-1 text-xs">{note}</p>
     </article>
   )
 }
@@ -245,7 +247,7 @@ function RevenueChart({ trend, pending }: { trend: TrendPoint[]; pending: number
       .join(' ')
   return (
     <section className="bg-card rounded-xl border p-5 shadow-sm" aria-labelledby="ritmo-economico">
-      <header className="flex items-start justify-between gap-3">
+      <header className="flex items-start justify-between gap-3 max-sm:flex-col max-sm:gap-2">
         <div>
           <h2 id="ritmo-economico" className="text-sm font-semibold tracking-wide uppercase">
             Ritmo económico
@@ -364,7 +366,7 @@ function ExecutionCard({
         />
       )}
       {total ? (
-        <div className="bg-muted/55 mt-6 rounded-lg px-3 py-3">
+        <div className="bg-muted/55 mt-4 rounded-lg px-3 py-2.5">
           <div className="flex justify-between text-xs">
             <span className="text-muted-foreground">Siguiente objetivo</span>
             <span className="font-semibold">Convertir actividad en cierre</span>
@@ -451,12 +453,12 @@ function AttentionCard({
         <p className="text-muted-foreground mt-1 text-sm">Señales que conviene resolver primero.</p>
       </header>
       {hasAttention ? (
-        <div className="mt-5 space-y-2">
+        <div className="mt-3 space-y-1">
           {items.map(({ label, value, href, icon: Icon }) => (
             <Link
               key={label}
               to={href}
-              className="group hover:bg-secondary/80 flex items-center gap-3 rounded-lg px-2 py-3 transition-colors"
+              className="group hover:bg-secondary/80 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors"
             >
               <span className="text-destructive grid size-8 place-items-center">
                 <Icon className="size-4" />
@@ -471,7 +473,7 @@ function AttentionCard({
               <ArrowUpRight className="text-muted-foreground size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </Link>
           ))}
-          <div className="bg-warning/10 text-warning-foreground mt-4 rounded-lg px-3 py-2.5 text-xs">
+          <div className="bg-warning/10 text-warning-foreground mt-3 rounded-lg px-3 py-2.5 text-xs">
             <strong className="block text-sm">{formatCurrency(pending, 'EUR')} por cobrar</strong>
             <span className="mt-0.5 block opacity-80">
               Importe pendiente de todas las facturas activas.

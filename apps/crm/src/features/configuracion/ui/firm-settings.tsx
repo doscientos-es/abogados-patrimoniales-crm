@@ -1,15 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, CheckCircle2, KeyRound, LoaderCircle, Save } from 'lucide-react'
+import { Building2, KeyRound, LoaderCircle, MapPin, Save, UserRound } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
 import { UserAvatar } from '@/components/common'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
+import { FIELD_BOX, FIELD_LABEL } from '@/components/ui/field-styles'
 import { Input } from '@/components/ui/input'
+import { SectionCard } from '@/components/ui/section-card'
 import { Textarea } from '@/components/ui/textarea'
-import { UnderlineTabs } from '@/components/ui/underline-tabs'
+import { UnderlineTabs, type UnderlineTabItem } from '@/components/ui/underline-tabs'
 import { requestPasswordReset, useActiveMembership, useAuthSession } from '@/features/auth'
+import {
+  visibleSettingsTabs,
+  type SettingsTab,
+} from '@/features/configuracion/application/settings-tabs'
 import { DocumentTypesCatalog } from '@/features/configuracion/ui/document-types-catalog'
 import { QuoteCatalogAdmin } from '@/features/crm/ui/quote-catalog-admin'
 import { PersonalGmailCard } from '@/features/gmail'
@@ -101,24 +107,18 @@ function useConfigurationData(firmId: string | undefined, userId: string | undef
   })
 }
 
-export const SETTINGS_TABS = [
-  'firm',
-  'profile',
-  'team',
-  'catalogs',
-  'services',
-  'blocks',
-  'quoteTemplates',
-  'clientManual',
-  'drive',
-  'changelog',
-] as const
-
-export type SettingsTab = (typeof SETTINGS_TABS)[number]
-
-export function isSettingsTab(tab: unknown): tab is SettingsTab {
-  return typeof tab === 'string' && (SETTINGS_TABS as readonly string[]).includes(tab)
-}
+const TAB_ITEMS: Array<UnderlineTabItem<SettingsTab>> = [
+  { id: 'firm', label: 'Despacho' },
+  { id: 'profile', label: 'Mi perfil' },
+  { id: 'team', label: 'Equipo' },
+  { id: 'catalogs', label: 'Catálogos' },
+  { id: 'services', label: 'Servicios' },
+  { id: 'blocks', label: 'Bloques del encargo' },
+  { id: 'quoteTemplates', label: 'Plantillas · Presupuestos' },
+  { id: 'clientManual', label: 'Manual del cliente' },
+  { id: 'drive', label: 'Conexiones' },
+  { id: 'changelog', label: 'Novedades' },
+]
 
 export function FirmSettings({
   activeTab,
@@ -136,7 +136,6 @@ export function FirmSettings({
   const [firmDraft, setFirmDraft] = useState<FirmForm | null>(null)
   const [profileDraft, setProfileDraft] = useState<string | null>(null)
   const [localTab, setLocalTab] = useState<SettingsTab>('firm')
-  const tab = activeTab ?? localTab
   const setTab = onSelectTab ?? setLocalTab
 
   const invalidate = () => {
@@ -222,6 +221,11 @@ export function FirmSettings({
   }
 
   const canEditFirm = membership.data?.role === 'owner' || membership.data?.role === 'admin'
+  const gmailEnabled = import.meta.env['VITE_LEX_GMAIL_ENABLED'] === 'true'
+  const visibleTabs = visibleSettingsTabs(membership.data?.role, gmailEnabled)
+  const requestedTab = activeTab ?? localTab
+  // Un enlace directo a una sección que no le corresponde lleva a su perfil.
+  const tab = visibleTabs.includes(requestedTab) ? requestedTab : 'profile'
   const firmForm: FirmForm = firmDraft ?? {
     name: configuration.data.firm.name,
     ...(configuration.data.settings ?? EMPTY_SETTINGS),
@@ -232,21 +236,10 @@ export function FirmSettings({
     setFirmDraft({ ...firmForm, [field]: value })
 
   return (
-    <div className="space-y-4">
+    <div className="compact-sections space-y-4">
       <UnderlineTabs
         ariaLabel="Secciones de configuración"
-        items={[
-          { id: 'firm', label: 'Despacho' },
-          { id: 'profile', label: 'Mi perfil' },
-          { id: 'team', label: 'Equipo' },
-          { id: 'catalogs', label: 'Catálogos' },
-          { id: 'services', label: 'Servicios' },
-          { id: 'blocks', label: 'Bloques del encargo' },
-          { id: 'quoteTemplates', label: 'Plantillas · Presupuestos' },
-          { id: 'clientManual', label: 'Manual del cliente' },
-          { id: 'drive', label: 'Conexiones' },
-          { id: 'changelog', label: 'Novedades' },
-        ]}
+        items={TAB_ITEMS.filter(({ id }) => visibleTabs.includes(id))}
         value={tab}
         onChange={setTab}
       />
@@ -259,117 +252,105 @@ export function FirmSettings({
       ) : null}
 
       {tab === 'firm' ? (
-        <Card className="border-border/80 shadow-sm">
-          <CardHeader className="border-border/70 bg-muted/20 border-b">
-            <div className="flex items-start gap-3">
-              <span className="bg-primary/10 text-primary flex size-9 items-center justify-center rounded-lg">
-                <Building2 className="h-4 w-4" />
-              </span>
-              <div>
-                <CardTitle className="text-base">Datos del despacho</CardTitle>
-                <CardDescription className="mt-1">
-                  Información general utilizada para identificar al despacho en el CRM.
-                </CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="pt-6">
-            <form
-              className="space-y-5"
-              onSubmit={(event: FormEvent<HTMLFormElement>) => {
-                event.preventDefault()
-                if (canEditFirm) saveFirm.mutate(firmForm)
-              }}
-            >
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Nombre comercial" required>
-                  <Input
-                    disabled={!canEditFirm}
-                    maxLength={160}
-                    minLength={2}
-                    required
-                    value={firmForm.name}
-                    onChange={(event) => updateFirmField('name', event.target.value)}
-                  />
-                </Field>
-                <Field label="Razón social">
-                  <Input
-                    disabled={!canEditFirm}
-                    maxLength={240}
-                    value={firmForm.legal_name}
-                    onChange={(event) => updateFirmField('legal_name', event.target.value)}
-                  />
-                </Field>
-                <Field label="NIF">
-                  <Input
-                    disabled={!canEditFirm}
-                    maxLength={40}
-                    value={firmForm.tax_id}
-                    onChange={(event) => updateFirmField('tax_id', event.target.value)}
-                  />
-                </Field>
-                <Field label="Colegiación o referencia profesional">
-                  <Input
-                    disabled={!canEditFirm}
-                    maxLength={240}
-                    value={firmForm.professional_registration}
-                    onChange={(event) =>
-                      updateFirmField('professional_registration', event.target.value)
-                    }
-                  />
-                </Field>
-              </div>
-              <Field label="Domicilio profesional">
-                <Textarea
+        <form
+          className="grid gap-3 xl:grid-cols-2!"
+          onSubmit={(event: FormEvent<HTMLFormElement>) => {
+            event.preventDefault()
+            if (canEditFirm) saveFirm.mutate(firmForm)
+          }}
+        >
+          <SectionCard icon={Building2} title="Datos del despacho">
+            <div className="grid gap-3 sm:grid-cols-2!">
+              <Field label="Nombre comercial" required>
+                <Input
+                  className={FIELD_BOX}
                   disabled={!canEditFirm}
-                  maxLength={500}
-                  rows={3}
-                  value={firmForm.address}
-                  onChange={(event) => updateFirmField('address', event.target.value)}
+                  maxLength={160}
+                  minLength={2}
+                  required
+                  value={firmForm.name}
+                  onChange={(event) => updateFirmField('name', event.target.value)}
                 />
               </Field>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-                <p className="text-muted-foreground text-xs">
-                  {canEditFirm
-                    ? 'Los cambios se guardan para todos los miembros del despacho.'
-                    : 'Solo propietarios y administradores pueden editar estos datos.'}
-                </p>
-                {canEditFirm ? (
-                  <Button disabled={saveFirm.isPending} type="submit">
-                    <Save className="h-4 w-4" />
-                    {saveFirm.isPending ? 'Guardando…' : 'Guardar datos del despacho'}
-                  </Button>
-                ) : null}
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+              <Field label="Razón social">
+                <Input
+                  className={FIELD_BOX}
+                  disabled={!canEditFirm}
+                  maxLength={240}
+                  value={firmForm.legal_name}
+                  onChange={(event) => updateFirmField('legal_name', event.target.value)}
+                />
+              </Field>
+              <Field label="NIF">
+                <Input
+                  className={FIELD_BOX}
+                  disabled={!canEditFirm}
+                  maxLength={40}
+                  value={firmForm.tax_id}
+                  onChange={(event) => updateFirmField('tax_id', event.target.value)}
+                />
+              </Field>
+              <Field label="Colegiación o referencia profesional">
+                <Input
+                  className={FIELD_BOX}
+                  disabled={!canEditFirm}
+                  maxLength={240}
+                  value={firmForm.professional_registration}
+                  onChange={(event) =>
+                    updateFirmField('professional_registration', event.target.value)
+                  }
+                />
+              </Field>
+            </div>
+          </SectionCard>
+          <SectionCard icon={MapPin} title="Domicilio">
+            <Field label="Domicilio profesional">
+              <Textarea
+                disabled={!canEditFirm}
+                maxLength={500}
+                rows={3}
+                className="bg-muted/30! text-[13px]!"
+                value={firmForm.address}
+                onChange={(event) => updateFirmField('address', event.target.value)}
+              />
+            </Field>
+          </SectionCard>
+          <div className="flex flex-wrap items-center justify-between gap-3 xl:col-span-2!">
+            <p className="text-muted-foreground text-xs">
+              {canEditFirm
+                ? 'Los cambios se guardan para todos los miembros del despacho.'
+                : 'Solo propietarios y administradores pueden editar estos datos.'}
+            </p>
+            {canEditFirm ? (
+              <Button disabled={saveFirm.isPending} type="submit">
+                <Save className="h-4 w-4" />
+                {saveFirm.isPending ? 'Guardando…' : 'Guardar datos del despacho'}
+              </Button>
+            ) : null}
+          </div>
+        </form>
       ) : null}
 
       {tab === 'profile' ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card className="border-border/80 shadow-sm">
-            <CardHeader>
-              <div className="flex items-start gap-3">
-                <UserAvatar name={profileName} seed={session.user?.id ?? profileEmail} size="lg" />
-                <div>
-                  <CardTitle className="text-base">Mi perfil</CardTitle>
-                  <CardDescription className="mt-1">
-                    Actualiza el nombre visible dentro del CRM.
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <form
-                className="space-y-4"
-                onSubmit={(event: FormEvent<HTMLFormElement>) => {
-                  event.preventDefault()
-                  saveProfile.mutate(profileName)
-                }}
-              >
+        <div className="grid gap-3 xl:grid-cols-2!">
+          <SectionCard
+            icon={UserRound}
+            title="Mi perfil"
+            action={
+              <UserAvatar name={profileName} seed={session.user?.id ?? profileEmail} size="sm" />
+            }
+          >
+            <form
+              className="space-y-3"
+              onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                event.preventDefault()
+                saveProfile.mutate(profileName)
+              }}
+            >
+              <div className="grid items-start gap-3 sm:grid-cols-2!">
                 <Field label="Nombre visible" required>
                   <Input
+                    className={FIELD_BOX}
                     maxLength={160}
                     minLength={2}
                     required
@@ -378,35 +359,42 @@ export function FirmSettings({
                   />
                 </Field>
                 <Field label="Correo profesional">
-                  <Input className="bg-muted/40" value={profileEmail} disabled readOnly />
+                  <Input className={FIELD_BOX} value={profileEmail} disabled readOnly />
                   <span className="text-muted-foreground block text-xs font-normal">
                     El correo de acceso no se puede cambiar desde la aplicación.
                   </span>
                 </Field>
-                <div className="flex flex-wrap gap-2">
-                  <Button disabled={saveProfile.isPending} type="submit">
-                    <Save className="h-4 w-4" />
-                    {saveProfile.isPending ? 'Guardando…' : 'Guardar cambios'}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={saveProfile.isPending}
-                    onClick={() => {
-                      if (!profileEmail || profileEmail === 'Sin correo disponible') return
-                      void requestPasswordReset(profileEmail)
-                        .then(() =>
-                          toast.success('Te hemos enviado un enlace para cambiar la contraseña.'),
-                        )
-                        .catch(() => toast.error('No se ha podido enviar el enlace de cambio.'))
-                    }}
-                  >
-                    <KeyRound className="h-4 w-4" /> Cambiar contraseña
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
+              </div>
+              <div className="flex justify-end">
+                <Button disabled={saveProfile.isPending} type="submit">
+                  <Save className="h-4 w-4" />
+                  {saveProfile.isPending ? 'Guardando…' : 'Guardar cambios'}
+                </Button>
+              </div>
+            </form>
+          </SectionCard>
+          <SectionCard icon={KeyRound} title="Contraseña">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-muted-foreground text-sm">
+                Te enviaremos un enlace a tu correo para cambiarla.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saveProfile.isPending}
+                onClick={() => {
+                  if (!profileEmail || profileEmail === 'Sin correo disponible') return
+                  void requestPasswordReset(profileEmail)
+                    .then(() =>
+                      toast.success('Te hemos enviado un enlace para cambiar la contraseña.'),
+                    )
+                    .catch(() => toast.error('No se ha podido enviar el enlace de cambio.'))
+                }}
+              >
+                Cambiar contraseña
+              </Button>
+            </div>
+          </SectionCard>
         </div>
       ) : null}
 
@@ -421,23 +409,34 @@ export function FirmSettings({
       ) : null}
 
       {tab === 'catalogs' ? (
-        <div className="grid gap-4">
+        <div className="grid gap-3">
           <CatalogsSettings
             firmId={firmId ?? ''}
             actorRole={membership.data?.role ?? 'paralegal'}
           />
-          <DocumentTypesCatalog firmId={firmId ?? ''} canManage={canEditFirm} />
-          <JudicialCourtsCatalog firmId={firmId ?? ''} canManage={canEditFirm} />
+          {canEditFirm ? (
+            <>
+              <DocumentTypesCatalog firmId={firmId ?? ''} canManage />
+              <JudicialCourtsCatalog firmId={firmId ?? ''} canManage />
+            </>
+          ) : null}
         </div>
       ) : null}
 
       {tab === 'drive' ? (
-        <div className="grid gap-4">
-          <DriveSettings actorRole={membership.data?.role ?? 'paralegal'} firmId={firmId ?? ''} />
-          <CalendarSettings
-            actorRole={membership.data?.role ?? 'paralegal'}
-            firmId={firmId ?? ''}
-          />
+        <div className="grid gap-3">
+          {canEditFirm ? (
+            <>
+              <DriveSettings
+                actorRole={membership.data?.role ?? 'paralegal'}
+                firmId={firmId ?? ''}
+              />
+              <CalendarSettings
+                actorRole={membership.data?.role ?? 'paralegal'}
+                firmId={firmId ?? ''}
+              />
+            </>
+          ) : null}
           {firmId && userId ? (
             <PersonalGmailCard firmId={firmId} userId={userId} view="connection" />
           ) : null}
@@ -445,16 +444,6 @@ export function FirmSettings({
       ) : null}
 
       {tab === 'changelog' ? <ChangelogSettings /> : null}
-
-      {tab === 'firm' ? (
-        <div className="border-primary/20 bg-primary/5 flex gap-2 rounded-lg border p-3.5 text-sm">
-          <CheckCircle2 className="text-primary mt-0.5 h-4 w-4 shrink-0" />
-          <p>
-            La configuración del despacho se guarda de forma persistente y está aislada del resto de
-            despachos.
-          </p>
-        </div>
-      ) : null}
     </div>
   )
 }
@@ -469,8 +458,8 @@ function Field({
   children: React.ReactNode
 }) {
   return (
-    <label className="block space-y-1.5 text-sm font-medium">
-      <span>
+    <label className="block space-y-1">
+      <span className={FIELD_LABEL}>
         {label}
         {required ? <span className="text-destructive"> *</span> : null}
       </span>

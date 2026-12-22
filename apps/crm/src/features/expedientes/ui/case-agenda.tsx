@@ -8,11 +8,14 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   buildMonthGrid,
+  dayKey,
   isSameDay,
   isSameMonth,
   shiftMonth,
   startOfMonth,
+  type CalendarEntry,
 } from '@/features/calendar/application/calendar-model'
+import { MonthCompact } from '@/features/calendar/ui/month-compact'
 import {
   AGENDA_BUCKETS,
   agendaBucket,
@@ -24,6 +27,7 @@ import {
   type AgendaEntry,
 } from '@/features/expedientes/application/case-agenda'
 import type { CrearTareaInput, TareaPersistida } from '@/features/tareas'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
@@ -229,6 +233,7 @@ export function AgendaSection({
           month={month}
           entries={visible}
           onShift={(amount) => setMonth((current) => shiftMonth(current, amount))}
+          onMonthChange={setMonth}
           onPickDay={(day) => setDialog({ kind: 'Evento', title: '', date: isoDay(day) })}
         />
       )}
@@ -264,13 +269,21 @@ function MonthView({
   month,
   entries,
   onShift,
+  onMonthChange,
   onPickDay,
 }: {
   month: Date
   entries: AgendaEntry[]
   onShift: (amount: number) => void
+  onMonthChange: (month: Date) => void
   onPickDay: (day: Date) => void
 }) {
+  const isMobile = useIsMobile()
+  const entriesByDay = new Map<string, CalendarEntry[]>()
+  for (const { task, date } of entries) {
+    const key = dayKey(date)
+    entriesByDay.set(key, [...(entriesByDay.get(key) ?? []), { task, date, dayKey: key }])
+  }
   return (
     <Card>
       <CardContent className="pt-4">
@@ -285,44 +298,57 @@ function MonthView({
             <ChevronRight className="size-4" aria-hidden="true" />
           </IconButton>
         </div>
-        <div className="grid grid-cols-7 gap-px text-xs">
-          {WEEKDAYS.map((weekday) => (
-            <div key={weekday} className="text-muted-foreground py-1 text-center font-medium">
-              {weekday}
-            </div>
-          ))}
-          {buildMonthGrid(month).map((day) => {
-            const items = entries.filter((entry) => isSameDay(entry.date, day))
-            return (
-              <button
-                key={day.toISOString()}
-                type="button"
-                title="Añadir apunte este día"
-                onClick={() => onPickDay(day)}
-                className={cn(
-                  'hover:bg-muted/60 min-h-20 rounded border p-1 text-left align-top',
-                  !isSameMonth(day, month) && 'opacity-40',
-                  isSameDay(day, new Date()) && 'border-primary',
-                )}
-              >
-                <span className="font-medium">{day.getDate()}</span>
-                <div className="mt-1 space-y-0.5">
-                  {items.slice(0, 3).map((entry) => (
-                    <div
-                      key={entry.task.id}
-                      className={cn('truncate rounded border px-1', TONE[entry.task.tipo])}
-                    >
-                      {entry.task.titulo}
-                    </div>
-                  ))}
-                  {items.length > 3 ? (
-                    <div className="text-muted-foreground">+{items.length - 3}</div>
-                  ) : null}
-                </div>
-              </button>
-            )
-          })}
-        </div>
+        {isMobile ? (
+          <div className="-mx-4 -mb-4 border-t">
+            <MonthCompact
+              days={buildMonthGrid(month)}
+              month={month}
+              entriesByDay={entriesByDay}
+              onMonthChange={onMonthChange}
+              onCreateEvent={onPickDay}
+              renderEntry={(entry) => <AgendaRow key={entry.task.id} entry={entry} />}
+            />
+          </div>
+        ) : (
+          <div className="grid grid-cols-7 gap-px text-xs">
+            {WEEKDAYS.map((weekday) => (
+              <div key={weekday} className="text-muted-foreground py-1 text-center font-medium">
+                {weekday}
+              </div>
+            ))}
+            {buildMonthGrid(month).map((day) => {
+              const items = entries.filter((entry) => isSameDay(entry.date, day))
+              return (
+                <button
+                  key={day.toISOString()}
+                  type="button"
+                  title="Añadir apunte este día"
+                  onClick={() => onPickDay(day)}
+                  className={cn(
+                    'hover:bg-muted/60 min-h-20 rounded border p-1 text-left align-top',
+                    !isSameMonth(day, month) && 'opacity-40',
+                    isSameDay(day, new Date()) && 'border-primary',
+                  )}
+                >
+                  <span className="font-medium">{day.getDate()}</span>
+                  <div className="mt-1 space-y-0.5">
+                    {items.slice(0, 3).map((entry) => (
+                      <div
+                        key={entry.task.id}
+                        className={cn('truncate rounded border px-1', TONE[entry.task.tipo])}
+                      >
+                        {entry.task.titulo}
+                      </div>
+                    ))}
+                    {items.length > 3 ? (
+                      <div className="text-muted-foreground">+{items.length - 3}</div>
+                    ) : null}
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        )}
       </CardContent>
     </Card>
   )

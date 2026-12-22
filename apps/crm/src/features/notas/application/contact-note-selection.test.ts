@@ -31,5 +31,7 @@ describe('notesForContact', () => {
       'case',
     ])
     expect(notesForContact(notes, '', leadIds)).toEqual([])
+    const archived = notes.map((note) => Object.assign({}, note, { status: 'archived' }))
+    expect(notesForContact(archived, 'c1', leadIds)).toEqual([])
   })
 })

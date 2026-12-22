@@ -60,10 +60,14 @@ vi.mock('@/shared/infrastructure/supabase', () => ({
   getSupabaseBrowserClient: () => null,
 }))
 
+const mobile = vi.hoisted(() => ({ value: false }))
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => mobile.value }))
+
 import { CalendarPage } from './calendar-page'
 
 afterEach(() => {
   cleanup()
+  mobile.value = false
   mocks.tasks = []
   mocks.createTask.mockClear()
   mocks.editTask.mockClear()
@@ -219,5 +223,56 @@ describe('CalendarPage', () => {
     expect(
       screen.getByRole('link', { name: 'Abrir ficha de la cita' }).getAttribute('href'),
     ).toContain('/oportunidades/lead-1')
+  })
+
+  it('shows only priority dates when the priority count is pressed, and all of them again', () => {
+    const task = (id: string, critico: boolean) => ({
+      id,
+      tipo: 'Evento',
+      titulo: id,
+      estado: 'Pendiente',
+      critico,
+      venceEn: new Date().toISOString(),
+    })
+    mocks.tasks = [task('Urgente', true), task('Normal', false)]
+    renderCalendar()
+    const normal = () => screen.queryByRole('button', { name: 'Ver detalles de Normal' })
+    const toggle = screen.getByRole('button', { name: '1 prioritaria' })
+    expect(normal()).toBeTruthy()
+
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-pressed')).toBe('true')
+    expect(normal()).toBeNull()
+    expect(screen.getByRole('button', { name: 'Ver detalles de Urgente' })).toBeTruthy()
+
+    fireEvent.click(toggle)
+    expect(normal()).toBeTruthy()
+  })
+
+  it('on mobile lists the events of the pressed day and creates one on that day', () => {
+    mobile.value = true
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 8, 14, 12))
+    mocks.tasks = [
+      {
+        id: 'task-1',
+        tipo: 'Evento',
+        titulo: 'Firma en notaría',
+        estado: 'Pendiente',
+        venceEn: new Date(2026, 8, 18, 10).toISOString(),
+      },
+    ]
+    renderCalendar()
+    expect(screen.getByText('Sin fechas este día.')).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ver el 18 de septiembre de 2026 (1 fecha)' }),
+    )
+    expect(screen.getByRole('button', { name: 'Ver detalles de Firma en notaría' })).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Crear evento el 18 de septiembre de 2026' }),
+    )
+    expect((screen.getByLabelText('Fecha *') as HTMLInputElement).value).toBe('2026-09-18')
   })
 })

@@ -431,7 +431,7 @@ describe('Documents', () => {
     )
   })
 
-  it('moves a validated document between active workflow columns by dragging its handle', async () => {
+  it('moves a validated document between active workflow columns by dragging its card', async () => {
     renderDocuments()
     fireEvent.click(await screen.findByRole('button', { name: /flujo documental/i }))
 
@@ -440,12 +440,10 @@ describe('Documents', () => {
       getData: vi.fn(() => 'document-1'),
       setData: vi.fn(),
     }
-    fireEvent.dragStart(
-      await screen.findByRole('button', { name: 'Arrastrar Poder notarial.pdf' }),
-      {
-        dataTransfer,
-      },
-    )
+    const card = (await screen.findByText('Poder notarial.pdf')).closest('[draggable="true"]')
+    if (!card) throw new Error('No se encontró la tarjeta del documento.')
+    expect(card.className).toContain('cursor-grab')
+    fireEvent.dragStart(card, { dataTransfer })
     const targetColumn = screen.getByRole('heading', { name: 'En tratamiento' }).closest('section')
     if (!targetColumn) throw new Error('No se encontró la columna de destino.')
     fireEvent.dragOver(targetColumn, { dataTransfer })

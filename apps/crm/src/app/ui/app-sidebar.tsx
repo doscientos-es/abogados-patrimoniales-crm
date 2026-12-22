@@ -71,6 +71,7 @@ export function AppSidebar({
   isMobile,
   onClose,
   onNavigate,
+  onLogoClick,
   closeButtonRef,
 }: {
   open: boolean
@@ -78,6 +79,7 @@ export function AppSidebar({
   isMobile: boolean
   onClose: () => void
   onNavigate: () => void
+  onLogoClick?: () => void
   closeButtonRef: RefObject<HTMLButtonElement | null>
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
@@ -124,7 +126,10 @@ export function AppSidebar({
                 'focus-visible:ring-sidebar-ring flex min-w-0 items-center gap-3 rounded-xl outline-none focus-visible:ring-2',
                 collapsed ? 'justify-center' : 'flex-1 px-1 py-1',
               )}
-              onClick={onNavigate}
+              onClick={() => {
+                onNavigate()
+                onLogoClick?.()
+              }}
             >
               <img
                 src="/logo-lex.svg"

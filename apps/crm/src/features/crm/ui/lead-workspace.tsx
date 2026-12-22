@@ -919,7 +919,7 @@ export function LeadWorkspace({
           ) : relatedNotes.length ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {relatedNotes.map((note) => (
-                <InternalNoteSticker key={note.id} note={note} />
+                <InternalNoteSticker key={note.id} note={note} firmId={firmId} />
               ))}
             </div>
           ) : (
@@ -1878,7 +1878,7 @@ export function LeadTasksTable({
         </p>
       ) : tasks.length ? (
         <div className="border-border overflow-x-auto border-y">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="stack-table w-full text-left text-sm sm:min-w-[760px]">
             <caption className="sr-only">Tareas vinculadas a este Lead</caption>
             <thead className="bg-muted/50 text-muted-foreground text-xs font-medium tracking-wide uppercase">
               <tr>
@@ -1905,7 +1905,7 @@ export function LeadTasksTable({
             <tbody className="divide-border divide-y">
               {tasks.map((task) => (
                 <tr key={task.id} className="hover:bg-muted/30 transition-colors">
-                  <td className="max-w-md px-4 py-3">
+                  <td data-cell="main" className="max-w-md px-4 py-3">
                     <p className="font-medium">{task.titulo}</p>
                     {task.descripcion ? (
                       <p className="text-muted-foreground mt-1 line-clamp-1 text-xs">
@@ -1913,13 +1913,13 @@ export function LeadTasksTable({
                       </p>
                     ) : null}
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Responsable" className="px-4 py-3">
                     {memberNames.get(task.asignadoId ?? '') ?? 'Sin asignar'}
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Vencimiento" className="px-4 py-3">
                     {task.venceEn ? dateText(task.venceEn) : 'Sin fecha'}
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Prioridad" className="px-4 py-3">
                     <Badge
                       role="img"
                       aria-label={`Prioridad ${task.critico ? 'crítica' : task.prioridad}`}
@@ -1929,12 +1929,12 @@ export function LeadTasksTable({
                       <Flag className="h-3 w-3" aria-hidden="true" />
                     </Badge>
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Estado" className="px-4 py-3">
                     <Badge variant={task.estado === 'Completada' ? 'secondary' : 'outline'}>
                       {task.estado}
                     </Badge>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td data-cell="actions" className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
                       <Button
                         type="button"

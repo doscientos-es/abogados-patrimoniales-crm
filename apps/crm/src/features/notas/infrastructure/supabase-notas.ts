@@ -527,6 +527,7 @@ export function useConvertirNotaEnTarea(firmId: string | undefined) {
 
 export function useActualizarEstadoNota(firmId: string | undefined) {
   const queryClient = useQueryClient()
+  const queryKey = ['crm', 'notes', firmId]
   return useMutation({
     mutationFn: async (input: {
       noteId: string
@@ -565,6 +566,27 @@ export function useActualizarEstadoNota(firmId: string | undefined) {
       })
       if (error) throw error
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['crm', 'notes', firmId] }),
+    // Las marcas se ven al instante; si el servidor falla, se restauran.
+    onMutate: async ({ noteId, highlighted, critical }) => {
+      if (highlighted === undefined && critical === undefined) return undefined
+      await queryClient.cancelQueries({ queryKey })
+      const previous = queryClient
+        .getQueryData<NotaRemota[]>(queryKey)
+        ?.find((note) => note.id === noteId)
+      if (!previous) return undefined
+      const patch = (values: Pick<NotaRemota, 'highlighted' | 'critical'>) =>
+        queryClient.setQueryData<NotaRemota[]>(queryKey, (notes) =>
+          notes?.map((note) => (note.id === noteId ? { ...note, ...values } : note)),
+        )
+      patch({
+        highlighted: highlighted ?? previous.highlighted,
+        critical: critical ?? previous.critical,
+      })
+      return {
+        restore: () => patch({ highlighted: previous.highlighted, critical: previous.critical }),
+      }
+    },
+    onError: (_error, _input, context) => context?.restore(),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey }),
   })
 }

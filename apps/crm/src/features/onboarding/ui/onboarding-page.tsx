@@ -195,6 +195,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
     const results = await Promise.all(boardQueries.map((query) => query.refetch()))
     if (results.some((result) => result.isError))
       toast.error('No se pudo actualizar todo el tablero.')
+    else toast.success('Onboarding actualizado.')
   }
   const proximaReferencia = useMemo(
     () => siguienteReferenciaExpediente((expedientes.data ?? []).map((item) => item.referencia)),
@@ -305,7 +306,14 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
               disabled={!firmId || boardQueries.some((query) => query.isFetching)}
               onClick={() => void refreshBoard()}
             >
-              <RefreshCw className="size-4" aria-hidden="true" /> Actualizar
+              <RefreshCw
+                className={cn(
+                  'size-4',
+                  boardQueries.some((query) => query.isFetching) && 'animate-spin',
+                )}
+                aria-hidden="true"
+              />{' '}
+              Actualizar
             </Button>
             <Link
               to="/oportunidades"
@@ -340,12 +348,12 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
         </div>
       ) : (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:contents!">
             <select
               aria-label="Filtrar por responsable"
               value={responsable}
               onChange={(event) => setResponsable(event.target.value)}
-              className="border-input bg-card h-9 rounded-md border px-3 text-sm"
+              className="border-input bg-card h-10 rounded-md border px-3 text-sm max-sm:w-full"
             >
               <option value="todos">Todos los responsables</option>
               {(miembros.data ?? []).map((item) => (

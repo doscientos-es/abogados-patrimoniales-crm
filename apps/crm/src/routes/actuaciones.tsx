@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
 import { useMiembrosDespacho } from '@/features/crm'
 import { useActuacionesDespacho, useExpedientesPersistentes } from '@/features/expedientes'
+import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/actuaciones')({ component: ActuacionesPage })
 
@@ -74,59 +75,52 @@ function ActuacionesPage() {
           </CardContent>
         </Card>
       ) : (
-        <ol className="space-y-3">
+        <ol className="bg-card divide-y overflow-hidden rounded-lg border">
           {activities.data.map((activity) => {
             const caseItem = caseNames.get(activity.expedienteId)
             const milestone = activity.relevancia === 'milestone'
             return (
-              <li key={activity.id}>
-                <Card className={milestone ? 'border-l-4 border-amber-500/60' : undefined}>
-                  <CardContent className="grid gap-3 py-4 sm:grid-cols-[1fr_auto]">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant="secondary"
-                          className={
-                            milestone
-                              ? 'gap-1 bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100'
-                              : undefined
-                          }
-                        >
-                          {milestone ? (
-                            <Star className="size-3 fill-current" aria-hidden="true" />
-                          ) : null}
-                          {activity.tipo}
-                        </Badge>
-                      </div>
-                      {/* Como en la ficha del expediente: el resultado manda y el
-                          encargo no se muestra en el listado de actuaciones. */}
-                      <p className="mt-2 text-sm font-medium whitespace-pre-wrap">
-                        {activity.resultado || activity.titulo}
-                      </p>
-                      <div className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                        <span>
-                          {new Intl.DateTimeFormat('es-ES', {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                          }).format(new Date(activity.ocurridaEn))}
-                        </span>
-                        <span>
-                          {activity.resultado ? `${activity.titulo} · ` : ''}
-                          {memberNames.get(activity.asignadoId ?? '') ?? 'Sin responsable'}
-                        </span>
-                      </div>
-                    </div>
-                    {caseItem ? (
-                      <Link
-                        to="/expedientes/$id"
-                        params={{ id: caseItem.id }}
-                        className="text-primary text-sm hover:underline"
-                      >
-                        {caseItem.referencia} · {caseItem.titulo}
-                      </Link>
-                    ) : null}
-                  </CardContent>
-                </Card>
+              <li
+                key={activity.id}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5"
+              >
+                <div className="min-w-0 flex-1 basis-80">
+                  <div className="flex items-start gap-2">
+                    <Badge
+                      variant="secondary"
+                      className={cn(
+                        'shrink-0',
+                        milestone &&
+                          'gap-1 bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100',
+                      )}
+                    >
+                      {milestone ? (
+                        <Star className="size-3 fill-current" aria-hidden="true" />
+                      ) : null}
+                      {activity.tipo}
+                    </Badge>
+                    <p className="min-w-0 text-sm font-medium wrap-anywhere whitespace-pre-wrap">
+                      {activity.resultado || activity.titulo}
+                    </p>
+                  </div>
+                  <p className="text-muted-foreground mt-1 text-xs wrap-anywhere">
+                    {new Intl.DateTimeFormat('es-ES', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    }).format(new Date(activity.ocurridaEn))}
+                    {activity.resultado ? ` · ${activity.titulo}` : ''}
+                    {` · ${memberNames.get(activity.asignadoId ?? '') ?? 'Sin responsable'}`}
+                  </p>
+                </div>
+                {caseItem ? (
+                  <Link
+                    to="/expedientes/$id"
+                    params={{ id: caseItem.id }}
+                    className="text-primary text-xs hover:underline"
+                  >
+                    {caseItem.referencia} · {caseItem.titulo}
+                  </Link>
+                ) : null}
               </li>
             )
           })}

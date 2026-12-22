@@ -198,7 +198,7 @@ export function CrmDashboard() {
 
       <section
         aria-label="Indicadores operativos del CRM"
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
+        className="stat-strip grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
       >
         <CrmMetric label="Leads activos" value={metrics.activeOpportunities.length} tone="info" />
         <CrmMetric
@@ -238,7 +238,7 @@ export function CrmDashboard() {
           title="Indicadores básicos"
           description="Conversión sobre los registros persistentes del despacho."
         >
-          <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+          <div className="stat-strip grid gap-x-8 gap-y-5 sm:grid-cols-2">
             <Kpi label="Conversión comercial" value={`${metrics.conversion} %`} tone="exito" />
             <Kpi
               label="Conversión desde primera cita"
@@ -341,11 +341,13 @@ function CrmMetric({ label, value, tone }: { label: string; value: number; tone:
     <Link
       to="/oportunidades"
       search={{ vista: 'todas', abrir: '' }}
-      className="group bg-card hover:border-primary/40 hover:bg-muted/50 flex min-h-20 items-center justify-between gap-3 rounded-lg border px-3.5 py-3 transition-colors"
+      className="stat-item group bg-card hover:border-primary/40 hover:bg-muted/50 flex min-h-20 items-center justify-between gap-3 rounded-lg border px-3.5 py-3 transition-colors"
     >
-      <div className="flex min-w-0 flex-col items-start gap-2">
+      <div className="flex min-w-0 flex-col items-start gap-2 max-sm:contents!">
         <p className="text-foreground text-sm font-medium">{label}</p>
-        <span className={`rounded-md px-2 py-0.5 text-xl font-semibold tabular-nums ${toneClass}`}>
+        <span
+          className={`stat-value rounded-md px-2 py-0.5 text-xl font-semibold tabular-nums ${toneClass}`}
+        >
           {value}
         </span>
       </div>
@@ -429,9 +431,11 @@ function HorizontalBars({
 
 function Kpi({ label, value, tone }: { label: string; value: string | number; tone: MetricTone }) {
   return (
-    <div className="border-border/70 border-l-2 pl-3 first:border-l-0 first:pl-0 sm:nth-[2n+1]:border-l-0 sm:nth-[2n+1]:pl-0">
+    <div className="stat-item border-border/70 border-l-2 pl-3 first:border-l-0 first:pl-0 sm:nth-[2n+1]:border-l-0 sm:nth-[2n+1]:pl-0">
       <p className="text-muted-foreground text-xs font-medium">{label}</p>
-      <p className={`mt-1 font-serif text-3xl font-semibold tabular-nums ${kpiToneClass[tone]}`}>
+      <p
+        className={`stat-value mt-1 font-serif text-3xl font-semibold tabular-nums ${kpiToneClass[tone]}`}
+      >
         {value}
       </p>
     </div>

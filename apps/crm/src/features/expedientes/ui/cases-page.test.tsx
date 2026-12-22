@@ -66,7 +66,7 @@ describe('CasesPage', () => {
     )
 
     const board = screen.getByLabelText('Kanban de control de expedientes')
-    expect(board.querySelector('div')?.className).toContain('grid-cols-5')
+    expect(board.querySelector('.grid')?.className).toContain('grid-cols-5')
     expect(screen.getByRole('heading', { level: 2, name: 'F3 · CASEWORK' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2, name: 'F4 · DELIVERY' })).toBeTruthy()
     expect(
@@ -85,6 +85,40 @@ describe('CasesPage', () => {
     expect(screen.queryByText('Propuesta, entrega y formalización.')).toBeNull()
     expect(screen.queryByText('Trabajo técnico del expediente.')).toBeNull()
     expect(screen.queryByText('Entrega, propuesta y formalización.')).toBeNull()
+  })
+
+  it('moves a case by dragging the whole card to another column', () => {
+    const onMove = vi.fn().mockResolvedValue(undefined)
+    render(
+      <CasesPage
+        expedientes={[caseworkCase]}
+        contactos={[{ id: 'contact-1', nombre: 'Elena Vargas' }] as never}
+        miembros={[{ id: 'member-1', nombre: 'Laura García' }] as never}
+        tareas={[]}
+        actuaciones={[]}
+        moving={false}
+        onMove={onMove}
+      />,
+    )
+
+    const card = screen.getByText('Planificación sucesoria').closest('[draggable="true"]')
+    if (!card) throw new Error('No se encontró la tarjeta.')
+    const dataTransfer = { effectAllowed: '', getData: vi.fn(() => 'casework-1'), setData: vi.fn() }
+    fireEvent.dragStart(card, { dataTransfer })
+    expect(card.className).toContain('opacity-50')
+
+    const source = screen
+      .getByRole('heading', { level: 3, name: 'Diagnóstico – Objetivos – Estrategia' })
+      .closest('section')
+    const target = screen
+      .getByRole('heading', { level: 3, name: 'Propuesta o borrador' })
+      .closest('section')
+    if (!source || !target) throw new Error('No se encontraron las columnas.')
+    expect(source.className).not.toContain('ring-2')
+    expect(target.className).toContain('ring-2')
+    fireEvent.drop(target, { dataTransfer })
+
+    expect(onMove).toHaveBeenCalledWith(caseworkCase, expect.anything())
   })
 
   it('filters the control board through nature tabs', () => {

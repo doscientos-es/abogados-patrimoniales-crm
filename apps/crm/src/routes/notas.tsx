@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { MobileFilterSelect } from '@/components/ui/mobile-filter-select'
 import { Textarea } from '@/components/ui/textarea'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
 import { useContactos, type ContactoPersistido } from '@/features/contactos'
@@ -52,6 +53,7 @@ import {
   useNotasRemotas,
   type NotaRemota,
 } from '@/features/notas/infrastructure/supabase-notas'
+import { cn } from '@/lib/utils'
 import { NoteAuthor } from '@/shared/ui/note-author'
 
 export const Route = createFileRoute('/notas')({
@@ -221,7 +223,7 @@ function NotesPage() {
           </Button>
         }
       />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="stat-strip grid gap-3 sm:grid-cols-3">
         <Stat label="Activas" value={active.length} />
         <Stat label="Destacadas" value={active.filter((note) => note.highlighted).length} />
         <Stat
@@ -229,7 +231,8 @@ function NotesPage() {
           value={active.filter((note) => note.review_pending || isPast(note.expires_on)).length}
         />
       </div>
-      <div className="flex flex-wrap gap-1.5" aria-label="Vistas de notas">
+      <MobileFilterSelect label="Vista de notas" value={view} options={views} onChange={setView} />
+      <div className="flex flex-wrap gap-1.5 max-sm:hidden!" aria-label="Vistas de notas">
         {views.map(([id, label]) => (
           <Button
             key={id}
@@ -242,15 +245,15 @@ function NotesPage() {
           </Button>
         ))}
       </div>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative">
+      <div className="grid gap-2 max-sm:grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="relative max-sm:col-span-2">
           <Label htmlFor="notes-search" className="sr-only">
             Buscar notas internas
           </Label>
-          <Search className="text-muted-foreground absolute top-2.5 left-3 h-4 w-4" />
+          <Search className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
           <Input
             id="notes-search"
-            className="pl-9"
+            className="h-10! pl-9!"
             placeholder="Buscar en las notas…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -282,7 +285,7 @@ function NotesPage() {
         </select>
         <select
           aria-label="Ordenación"
-          className={selectClass}
+          className={cn(selectClass, 'max-sm:col-span-2')}
           value={sort}
           onChange={(event) => setSort(event.target.value as typeof sort)}
         >
@@ -438,7 +441,7 @@ function NoteCard({
   ) => void onAction({ ...values, noteId: note.id, eventType }, success)
   return (
     <article
-      className={`flex min-h-64 flex-col rounded-sm border p-4 shadow-sm transition-transform hover:-translate-y-0.5 ${tint} ${note.critica ? 'ring-destructive/60 ring-2' : ''} ${inactive ? 'opacity-75' : ''}`}
+      className={`flex min-h-64 min-w-0 flex-col rounded-sm border p-4 wrap-anywhere shadow-sm transition-transform hover:-translate-y-0.5 ${tint} ${note.critica ? 'ring-destructive/60 ring-2' : ''} ${inactive ? 'opacity-75' : ''}`}
     >
       <header className="flex items-start justify-between gap-2">
         <span className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
@@ -1212,9 +1215,9 @@ function ConvertTaskDialog({
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <Card>
-      <CardContent className="p-4">
+      <CardContent className="stat-item p-4">
         <p className="text-muted-foreground text-xs uppercase">{label}</p>
-        <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+        <p className="stat-value mt-1 text-2xl font-semibold tabular-nums">{value}</p>
       </CardContent>
     </Card>
   )

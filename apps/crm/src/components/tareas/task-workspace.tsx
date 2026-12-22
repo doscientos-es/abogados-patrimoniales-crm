@@ -43,6 +43,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { MobileFilterSelect } from '@/components/ui/mobile-filter-select'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
@@ -80,12 +81,20 @@ import {
 import { DeadlineValidationBanner } from '@/features/tareas/ui/deadline-validation-banner'
 import { TaskDetailDialog } from '@/features/tareas/ui/task-detail-dialog'
 import { isOverdue } from '@/shared/lib/time-status'
+import { BoardScroller } from '@/shared/ui/board-scroller'
 
 type TaskView = 'calendar' | 'kanban' | 'list'
 type TaskFilterStatus = 'all' | TareaPersistida['estado']
 type TaskBoardColumnId = 'pending' | 'in-progress' | 'waiting'
 type TaskScope = 'mine' | 'delegated' | 'all' | 'administration'
 type QuickFilter = 'next' | 'overdue' | 'today' | 'week' | 'waiting' | 'unseen' | 'review'
+
+const TASK_SCOPES = [
+  ['mine', 'Mis tareas'],
+  ['delegated', 'Delegadas'],
+  ['all', 'Todas'],
+  ['administration', 'Administración'],
+] as const
 
 const QUICK_FILTERS: ReadonlyArray<[QuickFilter, string]> = [
   ['next', 'Siguientes'],
@@ -585,6 +594,12 @@ export function TaskWorkspace() {
     />
   )
 
+  const quickCounts = quickFilterCounts(filtered, now)
+  const quickFilters =
+    quickFilter === 'review'
+      ? [...QUICK_FILTERS, ['review', 'Por validar'] as const]
+      : QUICK_FILTERS
+
   return (
     <main className="space-y-4">
       <SectionHeader
@@ -636,15 +651,31 @@ export function TaskWorkspace() {
           </Button>
         }
       />
-      <div className="flex flex-wrap items-center gap-2" aria-label="Ámbitos de tareas">
-        {(
-          [
-            ['mine', 'Mis tareas'],
-            ['delegated', 'Delegadas'],
-            ['all', 'Todas'],
-            ['administration', 'Administración'],
-          ] as const
-        ).map(([id, label]) => (
+      <div className="grid grid-cols-2 gap-2 sm:hidden!">
+        <MobileFilterSelect
+          label="Ámbito de tareas"
+          value={scope}
+          options={TASK_SCOPES}
+          onChange={(next) => {
+            setScope(next)
+            setQuickFilter(null)
+          }}
+        />
+        <MobileFilterSelect
+          label="Filtro rápido"
+          value={quickFilter ?? ''}
+          options={[
+            ['', 'Filtro rápido'],
+            ...quickFilters.map(([id, label]) => [id, `${label} (${quickCounts[id]})`] as const),
+          ]}
+          onChange={(next) => setQuickFilter(next || null)}
+        />
+      </div>
+      <div
+        className="flex flex-wrap items-center gap-2 max-sm:hidden!"
+        aria-label="Ámbitos de tareas"
+      >
+        {TASK_SCOPES.map(([id, label]) => (
           <Button
             key={id}
             type="button"
@@ -660,11 +691,11 @@ export function TaskWorkspace() {
           </Button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-2" aria-label="Filtros rápidos de tareas">
-        {(quickFilter === 'review'
-          ? [...QUICK_FILTERS, ['review', 'Por validar'] as const]
-          : QUICK_FILTERS
-        ).map(([id, label]) => (
+      <div
+        className="flex flex-wrap items-center gap-2 max-sm:hidden!"
+        aria-label="Filtros rápidos de tareas"
+      >
+        {quickFilters.map(([id, label]) => (
           <Button
             key={id}
             type="button"
@@ -673,7 +704,7 @@ export function TaskWorkspace() {
             aria-pressed={quickFilter === id}
             onClick={() => setQuickFilter((current) => (current === id ? null : id))}
           >
-            {label} <span className="tabular-nums">{quickFilterCounts(filtered, now)[id]}</span>
+            {label} <span className="tabular-nums">{quickCounts[id]}</span>
           </Button>
         ))}
       </div>
@@ -711,7 +742,7 @@ export function TaskWorkspace() {
         }}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="task-search" className="relative min-w-56 flex-1">
+        <label htmlFor="task-search" className="relative min-w-0 flex-1 sm:min-w-56">
           <span className="sr-only">Buscar tareas y plazos</span>
           <Search
             className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
@@ -726,11 +757,16 @@ export function TaskWorkspace() {
           />
         </label>
         <PopoverTrigger>
-          <Button type="button" variant="outline" size="sm" className="h-9 shadow-none">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="relative h-9 shadow-none max-sm:w-9 max-sm:px-0!"
+          >
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            Filtros
+            <span className="max-sm:sr-only">Filtros</span>
             {activeFilterCount ? (
-              <span className="bg-primary text-primary-foreground flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums">
+              <span className="bg-primary text-primary-foreground flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums max-sm:absolute max-sm:-top-1.5 max-sm:-right-1.5">
                 {activeFilterCount}
               </span>
             ) : null}
@@ -1015,7 +1051,43 @@ function TaskCalendar({
               </Button>
             </div>
           </header>
-          <div className="max-h-[44rem] overflow-auto">
+          <ul className="divide-y sm:hidden!">
+            {weekDays.map((day) => {
+              const dayTasks = [
+                ...(scheduledByDay.get(calendarDateKey(day.toISOString())) ?? []),
+              ].sort((a, b) => (a.venceEn ?? '').localeCompare(b.venceEn ?? ''))
+              const isToday = day.toDateString() === today.toDateString()
+              return (
+                <li key={day.toISOString()} className="space-y-2 px-4 py-3">
+                  <h3
+                    className={`text-sm font-semibold first-letter:uppercase ${isToday ? 'text-primary' : ''}`}
+                  >
+                    {day.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' })}
+                    {isToday ? ' · hoy' : ''}
+                  </h3>
+                  {dayTasks.length ? (
+                    dayTasks.map((task) => (
+                      <button
+                        key={task.id}
+                        type="button"
+                        onClick={() => onEdit(task)}
+                        aria-label={`Editar tarea: ${task.titulo}`}
+                        className={`flex w-full items-start gap-2 rounded-md border px-3 py-2 text-left text-sm ${TASK_PRIORITY_CLASS[task.prioridad]}`}
+                      >
+                        <span className="shrink-0 font-semibold tabular-nums">
+                          {formatTaskTime(task.venceEn)}
+                        </span>
+                        <span className="min-w-0 wrap-anywhere">{calendarTaskTitle(task)}</span>
+                      </button>
+                    ))
+                  ) : (
+                    <p className="text-muted-foreground text-xs">Sin tareas</p>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          <div className="max-h-[44rem] overflow-auto max-sm:hidden!">
             <div className="grid min-w-[760px] grid-cols-[3.5rem_repeat(7,minmax(7.5rem,1fr))]">
               <div className="bg-muted/45 sticky top-0 z-20 border-b" />
               {weekDays.map((day, index) => {
@@ -1086,6 +1158,18 @@ function TaskCalendar({
   )
 }
 
+function formatTaskTime(value: string | null | undefined) {
+  return new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' }).format(
+    new Date(value ?? ''),
+  )
+}
+
+function calendarTaskTitle(task: TareaPersistida) {
+  return task.reunion?.['specialType'] === 'meeting' && task.reunion?.['status'] === 'preparation'
+    ? `Preparación: ${task.titulo}`
+    : task.titulo
+}
+
 function CalendarDayColumn({
   day,
   tasks,
@@ -1122,17 +1206,8 @@ function CalendarDayColumn({
             minHeight: height,
           }}
         >
-          <span className="block opacity-75">
-            {new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' }).format(
-              new Date(task.venceEn ?? ''),
-            )}
-          </span>
-          <span className="line-clamp-2 block">
-            {task.reunion?.['specialType'] === 'meeting' &&
-            task.reunion?.['status'] === 'preparation'
-              ? `Preparación: ${task.titulo}`
-              : task.titulo}
-          </span>
+          <span className="block opacity-75">{formatTaskTime(task.venceEn)}</span>
+          <span className="line-clamp-2 block">{calendarTaskTitle(task)}</span>
         </button>
       ))}
       <span className="sr-only">Eventos del {day.toLocaleDateString('es-ES')}</span>
@@ -1212,118 +1287,122 @@ function TaskKanban({
     resetDrag()
   }
   return (
-    <section aria-label="Tablero Kanban de tareas" className="overflow-x-auto pb-2">
+    <section aria-label="Tablero Kanban de tareas" className="pb-2">
       <p id="task-drag-help" className="sr-only">
         Arrastra una tarea entre columnas para actualizar su estado. Al soltarla en En espera se
         pedirá el motivo y la fecha de revisión.
       </p>
-      <div className="grid min-w-[960px] grid-cols-3 gap-3">
-        {TASK_BOARD_COLUMNS.map((column) => {
-          const items = tasks.filter((task) => taskBoardColumn(task) === column.id)
-          return (
-            <section
-              key={column.id}
-              className={`bg-muted/40 min-h-[34rem] rounded-md border p-2.5 transition-colors ${canDropIn(column.id) ? 'border-primary bg-primary/5 ring-primary/20 ring-2' : ''}`}
-              onDragOver={(event) => {
-                if (canDropIn(column.id)) event.preventDefault()
-              }}
-              onDrop={(event) => {
-                if (canDropIn(column.id)) dropInColumn(event, column.id)
-                else resetDrag()
-              }}
-            >
-              <header className="border-border mb-3 flex items-start justify-between gap-3 border-b px-1 pt-1 pb-2.5">
-                <div className="min-w-0">
-                  <h2 className="text-xs font-bold tracking-wide uppercase">{column.title}</h2>
-                  <p className="text-muted-foreground mt-1 text-[11px] leading-4">
-                    {column.description}
-                  </p>
-                </div>
-                <Badge
-                  variant="secondary"
-                  className="h-6 min-w-6 shrink-0 rounded-full px-2 text-xs tabular-nums"
-                >
-                  {items.length}
-                </Badge>
-              </header>
-              <div className="space-y-2.5">
-                {items.map((task) => (
-                  <div
-                    key={task.id}
-                    className={`relative ${orderDropId === task.id ? 'before:bg-primary before:absolute before:-top-1 before:left-0 before:h-1 before:w-full before:rounded' : ''}`}
-                    onDragOver={(event) => {
-                      if (!dragged || dragged.id === task.id) return
-                      const sameColumn = taskBoardColumn(dragged) === column.id
-                      if (sameColumn && column.id === 'waiting') return
-                      if (!sameColumn && !canMoveTaskInBoard(dragged, column.id)) return
-                      event.preventDefault()
-                      event.stopPropagation()
-                      if (sameColumn) setOrderDropId(task.id)
-                    }}
-                    onDragLeave={() =>
-                      setOrderDropId((current) => (current === task.id ? null : current))
-                    }
-                    onDrop={(event) => {
-                      const source = dragged
-                      if (!source || source.id === task.id) return
-                      event.preventDefault()
-                      event.stopPropagation()
-                      resetDrag()
-                      if (taskBoardColumn(source) !== column.id) {
-                        moveToColumn(source, column.id)
-                        return
-                      }
-                      if (column.id === 'waiting') return
-                      const fullColumn = orderedAllTasks.filter(
-                        (item) => taskBoardColumn(item) === column.id,
-                      )
-                      const next = fullColumn.filter((item) => item.id !== source.id)
-                      const index = next.findIndex((item) => item.id === task.id)
-                      next.splice(index < 0 ? next.length : index, 0, source)
-                      void onReorder(
-                        column.id === 'pending' ? 'pending' : 'in_progress',
-                        next.map((item) => item.id),
-                      )
-                    }}
-                  >
-                    <TaskCard
-                      task={task}
-                      canValidate={canValidate}
-                      pending={pending}
-                      compact
-                      caseName={caseNames.get(task.expedienteId ?? '')}
-                      leadName={leadNames.get(task.oportunidadId ?? '')}
-                      assigneeName={memberNames.get(task.asignadoId ?? '')}
-                      showAssignee={showAssignee}
-                      onValidate={onValidate}
-                      onEdit={onEdit}
-                      canEdit={canEdit}
-                      memberOptions={memberOptions}
-                      onOpen={onOpenTask}
-                      drag={{
-                        onStart: (event) => {
-                          event.dataTransfer.setData('application/x-lex-task-id', task.id)
-                          event.dataTransfer.effectAllowed = 'move'
-                          setDragged(task)
-                        },
-                        onEnd: resetDrag,
-                        isDragged: dragged?.id === task.id,
-                      }}
-                    />
+      <BoardScroller label="Tareas">
+        <div className="grid min-w-[960px] grid-cols-3 gap-3">
+          {TASK_BOARD_COLUMNS.map((column) => {
+            const items = tasks.filter((task) => taskBoardColumn(task) === column.id)
+            return (
+              <section
+                key={column.id}
+                data-board-column={column.title}
+                data-board-count={items.length}
+                className={`bg-muted/40 min-h-[34rem] rounded-md border p-2.5 transition-colors ${canDropIn(column.id) ? 'border-primary bg-primary/5 ring-primary/20 ring-2' : ''}`}
+                onDragOver={(event) => {
+                  if (canDropIn(column.id)) event.preventDefault()
+                }}
+                onDrop={(event) => {
+                  if (canDropIn(column.id)) dropInColumn(event, column.id)
+                  else resetDrag()
+                }}
+              >
+                <header className="border-border mb-3 flex items-start justify-between gap-3 border-b px-1 pt-1 pb-2.5">
+                  <div className="min-w-0">
+                    <h2 className="text-xs font-bold tracking-wide uppercase">{column.title}</h2>
+                    <p className="text-muted-foreground mt-1 text-[11px] leading-4">
+                      {column.description}
+                    </p>
                   </div>
-                ))}
-                {!items.length ? (
-                  <p className="text-muted-foreground rounded-md border border-dashed bg-transparent px-3 py-9 text-center text-xs">
-                    {canDropIn(column.id)
-                      ? 'Suelta la tarea aquí'
-                      : 'Sin elementos en esta categoría.'}
-                  </p>
-                ) : null}
-              </div>
-            </section>
-          )
-        })}
-      </div>
+                  <Badge
+                    variant="secondary"
+                    className="h-6 min-w-6 shrink-0 rounded-full px-2 text-xs tabular-nums"
+                  >
+                    {items.length}
+                  </Badge>
+                </header>
+                <div className="space-y-2.5">
+                  {items.map((task) => (
+                    <div
+                      key={task.id}
+                      className={`relative ${orderDropId === task.id ? 'before:bg-primary before:absolute before:-top-1 before:left-0 before:h-1 before:w-full before:rounded' : ''}`}
+                      onDragOver={(event) => {
+                        if (!dragged || dragged.id === task.id) return
+                        const sameColumn = taskBoardColumn(dragged) === column.id
+                        if (sameColumn && column.id === 'waiting') return
+                        if (!sameColumn && !canMoveTaskInBoard(dragged, column.id)) return
+                        event.preventDefault()
+                        event.stopPropagation()
+                        if (sameColumn) setOrderDropId(task.id)
+                      }}
+                      onDragLeave={() =>
+                        setOrderDropId((current) => (current === task.id ? null : current))
+                      }
+                      onDrop={(event) => {
+                        const source = dragged
+                        if (!source || source.id === task.id) return
+                        event.preventDefault()
+                        event.stopPropagation()
+                        resetDrag()
+                        if (taskBoardColumn(source) !== column.id) {
+                          moveToColumn(source, column.id)
+                          return
+                        }
+                        if (column.id === 'waiting') return
+                        const fullColumn = orderedAllTasks.filter(
+                          (item) => taskBoardColumn(item) === column.id,
+                        )
+                        const next = fullColumn.filter((item) => item.id !== source.id)
+                        const index = next.findIndex((item) => item.id === task.id)
+                        next.splice(index < 0 ? next.length : index, 0, source)
+                        void onReorder(
+                          column.id === 'pending' ? 'pending' : 'in_progress',
+                          next.map((item) => item.id),
+                        )
+                      }}
+                    >
+                      <TaskCard
+                        task={task}
+                        canValidate={canValidate}
+                        pending={pending}
+                        compact
+                        caseName={caseNames.get(task.expedienteId ?? '')}
+                        leadName={leadNames.get(task.oportunidadId ?? '')}
+                        assigneeName={memberNames.get(task.asignadoId ?? '')}
+                        showAssignee={showAssignee}
+                        onValidate={onValidate}
+                        onEdit={onEdit}
+                        canEdit={canEdit}
+                        memberOptions={memberOptions}
+                        onOpen={onOpenTask}
+                        drag={{
+                          onStart: (event) => {
+                            event.dataTransfer.setData('application/x-lex-task-id', task.id)
+                            event.dataTransfer.effectAllowed = 'move'
+                            setDragged(task)
+                          },
+                          onEnd: resetDrag,
+                          isDragged: dragged?.id === task.id,
+                        }}
+                      />
+                    </div>
+                  ))}
+                  {!items.length ? (
+                    <p className="text-muted-foreground rounded-md border border-dashed bg-transparent px-3 py-9 text-center text-xs">
+                      {canDropIn(column.id)
+                        ? 'Suelta la tarea aquí'
+                        : 'Sin elementos en esta categoría.'}
+                    </p>
+                  ) : null}
+                </div>
+              </section>
+            )
+          })}
+        </div>
+      </BoardScroller>
       {!hasActiveTasks ? <EmptyTasks /> : null}
       <TaskHoldDialog
         open={Boolean(holdTask)}

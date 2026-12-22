@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import { isSettingsTab, type SettingsTab } from '@/features/configuracion/ui/firm-settings'
+import { isSettingsTab, type SettingsTab } from '@/features/configuracion/application/settings-tabs'
 import { SettingsPage } from '@/features/configuracion/ui/settings-page'
 
 export const Route = createFileRoute('/configuracion')({

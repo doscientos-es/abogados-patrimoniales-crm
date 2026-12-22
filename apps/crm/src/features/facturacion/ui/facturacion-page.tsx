@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { TriangleAlert } from 'lucide-react'
 import { useMemo } from 'react'
 
 import { PendingPanel, SectionHeader, StatTile } from '@/components/common'
@@ -62,6 +63,22 @@ const TONO_ESTADO: Record<string, 'secondary' | 'outline' | 'destructive'> = {
   cancelled: 'outline',
   written_off: 'destructive',
 }
+
+const PASOS_FACTURA = [
+  {
+    titulo: 'Crea el borrador',
+    descripcion:
+      'Pulsa «Crear factura», elige el expediente y añade el concepto y las líneas. El borrador todavía no está emitido.',
+  },
+  {
+    titulo: 'Emite la factura',
+    descripcion: 'Revisa y emite para asignar numeración fiscal.',
+  },
+  {
+    titulo: 'Registra el cobro',
+    descripcion: 'Cuando recibas un pago, anótalo en la factura.',
+  },
+]
 
 export function FacturacionPage() {
   const session = useAuthSession()
@@ -134,30 +151,33 @@ export function FacturacionPage() {
         }
       />
       <Card className="mb-4">
-        <CardContent className="space-y-3 pt-5">
-          <div>
-            <h2 className="font-semibold">¿Dónde y cómo se crea una factura?</h2>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Usa «Crear factura» arriba: elige un expediente abierto con contacto principal, añade
-              concepto y líneas, y guarda el borrador. El borrador todavía no está emitido.
-            </p>
-          </div>
-          <ol className="text-muted-foreground grid gap-2 text-sm sm:grid-cols-3">
-            <li>
-              <strong className="text-foreground">1. Borrador.</strong> Se crea desde esta página.
-            </li>
-            <li>
-              <strong className="text-foreground">2. Emisión.</strong> Revisa y emite para asignar
-              numeración fiscal.
-            </li>
-            <li>
-              <strong className="text-foreground">3. Cobro.</strong> Registra después los pagos
-              recibidos.
-            </li>
+        <CardContent className="space-y-4">
+          <h2 className="font-semibold">¿Dónde y cómo se crea una factura?</h2>
+          <ol className="grid gap-4 md:grid-cols-3 md:gap-0 md:divide-x">
+            {PASOS_FACTURA.map(({ titulo, descripcion }, index) => (
+              <li key={titulo} className="flex gap-3 md:px-5 md:first:pl-0 md:last:pr-0">
+                <span
+                  className="bg-primary/10 text-primary grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums"
+                  aria-hidden="true"
+                >
+                  {index + 1}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm leading-7 font-semibold">{titulo}</h3>
+                  <p className="text-muted-foreground text-sm">{descripcion}</p>
+                </div>
+              </li>
+            ))}
           </ol>
-          <p role="alert" className="text-warning-foreground text-sm">
-            Este módulo aún no calcula retenciones de IRPF ni incorpora suplidos. Revisa el
-            tratamiento fiscal antes de usar los importes.
+          <p
+            role="alert"
+            className="bg-warning/10 text-warning-foreground flex items-start gap-2 rounded-lg px-3 py-2 text-xs"
+          >
+            <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+            <span>
+              Este módulo aún no calcula retenciones de IRPF ni incorpora suplidos. Revisa el
+              tratamiento fiscal antes de usar los importes.
+            </span>
           </p>
           {!expedientesFacturables.length ? (
             <output className="text-sm">
@@ -167,7 +187,7 @@ export function FacturacionPage() {
           ) : null}
         </CardContent>
       </Card>
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="stat-strip mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <StatTile
           compact
           label="Emitido en el año"
@@ -214,7 +234,7 @@ export function FacturacionPage() {
               Abrir Onboarding
             </Link>
           </div>
-          <Table>
+          <Table className="stack-table">
             <TableHeader>
               <TableRow>
                 <TableHead>Onboarding</TableHead>
@@ -228,18 +248,20 @@ export function FacturacionPage() {
             <TableBody>
               {provisionales.items.map((item) => (
                 <TableRow key={item.id}>
-                  <TableCell className="font-medium">{item.referencia}</TableCell>
-                  <TableCell>{nombreCliente(item.contactoId)}</TableCell>
-                  <TableCell>{item.asunto}</TableCell>
-                  <TableCell>
+                  <TableCell data-label="Onboarding" className="font-medium">
+                    {item.referencia}
+                  </TableCell>
+                  <TableCell data-label="Cliente">{nombreCliente(item.contactoId)}</TableCell>
+                  <TableCell data-cell="main">{item.asunto}</TableCell>
+                  <TableCell data-label="Presupuesto">
                     {item.importePresupuesto === null
                       ? '—'
                       : formatCurrency(item.importePresupuesto, 'EUR')}
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell data-label="Fecha" className="text-muted-foreground">
                     {formatDate(item.fechaEstado)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Estado">
                     <Badge
                       variant={
                         item.estadoEconomico === 'payment_confirmed' ? 'secondary' : 'outline'
@@ -268,7 +290,7 @@ export function FacturacionPage() {
       />
       <Card>
         <CardContent className="pt-6">
-          <Table>
+          <Table className="stack-table">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-32">Factura</TableHead>
@@ -285,7 +307,7 @@ export function FacturacionPage() {
             <TableBody>
               {facturas.map((factura) => (
                 <TableRow key={factura.id}>
-                  <TableCell className="font-medium">
+                  <TableCell data-cell="main" className="font-medium">
                     {factura.referencia}
                     {factura.tipo === 'credit_note' ? (
                       <span className="text-muted-foreground ml-1 text-xs">
@@ -293,7 +315,7 @@ export function FacturacionPage() {
                       </span>
                     ) : null}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Cliente">
                     <Link
                       to="/contactos/$id"
                       params={{ id: factura.contactoId }}
@@ -302,7 +324,7 @@ export function FacturacionPage() {
                       {factura.cliente}
                     </Link>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Asunto">
                     <Link
                       to="/expedientes/$id"
                       params={{ id: factura.asuntoId }}
@@ -311,18 +333,22 @@ export function FacturacionPage() {
                       {factura.asuntoReferencia}
                     </Link>
                   </TableCell>
-                  <TableCell>{factura.concepto}</TableCell>
-                  <TableCell>{formatCurrency(factura.importeTotal, factura.moneda)}</TableCell>
-                  <TableCell>{formatCurrency(factura.importePendiente, factura.moneda)}</TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell data-label="Concepto">{factura.concepto}</TableCell>
+                  <TableCell data-label="Total">
+                    {formatCurrency(factura.importeTotal, factura.moneda)}
+                  </TableCell>
+                  <TableCell data-label="Pendiente">
+                    {formatCurrency(factura.importePendiente, factura.moneda)}
+                  </TableCell>
+                  <TableCell data-label="Emisión" className="text-muted-foreground">
                     {formatDate(factura.emision)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Estado">
                     <Badge variant={TONO_ESTADO[factura.estado] ?? 'outline'}>
                       {ESTADO_FACTURA_LABEL[factura.estado]}
                     </Badge>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-cell="actions">
                     <div className="flex flex-wrap items-center gap-1">
                       <FacturaPreviewDialog factura={factura} />
                       {puedeEditarse(factura) ? (

@@ -64,10 +64,10 @@ export function MiniMetric({
   tone?: 'warn' | undefined
 }) {
   return (
-    <div className="rounded-md border px-3 py-2">
+    <div className="stat-item rounded-md border px-3 py-2">
       <p className="text-muted-foreground text-xs">{label}</p>
       <p
-        className={`text-base font-semibold tabular-nums ${tone === 'warn' ? 'text-destructive' : ''}`}
+        className={`stat-value text-base font-semibold tabular-nums ${tone === 'warn' ? 'text-destructive' : ''}`}
       >
         {value}
       </p>

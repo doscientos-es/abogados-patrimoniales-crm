@@ -47,7 +47,7 @@ export function QuoteInternalNotes({
         {linked.map((note) => (
           <article
             key={note.id}
-            className="w-full max-w-xs space-y-1.5 rounded-sm border border-amber-300 bg-amber-100 p-4 text-sm text-amber-950 shadow-md"
+            className="w-full max-w-xs space-y-1.5 rounded-sm border border-amber-300 bg-amber-100 p-4 text-sm wrap-anywhere text-amber-950 shadow-md"
           >
             <div className="flex items-start justify-between gap-2">
               <p className="font-serif font-semibold">{note.title || 'Nota interna'}</p>

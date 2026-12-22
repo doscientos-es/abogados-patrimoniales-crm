@@ -72,6 +72,7 @@ import {
   type DocumentFolderRow,
   type DriveConnectionRow,
 } from '@/shared/infrastructure/supabase'
+import { BoardScroller } from '@/shared/ui/board-scroller'
 
 const ALLOWED = new Set([
   'application/pdf',
@@ -1113,7 +1114,7 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
       </output>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
         <nav
-          className="flex min-w-0 items-center gap-1 overflow-x-auto text-sm"
+          className="flex min-w-0 items-center gap-1 text-sm max-sm:flex-wrap sm:overflow-x-auto"
           aria-label="Ubicación actual"
         >
           <Button
@@ -1179,7 +1180,7 @@ export function Documents({ location, onLocationChange, rootActions }: Documents
                 ? 'No disponible'
                 : driveConnectionLabel(driveConnection.data?.status)}
           </Badge>
-          <fieldset className="border-border bg-card order-last inline-flex shrink-0 rounded-md border p-0.5">
+          <fieldset className="border-border bg-card order-last inline-flex shrink-0 rounded-md border p-0.5 max-sm:w-full max-sm:[&_svg]:hidden max-sm:[&>button]:min-w-0 max-sm:[&>button]:flex-auto max-sm:[&>button]:px-1.5!">
             <legend className="sr-only">Vista de documentos</legend>
             <Button
               type="button"
@@ -2425,248 +2426,258 @@ function WorkflowBoard({
         </select>
       </div>
       <div className="pb-3 xl:flex xl:flex-1 xl:flex-col">
-        <div className="grid gap-4 sm:grid-cols-2 xl:flex-1 xl:grid-cols-4">
-          {WORKFLOW_BOARD_COLUMNS.map((column) => {
-            const sourceDocuments = column.status === 'archived' ? archivedDocuments : documents
-            const columnDocuments = sourceDocuments.filter(
-              (document) =>
-                (column.status === 'archived' || document.workflow_status === column.status) &&
-                matchesFilters(document),
-            )
-            const style = WORKFLOW_BOARD_STYLE[column.status]
-            return (
-              // Native HTML drag and drop only fires these events on its drop target.
-              // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-              <section
-                key={column.status}
-                className={`fase-columna flex min-h-56 min-w-0 flex-col rounded-xl border transition-colors ${style.column} ${canDropIn(column.status) ? 'border-primary bg-primary/10 ring-primary/20 ring-2' : ''}`}
-                aria-labelledby={`workflow-column-${column.status}`}
-                onDragOver={(event) => {
-                  if (canDropIn(column.status)) event.preventDefault()
-                }}
-                onDrop={(event) => dropInColumn(event, column.status)}
-              >
-                <header
-                  className="flex min-w-0 items-center gap-1.5 px-3 py-2.5"
-                  title={column.description}
+        <BoardScroller label="Flujo documental" mobileOnly>
+          <div className="grid gap-4 max-sm:w-max max-sm:auto-cols-72 max-sm:grid-flow-col sm:grid-cols-2 xl:flex-1 xl:grid-cols-4">
+            {WORKFLOW_BOARD_COLUMNS.map((column) => {
+              const sourceDocuments = column.status === 'archived' ? archivedDocuments : documents
+              const columnDocuments = sourceDocuments.filter(
+                (document) =>
+                  (column.status === 'archived' || document.workflow_status === column.status) &&
+                  matchesFilters(document),
+              )
+              const style = WORKFLOW_BOARD_STYLE[column.status]
+              return (
+                // Native HTML drag and drop only fires these events on its drop target.
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+                <section
+                  key={column.status}
+                  data-board-column={column.title}
+                  data-board-count={columnDocuments.length}
+                  className={`fase-columna flex min-h-56 min-w-0 flex-col rounded-xl border transition-colors ${style.column} ${canDropIn(column.status) ? 'border-primary bg-primary/10 ring-primary/20 ring-2' : ''}`}
+                  aria-labelledby={`workflow-column-${column.status}`}
+                  onDragOver={(event) => {
+                    if (canDropIn(column.status)) event.preventDefault()
+                  }}
+                  onDrop={(event) => dropInColumn(event, column.status)}
                 >
-                  <span
-                    className={`size-1.5 shrink-0 rounded-full ${style.dot}`}
-                    aria-hidden="true"
-                  />
-                  <h2
-                    id={`workflow-column-${column.status}`}
-                    className="min-w-0 text-[13px] leading-tight font-semibold"
+                  <header
+                    className="flex min-w-0 items-center gap-1.5 px-3 py-2.5"
+                    title={column.description}
                   >
-                    {column.title}
-                  </h2>
-                  <Badge
-                    variant="outline"
-                    className={`h-5 min-w-5 shrink-0 border px-1.5 text-[10px] tabular-nums ${style.chip}`}
-                  >
-                    {columnDocuments.length}
-                  </Badge>
-                </header>
-                <div className="flex flex-1 flex-col gap-2 px-2 pb-2">
-                  {columnDocuments.map((document) => {
-                    const relatedCase = caseById.get(document.case_id)
-                    const updating = changingDocumentId === document.id
-                    const archived = column.status === 'archived'
-                    const visual = documentVisual(document)
-                    return (
-                      <Card
-                        key={document.id}
-                        className={`bg-card overflow-hidden shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${style.card} ${draggedDocument?.id === document.id ? 'opacity-50' : ''}`}
-                      >
-                        <CardContent className="space-y-3 p-3.5">
-                          <div className="flex min-w-0 items-start justify-between gap-2">
-                            <div className="flex min-w-0 items-start gap-2">
-                              {!archived ? (
-                                <button
-                                  type="button"
-                                  draggable={!updating && document.content_status === 'validated'}
-                                  disabled={updating || document.content_status !== 'validated'}
-                                  aria-label={`Arrastrar ${document.original_name}`}
-                                  aria-describedby="workflow-drag-help"
-                                  className="text-muted-foreground hover:bg-muted hover:text-foreground mt-0.5 -ml-1 flex h-6 w-5 shrink-0 cursor-grab items-center justify-center rounded transition-colors active:cursor-grabbing disabled:cursor-not-allowed"
-                                  onDragStart={(event) => startDrag(event, document)}
-                                  onDragEnd={() => setDraggedDocument(null)}
+                    <span
+                      className={`size-1.5 shrink-0 rounded-full ${style.dot}`}
+                      aria-hidden="true"
+                    />
+                    <h2
+                      id={`workflow-column-${column.status}`}
+                      className="min-w-0 text-[13px] leading-tight font-semibold"
+                    >
+                      {column.title}
+                    </h2>
+                    <Badge
+                      variant="outline"
+                      className={`h-5 min-w-5 shrink-0 border px-1.5 text-[10px] tabular-nums ${style.chip}`}
+                    >
+                      {columnDocuments.length}
+                    </Badge>
+                  </header>
+                  <div className="flex flex-1 flex-col gap-2 px-2 pb-2">
+                    {columnDocuments.map((document) => {
+                      const relatedCase = caseById.get(document.case_id)
+                      const updating = changingDocumentId === document.id
+                      const archived = column.status === 'archived'
+                      const visual = documentVisual(document)
+                      const canDrag =
+                        !archived && !updating && document.content_status === 'validated'
+                      return (
+                        <Card
+                          key={document.id}
+                          className={`bg-card overflow-hidden shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${style.card} ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''} ${draggedDocument?.id === document.id ? 'opacity-50' : ''}`}
+                          draggable={canDrag}
+                          aria-describedby={canDrag ? 'workflow-drag-help' : undefined}
+                          onDragStart={canDrag ? (event) => startDrag(event, document) : undefined}
+                          onDragEnd={() => setDraggedDocument(null)}
+                        >
+                          <CardContent className="space-y-3 p-3.5">
+                            <div className="flex min-w-0 items-start justify-between gap-2">
+                              <div className="flex min-w-0 items-start gap-2">
+                                {!archived ? (
+                                  <button
+                                    type="button"
+                                    draggable={!updating && document.content_status === 'validated'}
+                                    disabled={updating || document.content_status !== 'validated'}
+                                    aria-label={`Arrastrar ${document.original_name}`}
+                                    aria-describedby="workflow-drag-help"
+                                    className="text-muted-foreground hover:bg-muted hover:text-foreground mt-0.5 -ml-1 flex h-6 w-5 shrink-0 cursor-grab items-center justify-center rounded transition-colors active:cursor-grabbing disabled:cursor-not-allowed"
+                                  >
+                                    <GripVertical className="h-4 w-4" aria-hidden="true" />
+                                  </button>
+                                ) : null}
+                                <span
+                                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${visual.tone}`}
                                 >
-                                  <GripVertical className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                              ) : null}
-                              <span
-                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${visual.tone}`}
-                              >
-                                <visual.Icon className="h-4 w-4" aria-hidden="true" />
-                              </span>
-                              <div className="min-w-0">
-                                <p
-                                  className="text-primary truncate text-xs font-medium"
-                                  title={relatedCase?.titulo}
-                                >
-                                  {relatedCase?.referencia ?? 'Expediente'}
-                                </p>
-                                <p
-                                  className="mt-1 line-clamp-2 text-sm font-semibold"
-                                  title={document.original_name}
-                                >
-                                  {document.original_name}
-                                </p>
+                                  <visual.Icon className="h-4 w-4" aria-hidden="true" />
+                                </span>
+                                <div className="min-w-0">
+                                  <p
+                                    className="text-primary truncate text-xs font-medium"
+                                    title={relatedCase?.titulo}
+                                  >
+                                    {relatedCase?.referencia ?? 'Expediente'}
+                                  </p>
+                                  <p
+                                    className="mt-1 line-clamp-2 text-sm font-semibold"
+                                    title={document.original_name}
+                                  >
+                                    {document.original_name}
+                                  </p>
+                                </div>
                               </div>
+                              <Badge variant="outline" className="shrink-0">
+                                v{document.version}
+                              </Badge>
                             </div>
-                            <Badge variant="outline" className="shrink-0">
-                              v{document.version}
-                            </Badge>
-                          </div>
-                          <div className="text-muted-foreground flex flex-wrap gap-x-1.5 gap-y-1 text-xs">
-                            <span>{document.category}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{visual.label}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{formatSize(document.size_bytes)}</span>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            <Badge variant="outline" className="text-[10px]">
-                              {confidentialityLabel(document.confidentiality)}
-                            </Badge>
-                            {document.content_status !== 'validated' ? (
-                              <Badge
-                                variant="outline"
-                                className="border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-800 dark:text-amber-200"
-                              >
-                                Pendiente de validar
-                              </Badge>
-                            ) : null}
-                            {archived ? (
+                            <div className="text-muted-foreground flex flex-wrap gap-x-1.5 gap-y-1 text-xs">
+                              <span>{document.category}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{visual.label}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{formatSize(document.size_bytes)}</span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
                               <Badge variant="outline" className="text-[10px]">
-                                Solo consulta
+                                {confidentialityLabel(document.confidentiality)}
                               </Badge>
-                            ) : null}
-                          </div>
-                          <p className="text-muted-foreground text-xs">
-                            {archived ? 'Archivado' : 'Actualizado'}{' '}
-                            {formatDocumentDate(
-                              archived
-                                ? (document.archived_at ?? document.updated_at)
-                                : document.updated_at,
-                            )}
-                          </p>
-                          <div className="border-border/70 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-                            <div className="flex items-center gap-1">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                className="size-8"
-                                aria-label={`Ver documento ${document.original_name}`}
-                                title="Ver documento"
-                                onClick={() => onOpenDocument(document)}
-                              >
-                                <Eye className="h-4 w-4" aria-hidden="true" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                className="size-8"
-                                aria-label={`Ver detalle de ${document.original_name}`}
-                                title="Ver detalle"
-                                onClick={() => onInspect(document)}
-                              >
-                                <Info className="h-4 w-4" aria-hidden="true" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                className="size-8"
-                                aria-label={`Ver expediente de ${document.original_name}`}
-                                title="Ver expediente"
-                                onClick={() => onOpenCase(document.case_id)}
-                              >
-                                <BriefcaseBusiness className="h-4 w-4" aria-hidden="true" />
-                              </Button>
+                              {document.content_status !== 'validated' ? (
+                                <Badge
+                                  variant="outline"
+                                  className="border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-800 dark:text-amber-200"
+                                >
+                                  Pendiente de validar
+                                </Badge>
+                              ) : null}
+                              {archived ? (
+                                <Badge variant="outline" className="text-[10px]">
+                                  Solo consulta
+                                </Badge>
+                              ) : null}
+                            </div>
+                            <p className="text-muted-foreground text-xs">
+                              {archived ? 'Archivado' : 'Actualizado'}{' '}
+                              {formatDocumentDate(
+                                archived
+                                  ? (document.archived_at ?? document.updated_at)
+                                  : document.updated_at,
+                              )}
+                            </p>
+                            <div className="border-border/70 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className="size-8"
+                                  aria-label={`Ver documento ${document.original_name}`}
+                                  title="Ver documento"
+                                  onClick={() => onOpenDocument(document)}
+                                >
+                                  <Eye className="h-4 w-4" aria-hidden="true" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className="size-8"
+                                  aria-label={`Ver detalle de ${document.original_name}`}
+                                  title="Ver detalle"
+                                  onClick={() => onInspect(document)}
+                                >
+                                  <Info className="h-4 w-4" aria-hidden="true" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className="size-8"
+                                  aria-label={`Ver expediente de ${document.original_name}`}
+                                  title="Ver expediente"
+                                  onClick={() => onOpenCase(document.case_id)}
+                                >
+                                  <BriefcaseBusiness className="h-4 w-4" aria-hidden="true" />
+                                </Button>
+                              </div>
+                              {!archived ? (
+                                <label
+                                  className={`text-primary focus-within:ring-ring inline-flex cursor-pointer items-center text-xs font-medium underline-offset-4 focus-within:ring-2 hover:underline ${uploading || updating || document.content_status !== 'validated' ? 'pointer-events-none opacity-50' : ''}`}
+                                >
+                                  Nueva versión
+                                  <input
+                                    className="sr-only"
+                                    type="file"
+                                    accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png"
+                                    disabled={
+                                      uploading ||
+                                      updating ||
+                                      document.content_status !== 'validated'
+                                    }
+                                    onChange={(event) => void onUploadVersion(document, event)}
+                                  />
+                                </label>
+                              ) : null}
                             </div>
                             {!archived ? (
-                              <label
-                                className={`text-primary focus-within:ring-ring inline-flex cursor-pointer items-center text-xs font-medium underline-offset-4 focus-within:ring-2 hover:underline ${uploading || updating || document.content_status !== 'validated' ? 'pointer-events-none opacity-50' : ''}`}
-                              >
-                                Nueva versión
-                                <input
-                                  className="sr-only"
-                                  type="file"
-                                  accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png"
-                                  disabled={
-                                    uploading || updating || document.content_status !== 'validated'
+                              <div className="flex items-center justify-between gap-2 border-t pt-2">
+                                <label
+                                  className="text-muted-foreground text-xs"
+                                  htmlFor={`workflow-status-${document.id}`}
+                                >
+                                  Estado
+                                </label>
+                                <select
+                                  id={`workflow-status-${document.id}`}
+                                  aria-label={`Estado de ${document.original_name}`}
+                                  value={document.workflow_status}
+                                  disabled={updating || document.content_status !== 'validated'}
+                                  onChange={(event) =>
+                                    onWorkflowChange(
+                                      document,
+                                      event.target.value as DocumentWorkflowStatus,
+                                    )
                                   }
-                                  onChange={(event) => void onUploadVersion(document, event)}
-                                />
-                              </label>
+                                  className="border-input bg-background focus-visible:ring-ring h-8 max-w-44 rounded-md border px-2 text-xs focus-visible:ring-2 disabled:opacity-50"
+                                >
+                                  {WORKFLOW_COLUMNS.map((option) => (
+                                    <option key={option.status} value={option.status}>
+                                      {option.title}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
                             ) : null}
-                          </div>
-                          {!archived ? (
-                            <div className="flex items-center justify-between gap-2 border-t pt-2">
-                              <label
-                                className="text-muted-foreground text-xs"
-                                htmlFor={`workflow-status-${document.id}`}
-                              >
-                                Estado
-                              </label>
-                              <select
-                                id={`workflow-status-${document.id}`}
-                                aria-label={`Estado de ${document.original_name}`}
-                                value={document.workflow_status}
-                                disabled={updating || document.content_status !== 'validated'}
-                                onChange={(event) =>
-                                  onWorkflowChange(
-                                    document,
-                                    event.target.value as DocumentWorkflowStatus,
-                                  )
-                                }
-                                className="border-input bg-background focus-visible:ring-ring h-8 max-w-44 rounded-md border px-2 text-xs focus-visible:ring-2 disabled:opacity-50"
-                              >
-                                {WORKFLOW_COLUMNS.map((option) => (
-                                  <option key={option.status} value={option.status}>
-                                    {option.title}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          ) : null}
-                        </CardContent>
-                      </Card>
-                    )
-                  })}
-                  {!columnDocuments.length ? (
-                    !draggedDocument ? (
-                      <button
-                        type="button"
-                        aria-label="Subir documento"
-                        disabled={uploading}
-                        onClick={() => requestUpload(column.status)}
-                        className="group/empty text-muted-foreground border-border/60 hover:border-primary/50 hover:bg-card hover:text-primary focus-visible:ring-ring flex h-16 w-full items-center justify-center rounded-md border border-dashed px-2 text-center text-xs transition-colors outline-none focus-visible:ring-2 disabled:opacity-50"
-                      >
-                        <span className="group-hover/empty:hidden! group-focus-visible/empty:hidden!">
-                          {uploading ? 'Subiendo documento…' : 'Sin documentos en este estado.'}
-                        </span>
-                        <span className="hidden items-center gap-1.5 font-medium group-hover/empty:inline-flex! group-focus-visible/empty:inline-flex!">
-                          <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Subir documento
-                        </span>
-                      </button>
-                    ) : (
-                      <p className="text-muted-foreground border-border/60 flex h-16 items-center justify-center rounded-md border border-dashed px-2 text-center text-xs">
-                        {canDropIn(column.status)
-                          ? 'Suelta el documento aquí.'
-                          : 'Sin documentos en este estado.'}
-                      </p>
-                    )
-                  ) : null}
-                </div>
-              </section>
-            )
-          })}
-        </div>
+                          </CardContent>
+                        </Card>
+                      )
+                    })}
+                    {!columnDocuments.length ? (
+                      !draggedDocument ? (
+                        <button
+                          type="button"
+                          aria-label="Subir documento"
+                          disabled={uploading}
+                          onClick={() => requestUpload(column.status)}
+                          className="group/empty text-muted-foreground border-border/60 hover:border-primary/50 hover:bg-card hover:text-primary focus-visible:ring-ring flex h-16 w-full items-center justify-center rounded-md border border-dashed px-2 text-center text-xs transition-colors outline-none focus-visible:ring-2 disabled:opacity-50"
+                        >
+                          <span className="group-hover/empty:hidden! group-focus-visible/empty:hidden!">
+                            {uploading ? 'Subiendo documento…' : 'Sin documentos en este estado.'}
+                          </span>
+                          <span className="hidden items-center gap-1.5 font-medium group-hover/empty:inline-flex! group-focus-visible/empty:inline-flex!">
+                            <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Subir documento
+                          </span>
+                        </button>
+                      ) : (
+                        <p className="text-muted-foreground border-border/60 flex h-16 items-center justify-center rounded-md border border-dashed px-2 text-center text-xs">
+                          {canDropIn(column.status)
+                            ? 'Suelta el documento aquí.'
+                            : 'Sin documentos en este estado.'}
+                        </p>
+                      )
+                    ) : null}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+        </BoardScroller>
       </div>
     </section>
   )

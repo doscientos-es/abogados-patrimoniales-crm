@@ -38,7 +38,7 @@ export function CalendarSettings({ firmId, actorRole }: { firmId: string; actorR
     <Card className="border-border/80 shadow-sm">
       <CardHeader>
         <div className="flex items-start gap-3">
-          <CalendarDays className="text-primary mt-1 h-4 w-4" />
+          <CalendarDays className="text-muted-foreground mt-0.5 h-4 w-4" />
           <div>
             <CardTitle className="text-base">Google Calendar</CardTitle>
             <CardDescription className="mt-1">

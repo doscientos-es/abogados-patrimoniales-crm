@@ -44,7 +44,10 @@ import {
   useTareasPersistentes,
   type TareaPersistida,
 } from '@/features/tareas'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
+
+import { MonthCompact } from './month-compact'
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const EVENT_LIMIT_PER_DAY = 3
@@ -98,6 +101,7 @@ export function CalendarPage({
   view?: CalendarView | undefined
   onViewChange?: ((view: CalendarView) => void) | undefined
 } = {}) {
+  const isMobile = useIsMobile()
   const session = useAuthSession()
   const membership = useActiveMembership(session.user?.id)
   const firmId = membership.data?.firmId
@@ -213,7 +217,7 @@ export function CalendarPage({
               <List className="h-4 w-4" aria-hidden="true" />
             </CalendarViewButton>
           </div>
-          <fieldset className="border-border bg-card flex overflow-x-auto rounded-lg border p-1">
+          <fieldset className="border-border bg-card flex max-w-full min-w-0 [scrollbar-width:none] rounded-lg border p-1 max-sm:w-full sm:overflow-x-auto">
             <legend className="sr-only">Filtrar por tipo</legend>
             {(['all', 'Tarea', 'Evento', 'Plazo', 'Recordatorio'] as const).map((value) => (
               <button
@@ -222,7 +226,7 @@ export function CalendarPage({
                 aria-pressed={filters.tipo === value}
                 onClick={() => setFilters((current) => ({ ...current, tipo: value }))}
                 className={cn(
-                  'rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors',
+                  'rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors max-sm:flex-auto max-sm:px-1',
                   filters.tipo === value
                     ? 'bg-primary text-primary-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground',
@@ -245,14 +249,35 @@ export function CalendarPage({
           <Badge variant="secondary" className="h-auto! self-stretch rounded-lg px-3 tabular-nums">
             {monthEntries.length} {monthEntries.length === 1 ? 'fecha' : 'fechas'} en el mes
           </Badge>
-          {criticalCount ? (
-            <Badge variant="destructive" className="h-8 px-2.5 tabular-nums">
-              {criticalCount} prioritarias
-            </Badge>
+          {criticalCount || filters.soloPrioritarias ? (
+            <button
+              type="button"
+              aria-pressed={filters.soloPrioritarias}
+              title={
+                filters.soloPrioritarias
+                  ? 'Ver todas las fechas'
+                  : 'Ver solo las fechas críticas y los plazos'
+              }
+              onClick={() =>
+                setFilters((current) => ({
+                  ...current,
+                  soloPrioritarias: !current.soloPrioritarias,
+                }))
+              }
+              className={cn(
+                'border-destructive focus-visible:ring-ring flex min-h-9 items-center gap-1.5 self-stretch rounded-lg border px-3 text-xs font-medium tabular-nums transition-colors outline-none focus-visible:ring-2',
+                filters.soloPrioritarias
+                  ? 'bg-destructive text-white'
+                  : 'bg-card text-destructive hover:bg-destructive/10',
+              )}
+            >
+              {criticalCount} {criticalCount === 1 ? 'prioritaria' : 'prioritarias'}
+              {filters.soloPrioritarias ? <X className="size-3.5" aria-hidden="true" /> : null}
+            </button>
           ) : null}
         </div>
         <Card className="border-border/70 shadow-none">
-          <CardContent className="grid gap-4 p-3 sm:grid-cols-2! lg:grid-cols-[repeat(3,minmax(0,18rem))]!">
+          <CardContent className="grid gap-3 p-3 sm:grid-cols-2! sm:gap-4 lg:grid-cols-[repeat(3,minmax(0,18rem))]!">
             <div className="grid content-start gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="calendar-search" className="text-muted-foreground text-xs">
@@ -289,8 +314,8 @@ export function CalendarPage({
                 </select>
               </div>
             </div>
-            <div className="grid content-start gap-3">
-              <div className="space-y-1.5">
+            <div className="grid content-start gap-3 max-sm:grid-cols-2">
+              <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="calendar-from" className="text-muted-foreground text-xs">
                   Desde
                 </Label>
@@ -304,7 +329,7 @@ export function CalendarPage({
                   }
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="calendar-to" className="text-muted-foreground text-xs">
                   Hasta
                 </Label>
@@ -343,7 +368,7 @@ export function CalendarPage({
               </div>
               {activeFilterCount ? (
                 <div className="space-y-1.5">
-                  <span aria-hidden="true" className="block text-xs">
+                  <span aria-hidden="true" className="block text-xs max-sm:hidden">
                     &nbsp;
                   </span>
                   <Button
@@ -365,7 +390,7 @@ export function CalendarPage({
         </Card>
       </section>
 
-      <Card className="border-border/80 overflow-hidden shadow-sm">
+      <Card className="border-border/80 overflow-hidden py-0 shadow-sm">
         <CardContent className="p-0">
           <CalendarToolbar
             label={monthLabel}
@@ -373,7 +398,23 @@ export function CalendarPage({
             onNext={() => setMonth((current) => shiftMonth(current, 1))}
             onToday={() => setMonth(startOfMonth(new Date()))}
           />
-          {view === 'month' ? (
+          {view === 'month' && isMobile ? (
+            <MonthCompact
+              days={days}
+              month={month}
+              entriesByDay={entriesByDay}
+              onMonthChange={setMonth}
+              onCreateEvent={setCreateDay}
+              renderEntry={(entry) => (
+                <CalendarEvent
+                  key={entry.task.id}
+                  entry={entry}
+                  agenda
+                  onSelect={() => setSelectedEntry(entry)}
+                />
+              )}
+            />
+          ) : view === 'month' ? (
             <MonthGrid
               days={days}
               month={month}
