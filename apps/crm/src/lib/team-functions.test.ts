@@ -60,6 +60,7 @@ describe('invitaciones', () => {
       role: vi.fn().mockResolvedValue('admin'),
       invite: vi.fn().mockResolvedValue(userId),
       addMember: vi.fn().mockResolvedValue(true),
+      listPending: vi.fn().mockResolvedValue([]),
     }
   }
   it('envía la invitación normalizada y registra al miembro', async () => {
@@ -84,5 +85,22 @@ describe('invitaciones', () => {
     expect(deps.addMember).not.toHaveBeenCalled()
     deps.addMember.mockResolvedValueOnce(false)
     expect((await handleInvitation(request(body), deps)).status).toBe(409)
+  })
+
+  it('solo devuelve identidades pendientes al propietario o administrador del despacho solicitado', async () => {
+    const deps = dependencies()
+    const pending = [{ userId, name: 'Persona ficticia', email: 'invited@example.test' }]
+    deps.listPending.mockResolvedValue(pending)
+    deps.role.mockResolvedValueOnce('lawyer').mockResolvedValueOnce(null)
+    const list = () => handleInvitation(request({ action: 'list_pending', firmId }), deps)
+    expect((await list()).status).toBe(403)
+    expect((await list()).status).toBe(403)
+    expect(deps.listPending).not.toHaveBeenCalled()
+    const allowed = await list()
+    expect(deps.role).toHaveBeenLastCalledWith(firmId, actorId)
+    expect(deps.listPending).toHaveBeenCalledExactlyOnceWith(firmId)
+    expect(deps.invite).not.toHaveBeenCalled()
+    expect(allowed.headers.get('Cache-Control')).toBe('no-store')
+    expect(await allowed.json()).toEqual({ pending })
   })
 })
