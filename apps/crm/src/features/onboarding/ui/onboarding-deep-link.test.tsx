@@ -41,6 +41,7 @@ vi.mock('@/features/auth', () => ({
   useActiveMembership: () => ({ data: { firmId: 'firm-1', role: 'owner' }, isPending: false }),
 }))
 vi.mock('@/features/contactos', () => ({ useContactos: mocks.empty }))
+vi.mock('@/features/notas', () => ({ useNotasRemotas: mocks.empty }))
 vi.mock('@/features/crm', () => ({
   useActualizarDetallesOportunidad: mocks.mutation,
   useMiembrosDespacho: () => ({
