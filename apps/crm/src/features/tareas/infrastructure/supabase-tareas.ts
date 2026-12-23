@@ -585,10 +585,16 @@ export function useCompletarTarea(firmId: string | undefined) {
         next_due_on: siguiente?.fecha ?? null,
       })
       if (error?.code === '40001')
-        throw new Error('Otro usuario modificó la tarea. Recarga antes de guardar.')
-      if (error) throw error
+        throw new Error('La tarea ha cambiado. Revisa su estado antes de reintentar.', {
+          cause: error,
+        })
+      if (error)
+        throw new Error('No se pudo completar la tarea. Revisa su estado antes de reintentar.', {
+          cause: error,
+        })
       return fromRow(data)
     },
+    onError: () => queryClient.invalidateQueries({ queryKey: ['tareas', firmId] }),
     onSuccess: (_, { task, relevancia }) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['tareas', firmId] }),
