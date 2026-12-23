@@ -5,6 +5,15 @@ import {
   type ParticipantSide,
 } from './participant-sides'
 
+export function additionalParticipantRoles(details: unknown): string[] {
+  if (!details || typeof details !== 'object' || !('rolesAdicionales' in details)) return []
+  return Array.isArray(details.rolesAdicionales)
+    ? details.rolesAdicionales.filter(
+        (role): role is string => typeof role === 'string' && Boolean(role.trim()),
+      )
+    : []
+}
+
 // Proyección pura del árbol de intervinientes por bandos. No lee ni escribe datos.
 
 export type TreeInput = {
