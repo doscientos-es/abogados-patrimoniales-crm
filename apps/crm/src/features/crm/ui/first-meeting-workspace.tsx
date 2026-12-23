@@ -422,6 +422,12 @@ function AiProposalBlock({
             </Button>
           ) : null}
         </header>
+        {canEdit && task && hasTranscript ? (
+          <p className="text-muted-foreground text-sm">
+            Al analizar con LEXIA, el texto completo de la transcripción se envía a OpenAI.
+            Comprueba que puedes compartirlo antes de continuar.
+          </p>
+        ) : null}
         {!task ? (
           <p className="text-muted-foreground rounded-md border border-dashed p-5 text-sm">
             Programa una Primera cita e incorpora su transcripción para generar una propuesta.

@@ -50,7 +50,12 @@ import {
 import { guardarSeguimientoTrasEnvio } from '@/features/crm/application/quote-followup-save'
 import { documentoHtml, imprimir, type Cliente } from '@/features/crm/ui/quote-document'
 import { CrearTareaEnvioBox } from '@/features/crm/ui/quote-send-task'
-import { useCompletarTarea, useCrearTarea, useTareaPorId } from '@/features/tareas'
+import {
+  useCompletarTarea,
+  useCrearTarea,
+  useTareaPorId,
+  type TareaPersistida,
+} from '@/features/tareas'
 import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
 import { errorMessage } from '@/shared/lib/error-message'
 
@@ -107,6 +112,7 @@ export function QuoteSendPanel({
   const firmName = firm.data || 'LEX & DOSCIENTOS'
   const sentCopy = (version: (typeof sent)[number]) => copiaEnviada(version)
   const latestSent = sent[0]
+  const registeredSendTask = useTareaPorId(firmId, latestSent?.envioTarea?.tareaId).data
   const importe = (version: (typeof sent)[number]) => {
     const snapshot = sentCopy(version)
     return snapshot?.instantanea
@@ -123,6 +129,17 @@ export function QuoteSendPanel({
       detalles: conEditor(opportunity.detalles, next),
     })
     toast.success('Borrador del email guardado en el Lead.')
+  }
+
+  const closeSendTask = async (task: TareaPersistida, resultado: string) => {
+    try {
+      await completeTask.mutateAsync({ task, resultado })
+      toast.success('Tarea de envío completada.')
+    } catch (error) {
+      toast.error(
+        `El envío sigue registrado. ${errorMessage(error, 'No se pudo completar la tarea de envío.')}`,
+      )
+    }
   }
 
   const registerExternal = async (envio: Envio, followup: { assignedId: string; date: string }) => {
@@ -199,16 +216,10 @@ export function QuoteSendPanel({
       }
       const task = sendTask.data
       if (task && !['Completada', 'Cancelada'].includes(task.estado)) {
-        try {
-          await completeTask.mutateAsync({
-            task,
-            resultado: `Presupuesto ${prepared.referencia} v${prepared.version} enviado a ${envio.destinatario}.`,
-          })
-        } catch {
-          toast.error(
-            'Envío registrado, pero no se pudo completar la tarea de envío. Complétala desde el enlace de la tarea.',
-          )
-        }
+        await closeSendTask(
+          task,
+          `Presupuesto ${prepared.referencia} v${prepared.version} enviado a ${envio.destinatario}.`,
+        )
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudo registrar el envío.')
@@ -234,6 +245,23 @@ export function QuoteSendPanel({
                 Enviado el {fechaEnvioEs(latestSent.envio.fecha.slice(0, 10))} ·{' '}
                 {latestSent.envio.destinatario} · {latestSent.envio.canal}
               </p>
+              {canEdit &&
+              registeredSendTask &&
+              !['Completada', 'Cancelada'].includes(registeredSendTask.estado) ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={completeTask.isPending}
+                  onClick={() =>
+                    void closeSendTask(
+                      registeredSendTask,
+                      `Presupuesto ${latestSent.referencia} v${latestSent.version} enviado.`,
+                    )
+                  }
+                >
+                  Completar tarea de envío
+                </Button>
+              ) : null}
               <details className="rounded-md border px-3 py-2">
                 <summary className="cursor-pointer">
                   Email registrado

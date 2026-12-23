@@ -1,7 +1,8 @@
 # ChatGPT por usuario y Lead
 
 El header de la ficha permite abrir ChatGPT y guardar un marcador privado de una conversación.
-No crea conversaciones mediante una API, no transfiere datos del cliente y no conecta todavía el MCP.
+El botón abre o vincula el chat sin transferir datos del cliente. El MCP se conecta por separado.
+Consulta el [inventario de LEXIA y ChatGPT](flujos-lexia-y-chatgpt.md).
 La web no puede leer la URL de otra pestaña de ChatGPT por las restricciones entre dominios.
 
 ## Uso
