@@ -60,6 +60,9 @@ import {
 } from '@/features/crm/application/first-meeting-cycle'
 import { leerViabilidad, permitePrimeraCita } from '@/features/crm/application/initial-viability'
 import { subestadoVisible } from '@/features/crm/application/lead-milestones'
+import { decisionActual } from '@/features/crm/application/qualification-decision'
+import { versionEnviada } from '@/features/crm/application/quote-acceptance'
+import { leerEditor } from '@/features/crm/application/quote-editor'
 import { usePracticeAreas } from '@/features/crm/infrastructure/practice-areas'
 import { FirstMeetingAssistant } from '@/features/crm/ui/first-meeting-assistant'
 import { LeadChatgptAction } from '@/features/crm/ui/lead-chatgpt-action'
@@ -79,7 +82,6 @@ import type { OpportunityStage } from '@/shared/infrastructure/supabase'
 
 export type LeadDetailTab =
   | 'summary'
-  | 'qualification'
   | 'firstMeeting'
   | 'tasks'
   | 'communications'
@@ -101,7 +103,6 @@ function isLeadTab(tab: unknown): tab is LeadDetailTab {
 const LEAD_DETAIL_TABS: ReadonlyArray<{ id: LeadDetailTab; label: string }> = [
   { id: 'summary', label: 'Resumen' },
   { id: 'firstMeeting', label: 'Citas' },
-  { id: 'qualification', label: 'Cualificación' },
   { id: 'quote', label: 'Presupuesto' },
   { id: 'onboarding', label: 'Onboarding' },
   { id: 'economic', label: 'Económico' },
@@ -131,6 +132,7 @@ export const Route = createFileRoute('/oportunidades/$id')({
     const tab = search['tab']
     if (tab === 'engagement') return { tab: 'acceptance' }
     if (tab === 'contact') return { tab: 'summary' }
+    if (tab === 'qualification') return { tab: 'firstMeeting' }
     return isLeadTab(tab)
       ? {
           tab,
@@ -236,6 +238,12 @@ function FichaOportunidadPage() {
     relatedTasks.filter((task) => !task.expedienteId),
     data.id,
   )
+  const firstMeetingHeld = hasHeldFirstMeeting(relatedTasks, data.id)
+  const qualification = decisionActual(data.detalles)
+  const qualificationPending =
+    firstMeetingHeld && !qualification && !data.archivadoEn && !['won', 'lost'].includes(data.fase)
+  const hasSavedQuote = Boolean(leerEditor(data.detalles)?.actual || versionEnviada(data.detalles))
+  const canAccessQuote = firstMeetingHeld || hasSavedQuote
   const memberName = miembros.data?.find((member) => member.id === data.asignadoId)?.nombre
   const viability = leerViabilidad(data.detalles)
   const viabilityAllowsMeeting = permitePrimeraCita(viability.choice)
@@ -285,6 +293,9 @@ function FichaOportunidadPage() {
                 {data.referencia}
               </Badge>
               <Badge className="text-xs">{OPPORTUNITY_STAGE_LABELS[data.fase]}</Badge>
+              {qualificationPending ? (
+                <Badge variant="outline">Pendiente de cualificar</Badge>
+              ) : null}
               <Badge variant="secondary" className="text-xs">
                 {subestadoVisible(data.fase, data.subestado, data.detalles)}
               </Badge>
@@ -397,34 +408,36 @@ function FichaOportunidadPage() {
             )}
           </div>
         ) : null}
-        {activeTab === 'qualification' ? (
-          <LeadQualificationDecision
-            opportunity={data}
-            firmId={membership.data.firmId}
-            canEdit={!data.archivadoEn}
-            currentUserId={session.user.id}
-            onOpenQuote={() => {
-              setAutoQuote(true)
-              setActiveTab('quote')
-            }}
-          />
-        ) : null}
         {activeTab === 'firstMeeting' ? (
-          <LeadFirstMeetingTab
-            key={appointmentId ?? data.id}
-            appointmentId={appointmentId}
-            opportunity={data}
-            firmId={membership.data.firmId}
-            members={miembros.data ?? []}
-            allowScheduling={
-              viabilityAllowsMeeting && (!viability.managed || Boolean(viability.conflictAt))
-            }
-            contactId={data.contactoId}
-            contactName={contacto.data ? contactName(contacto.data) : 'Contacto principal'}
-            currentUserId={session.user.id}
-            memberRole={membership.data.role}
-            canEdit={!data.archivadoEn}
-          />
+          <div className="space-y-4">
+            <LeadFirstMeetingTab
+              key={appointmentId ?? data.id}
+              appointmentId={appointmentId}
+              opportunity={data}
+              firmId={membership.data.firmId}
+              members={miembros.data ?? []}
+              allowScheduling={
+                viabilityAllowsMeeting && (!viability.managed || Boolean(viability.conflictAt))
+              }
+              contactId={data.contactoId}
+              contactName={contacto.data ? contactName(contacto.data) : 'Contacto principal'}
+              currentUserId={session.user.id}
+              memberRole={membership.data.role}
+              canEdit={!data.archivadoEn}
+            />
+            {firstMeetingHeld || qualification ? (
+              <LeadQualificationDecision
+                opportunity={data}
+                firmId={membership.data.firmId}
+                canEdit={firstMeetingHeld && !data.archivadoEn}
+                currentUserId={session.user.id}
+                onOpenQuote={() => {
+                  setAutoQuote(true)
+                  setActiveTab('quote')
+                }}
+              />
+            ) : null}
+          </div>
         ) : null}
         {activeTab === 'tasks' ? (
           <LeadWorkspace opportunity={data} firmId={membership.data.firmId} section="tasks" />
@@ -456,7 +469,36 @@ function FichaOportunidadPage() {
             contactName={contacto.data ? contactName(contacto.data) : null}
           />
         ) : null}
-        {isQuoteTab(activeTab) ? (
+        {isQuoteTab(activeTab) && !canAccessQuote ? (
+          <div className="space-y-4">
+            <Card>
+              <CardContent className="space-y-3 pt-6">
+                <p className="text-sm">
+                  {tareas.isPending
+                    ? 'Comprobando la primera cita…'
+                    : tareas.isError
+                      ? 'No se pudo comprobar si la primera cita se ha celebrado.'
+                      : 'El presupuesto se habilita después de celebrar la primera cita.'}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setActiveTab('firstMeeting')}
+                >
+                  Ir a Citas
+                </Button>
+              </CardContent>
+            </Card>
+            {!data.archivadoEn ? (
+              <OpportunityArchiveCard
+                opportunityId={data.id}
+                version={data.version}
+                firmId={firmId}
+              />
+            ) : null}
+          </div>
+        ) : null}
+        {isQuoteTab(activeTab) && canAccessQuote ? (
           <div className="space-y-4">
             <UnderlineTabs
               idPrefix="lead-quote-tab"
@@ -541,6 +583,17 @@ function FichaOportunidadPage() {
         ) : null}
       </section>
     </main>
+  )
+}
+
+export function hasHeldFirstMeeting(tasks: TareaPersistida[], opportunityId: string) {
+  return tasks.some(
+    (task) =>
+      task.oportunidadId === opportunityId &&
+      !task.expedienteId &&
+      task.estado !== 'Cancelada' &&
+      isFirstMeeting(task) &&
+      estadoAsistente(task.reunion) === 'finalizada',
   )
 }
 

@@ -42,12 +42,26 @@ import {
   LeadHeroActions,
   LeadSummary,
   PendingFirstMeetingWarning,
+  hasHeldFirstMeeting,
   leadDescription,
 } from '@/routes/oportunidades.$id'
 
 afterEach(cleanup)
 
 describe('LeadHeroActions', () => {
+  it('distinguishes a held first meeting from an absence or an unrelated appointment', () => {
+    const meeting = (status: string, lead = 'lead-1') =>
+      ({
+        oportunidadId: lead,
+        tipo: 'Evento',
+        estado: 'Completada',
+        reunion: { meetingType: 'Primera cita', status },
+      }) as unknown as TareaPersistida
+    expect(hasHeldFirstMeeting([meeting('not_held'), meeting('finished', 'other')], 'lead-1')).toBe(
+      false,
+    )
+    expect(hasHeldFirstMeeting([meeting('finished'), meeting('scheduled')], 'lead-1')).toBe(true)
+  })
   it('avisa si la primera cita de este lead sigue pendiente y permite revisarla', () => {
     const onReview = vi.fn()
     const task = {
@@ -181,9 +195,10 @@ describe('LeadHeroActions', () => {
     const onSelectTab = vi.fn()
     render(<LeadDetailTabs activeTab="summary" onSelectTab={onSelectTab} />)
 
-    expect(screen.getAllByRole('tab')).toHaveLength(11)
+    expect(screen.getAllByRole('tab')).toHaveLength(10)
     expect(screen.getByRole('tab', { name: 'Resumen' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.queryByRole('tab', { name: 'Contacto' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'Cualificación' })).toBeNull()
     expect(screen.getByRole('tab', { name: 'Presupuesto' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Onboarding' })).toBeTruthy()
     expect(screen.queryByRole('tab', { name: 'Validación y aceptación' })).toBeNull()
