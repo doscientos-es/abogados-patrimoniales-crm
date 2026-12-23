@@ -217,6 +217,21 @@ export function ContactPersonalFilesTab({
     preview.location.href = data.signedUrl
   }
 
+  const downloadDocument = async (document: ContactDocumentRow) => {
+    const client = getSupabaseBrowserClient()
+    if (!client) return
+    const { data } = await client.storage
+      .from('contact-documents')
+      .createSignedUrl(document.storage_path, 60, { download: document.original_name })
+    if (!data?.signedUrl) {
+      toast.error('No se pudo descargar el documento.')
+      return
+    }
+    const link = window.document.createElement('a')
+    link.href = data.signedUrl
+    link.click()
+  }
+
   if (!canManage)
     return (
       <Card>
@@ -453,11 +468,24 @@ export function ContactPersonalFilesTab({
                             </details>
                           ) : null}
                         </div>
-                        <Badge
-                          variant={document.document_status === 'current' ? 'default' : 'secondary'}
-                        >
-                          {STATUS_LABELS[document.document_status]}
-                        </Badge>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <Badge
+                            variant={
+                              document.document_status === 'current' ? 'default' : 'secondary'
+                            }
+                          >
+                            {STATUS_LABELS[document.document_status]}
+                          </Badge>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Descargar ${document.original_name}`}
+                            onClick={() => void downloadDocument(document)}
+                          >
+                            Descargar
+                          </Button>
+                        </div>
                       </li>
                     ))}
                   </ul>
