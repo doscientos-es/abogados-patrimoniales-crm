@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { type ComponentProps, type ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn() }))
 
@@ -10,6 +10,11 @@ vi.mock('@/shared/infrastructure/supabase', () => ({
 }))
 
 import { TeamAccess } from './team-access'
+
+afterEach(() => {
+  cleanup()
+  vi.resetAllMocks()
+})
 
 function renderTeamAccess(
   members: ComponentProps<typeof TeamAccess>['members'] = [],
@@ -56,7 +61,7 @@ describe('TeamAccess', () => {
   })
 
   it('sends a passwordless invitation email', async () => {
-    mocks.invoke.mockResolvedValue({ error: null })
+    mocks.invoke.mockResolvedValue({ data: { success: true }, error: null })
     renderTeamAccess()
 
     fireEvent.click(screen.getByRole('button', { name: 'Invitar a un nuevo miembro' }))
@@ -79,6 +84,48 @@ describe('TeamAccess', () => {
           role: 'lawyer',
         },
       }),
+    )
+  })
+
+  it('keeps a pending invitation visible after a failed send and requires an explicit withdrawal', async () => {
+    mocks.invoke.mockImplementation((_: string, input: { body: { action?: string } }) =>
+      Promise.resolve(
+        input.body.action === 'list_pending'
+          ? {
+              data: {
+                pending: [
+                  { userId: 'invited-1', name: 'Laura García', email: 'laura@example.test' },
+                ],
+              },
+              error: null,
+            }
+          : { error: new Error('Send failed') },
+      ),
+    )
+    mocks.rpc.mockResolvedValue({ error: null })
+    renderTeamAccess([
+      { userId: 'invited-1', role: 'lawyer', status: 'invited', displayName: 'Sin nombre' },
+    ])
+    expect(await screen.findByText('laura@example.test')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Invitar a un nuevo miembro' }))
+    fireEvent.change(screen.getByLabelText('Nombre completo'), {
+      target: { value: 'Laura García' },
+    })
+    fireEvent.change(screen.getByLabelText('Correo profesional'), {
+      target: { value: 'laura@example.test' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }))
+    expect(await screen.findByText(/no se ha podido enviar la invitación/i)).toBeTruthy()
+    expect(mocks.rpc).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.getByText('Pendiente')).toBeTruthy()
+    expect(screen.getByText('Laura García')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Retirar invitación' }))
+    await waitFor(() =>
+      expect(mocks.rpc).toHaveBeenCalledWith(
+        'crm_update_firm_member',
+        expect.objectContaining({ target_user_id: 'invited-1', new_status: 'disabled' }),
+      ),
     )
   })
 

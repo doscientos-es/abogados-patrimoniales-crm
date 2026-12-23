@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MailPlus, Trash2, UserRoundCog } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
@@ -34,6 +34,7 @@ import {
 
 type Member = { userId: string; role: MemberRole; status: MemberStatus; displayName: string }
 type Change = { userId: string; role: MemberRole; status: 'active' | 'disabled' }
+type PendingInvite = { userId: string; name: string; email: string }
 
 const ASSIGNABLE_ROLES: MemberRole[] = ['lawyer', 'paralegal']
 
@@ -70,13 +71,34 @@ export function TeamAccess({
   const [memberToDelete, setMemberToDelete] = useState<Member | null>(null)
   const [assignmentCount, setAssignmentCount] = useState<number | null>(null)
   const canManage = actorRole === 'owner' || actorRole === 'admin'
+  const queryClient = useQueryClient()
+  const inviteKey = ['firm-invitations', firmId, actorUserId, actorRole] as const
+  const pending = useQuery({
+    queryKey: inviteKey,
+    enabled: canManage && members.some((member) => member.status === 'invited'),
+    queryFn: async () => {
+      const client = getSupabaseBrowserClient()
+      if (!client) throw new Error('No se pudieron consultar las invitaciones.')
+      const { data, error } = await client.functions.invoke<{ pending: PendingInvite[] }>(
+        'invite-firm-member',
+        { body: { action: 'list_pending', firmId } },
+      )
+      if (error || !Array.isArray(data?.pending))
+        throw new Error('No se pudieron consultar las invitaciones.')
+      return new Map(data.pending.map((item) => [item.userId, item]))
+    },
+    retry: false,
+  })
   const invite = useMutation({
     mutationFn: async () => {
       const client = getSupabaseBrowserClient()
       if (!client) throw new Error('Supabase no está configurado en este entorno.')
-      const { error } = await client.functions.invoke('invite-firm-member', {
-        body: { name, email, firmId, role },
-      })
+      const { data, error } = await client.functions.invoke<{ success: boolean }>(
+        'invite-firm-member',
+        {
+          body: { name, email, firmId, role },
+        },
+      )
       if (error) {
         const code = await edgeErrorCode(error)
         throw new Error(
@@ -87,15 +109,16 @@ export function TeamAccess({
               : 'No se ha podido enviar la invitación. Comprueba los datos y tus permisos.',
         )
       }
+      if (data?.success !== true) throw new Error('No se pudo confirmar el envío de la invitación.')
     },
     onSuccess: () => {
       setName('')
       setEmail('')
       setOpen(false)
       onChanged()
+      void queryClient.invalidateQueries({ queryKey: inviteKey })
       toast.success('Invitación enviada por correo.')
     },
-    onError: (error) => toast.error(error.message),
   })
   const changeMember = useMutation({
     mutationFn: async (change: Change) => {
@@ -109,9 +132,15 @@ export function TeamAccess({
       })
       if (error) throw error
     },
-    onSuccess: () => {
+    onSuccess: (_, change) => {
       onChanged()
-      toast.success('Acceso actualizado.')
+      void queryClient.invalidateQueries({ queryKey: inviteKey })
+      toast.success(
+        change.status === 'disabled' &&
+          members.some((member) => member.userId === change.userId && member.status === 'invited')
+          ? 'Invitación retirada.'
+          : 'Acceso actualizado.',
+      )
     },
     onError: () => toast.error('No se ha podido actualizar el acceso. Revisa tus permisos.'),
   })
@@ -163,7 +192,7 @@ export function TeamAccess({
   })
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (canManage && name.trim().length >= 2) invite.mutate()
+    if (canManage && !invite.isPending && name.trim().length >= 2) invite.mutate()
   }
 
   return (
@@ -181,94 +210,124 @@ export function TeamAccess({
       </CardHeader>
       <CardContent className="space-y-3">
         {canManage ? (
-          <Button type="button" onClick={() => setOpen(true)}>
+          <Button
+            type="button"
+            onClick={() => {
+              invite.reset()
+              setOpen(true)
+            }}
+          >
             <MailPlus className="h-4 w-4" /> Invitar a un nuevo miembro
           </Button>
         ) : null}
-        {members.map((member) => (
-          <div
-            className="border-border flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
-            key={member.userId}
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <UserAvatar name={member.displayName} seed={member.userId} size="sm" />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{member.displayName}</p>
-                <Badge variant="secondary">
-                  {member.status === 'active'
-                    ? 'Activo'
-                    : member.status === 'disabled'
-                      ? 'Desactivado'
-                      : 'Pendiente'}
-                </Badge>
-              </div>
-            </div>
-            {canManage && member.role !== 'owner' && member.userId !== actorUserId ? (
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label={`Rol de ${member.displayName}`}
-                  className="border-input bg-background h-9 rounded-md border px-2 text-sm"
-                  value={member.role}
-                  disabled={
-                    changeMember.isPending ||
-                    previewRemoval.isPending ||
-                    removeMember.isPending ||
-                    (actorRole === 'admin' && member.role === 'admin')
-                  }
-                  onChange={(event) =>
-                    changeMember.mutate({
-                      userId: member.userId,
-                      role: event.target.value as MemberRole,
-                      status: member.status === 'disabled' ? 'disabled' : 'active',
-                    })
-                  }
-                >
-                  {member.role === 'admin' ? (
-                    <option value="admin">{MEMBER_ROLE_LABELS.admin}</option>
+        {pending.isError && canManage ? (
+          <p role="status" className="text-muted-foreground text-sm">
+            No se pudieron consultar los nombres y correos de las invitaciones pendientes.
+          </p>
+        ) : null}
+        {members.map((member) => {
+          const invited = member.status === 'invited'
+          const details =
+            canManage && invited && pending.isSuccess ? pending.data.get(member.userId) : null
+          const displayName = details?.name || member.displayName
+          return (
+            <div
+              className="border-border flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
+              key={member.userId}
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <UserAvatar name={displayName} seed={member.userId} size="sm" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{displayName}</p>
+                  {details?.email ? (
+                    <p className="text-muted-foreground truncate text-xs">{details.email}</p>
                   ) : null}
-                  {ASSIGNABLE_ROLES.map((item) => (
-                    <option key={item} value={item}>
-                      {MEMBER_ROLE_LABELS[item]}
-                    </option>
-                  ))}
-                </select>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={
-                    changeMember.isPending ||
-                    previewRemoval.isPending ||
-                    removeMember.isPending ||
-                    (actorRole === 'admin' && member.role === 'admin' && member.status !== 'active')
-                  }
-                  onClick={() =>
-                    changeMember.mutate({
-                      userId: member.userId,
-                      role: member.role,
-                      status: member.status === 'active' ? 'disabled' : 'active',
-                    })
-                  }
-                >
-                  {member.status === 'active' ? 'Desactivar' : 'Activar'}
-                </Button>
-                {member.status === 'disabled' ? (
+                  <Badge variant="secondary">
+                    {member.status === 'active'
+                      ? 'Activo'
+                      : member.status === 'disabled'
+                        ? 'Desactivado'
+                        : 'Pendiente'}
+                  </Badge>
+                </div>
+              </div>
+              {canManage && member.role !== 'owner' && member.userId !== actorUserId ? (
+                <div className="flex items-center gap-2">
+                  {invited ? (
+                    <Badge>{MEMBER_ROLE_LABELS[member.role]}</Badge>
+                  ) : (
+                    <select
+                      aria-label={`Rol de ${member.displayName}`}
+                      className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+                      value={member.role}
+                      disabled={
+                        changeMember.isPending ||
+                        previewRemoval.isPending ||
+                        removeMember.isPending ||
+                        (actorRole === 'admin' && member.role === 'admin')
+                      }
+                      onChange={(event) =>
+                        changeMember.mutate({
+                          userId: member.userId,
+                          role: event.target.value as MemberRole,
+                          status: member.status === 'disabled' ? 'disabled' : 'active',
+                        })
+                      }
+                    >
+                      {member.role === 'admin' ? (
+                        <option value="admin">{MEMBER_ROLE_LABELS.admin}</option>
+                      ) : null}
+                      {ASSIGNABLE_ROLES.map((item) => (
+                        <option key={item} value={item}>
+                          {MEMBER_ROLE_LABELS[item]}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <Button
                     size="sm"
-                    variant="destructive"
+                    variant="outline"
                     disabled={
-                      changeMember.isPending || previewRemoval.isPending || removeMember.isPending
+                      changeMember.isPending ||
+                      previewRemoval.isPending ||
+                      removeMember.isPending ||
+                      (actorRole === 'admin' &&
+                        member.role === 'admin' &&
+                        member.status === 'disabled')
                     }
-                    onClick={() => previewRemoval.mutate(member)}
+                    onClick={() =>
+                      changeMember.mutate({
+                        userId: member.userId,
+                        role: member.role,
+                        status: member.status === 'active' || invited ? 'disabled' : 'active',
+                      })
+                    }
                   >
-                    <Trash2 className="h-4 w-4" /> Eliminar
+                    {invited
+                      ? 'Retirar invitación'
+                      : member.status === 'active'
+                        ? 'Desactivar'
+                        : 'Activar'}
                   </Button>
-                ) : null}
-              </div>
-            ) : (
-              <Badge>{MEMBER_ROLE_LABELS[member.role]}</Badge>
-            )}
-          </div>
-        ))}
+                  {member.status === 'disabled' ? (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={
+                        changeMember.isPending || previewRemoval.isPending || removeMember.isPending
+                      }
+                      onClick={() => previewRemoval.mutate(member)}
+                    >
+                      <Trash2 className="h-4 w-4" /> Eliminar
+                    </Button>
+                  ) : null}
+                </div>
+              ) : (
+                <Badge>{MEMBER_ROLE_LABELS[member.role]}</Badge>
+              )}
+            </div>
+          )
+        })}
       </CardContent>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
@@ -317,6 +376,11 @@ export function TeamAccess({
                 ))}
               </select>
             </label>
+            {invite.isError ? (
+              <p role="alert" className="text-destructive text-sm">
+                {invite.error.message}
+              </p>
+            ) : null}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Cancelar
