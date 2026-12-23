@@ -1,5 +1,6 @@
 import type {
   ActualizarParticipanteInput,
+  DatosCausante,
   CrearParticipanteInput,
   ParticipantePersistido,
 } from '@/features/expedientes/application/case-types'
@@ -16,6 +17,29 @@ function record(value: unknown): Item {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Item) : {}
 }
 const str = (value: unknown) => (typeof value === 'string' ? value : '')
+
+export function readDeceasedDetails(participant: unknown): DatosCausante | undefined {
+  const details = record(record(participant)['datosCausante'])
+  const fechaFallecimiento = str(details['fechaFallecimiento'])
+  const vecindadCivil = str(details['vecindadCivil'])
+  return fechaFallecimiento || vecindadCivil ? { fechaFallecimiento, vecindadCivil } : undefined
+}
+
+export function readDeceasedFromLeadSnapshot(snapshot: unknown, contactId: string | null) {
+  const participants = record(snapshot)['otrosIntervinientes']
+  if (!Array.isArray(participants)) return null
+  const matching = participants
+    .map(record)
+    .filter(
+      (participant) =>
+        !participant['retiradoEn'] &&
+        str(participant['rol']).trim().toLowerCase() === 'causante' &&
+        (!contactId || participant['contactoId'] === contactId),
+    )
+  if (matching.length !== 1) return null
+  const details = readDeceasedDetails(matching[0])
+  return details ? { ...details, nombre: str(matching[0]?.['nombre']) } : null
+}
 
 function items(details: Json): Item[] {
   const list = record(details)['otrosIntervinientes']
@@ -68,6 +92,7 @@ export function addLeadTreeParticipant(
     orden: input.orden ?? 0,
     ...(input.titularId ? { titularId: input.titularId } : {}),
     ...(input.miembroId ? { miembroId: input.miembroId } : {}),
+    ...(input.datosCausante ? { datosCausante: input.datosCausante } : {}),
     creadoEn: now,
   }
   return withItems(details, [...items(details), item])
@@ -87,6 +112,9 @@ export function updateLeadTreeParticipant(details: Json, input: ActualizarPartic
             miembroId: input.miembroId ?? null,
             ref: input.ref ?? '',
             descripcion: input.descripcion ?? '',
+            ...(input.datosCausante || item['datosCausante']
+              ? { datosCausante: input.datosCausante ?? null }
+              : {}),
           }
         : item,
     ),

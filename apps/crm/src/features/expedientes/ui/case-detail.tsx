@@ -40,6 +40,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import type { MiembroDespacho } from '@/features/crm'
+import { readDeceasedFromLeadSnapshot } from '@/features/crm/application/lead-participant-tree'
 import { CaseOriginals } from '@/features/documentos/ui/case-physical-originals'
 import type {
   RegistrarComunicacionExpedienteInput,
@@ -909,6 +910,11 @@ function CaseSummary({
   onOpenTask?: ((taskId: string) => void) | undefined
 }) {
   const commercialIntake = asRecord(asRecord(expediente.detalles)['commercialIntake'])
+  const deceasedFromLead = readDeceasedFromLeadSnapshot(commercialIntake, expediente.causanteId)
+  const deceasedName = expediente.causanteId ? causanteNombre : deceasedFromLead?.nombre
+  const deathDate = expediente.causanteId
+    ? expediente.fechaFallecimiento
+    : deceasedFromLead?.fechaFallecimiento
   const initialDocuments = Array.isArray(commercialIntake['documentosIniciales'])
     ? commercialIntake['documentosIniciales']
         .map((item) => (item && typeof item === 'object' && 'nombre' in item ? item.nombre : null))
@@ -1001,18 +1007,20 @@ function CaseSummary({
           <CardContent>
             <dl className="grid gap-4 sm:grid-cols-2">
               <Summary label="Cliente" value={clienteNombre} />
-              {causanteNombre !== undefined ? (
+              {causanteNombre !== undefined || deceasedFromLead ? (
                 <Summary
                   label="Causante"
                   value={
-                    expediente.causanteId
-                      ? `${causanteNombre}${
-                          expediente.fechaFallecimiento
-                            ? ` · fallecido el ${formatDate(expediente.fechaFallecimiento)}`
-                            : ''
-                        }`
+                    deceasedName
+                      ? `${deceasedName}${deathDate ? ` · fallecido el ${formatDate(deathDate)}` : ''}`
                       : 'Sin indicar'
                   }
+                />
+              ) : null}
+              {deceasedFromLead?.vecindadCivil ? (
+                <Summary
+                  label="Vecindad civil del causante"
+                  value={deceasedFromLead.vecindadCivil}
                 />
               ) : null}
               <Summary label="Área" value={expediente.area || 'Sin área'} />
