@@ -62,6 +62,7 @@ import {
   type CrearTareaInput,
   type TareaPersistida,
 } from '@/features/tareas'
+import { visibleTaskDescription } from '@/features/tareas/application/task-description'
 import { TaskCompleteDialog } from '@/features/tareas/ui/task-complete-dialog'
 import { TaskDetailDialog } from '@/features/tareas/ui/task-detail-dialog'
 import { getSupabaseBrowserClient, type Json } from '@/shared/infrastructure/supabase'
@@ -1907,9 +1908,9 @@ export function LeadTasksTable({
                 <tr key={task.id} className="hover:bg-muted/30 transition-colors">
                   <td data-cell="main" className="max-w-md px-4 py-3">
                     <p className="font-medium">{task.titulo}</p>
-                    {task.descripcion ? (
+                    {visibleTaskDescription(task.descripcion) ? (
                       <p className="text-muted-foreground mt-1 line-clamp-1 text-xs">
-                        {task.descripcion}
+                        {visibleTaskDescription(task.descripcion)}
                       </p>
                     ) : null}
                   </td>

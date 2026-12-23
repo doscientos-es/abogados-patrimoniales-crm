@@ -74,6 +74,10 @@ import {
   type PersonalInboxStage,
 } from '@/features/tareas/application/personal-inbox'
 import {
+  restoreTaskDescriptionMarkers,
+  visibleTaskDescription,
+} from '@/features/tareas/application/task-description'
+import {
   isOpenTask,
   isVisibleNextAction,
   needsDeadlineValidation,
@@ -1470,7 +1474,8 @@ function TaskCard({
   const [note, setNote] = useState('')
   const [editOpen, setEditOpen] = useState(initialEditOpen ?? false)
   const [editTitle, setEditTitle] = useState(task.titulo)
-  const [editDescription, setEditDescription] = useState(task.descripcion)
+  const description = visibleTaskDescription(task.descripcion)
+  const [editDescription, setEditDescription] = useState(description)
   const [editPriority, setEditPriority] = useState(task.prioridad)
   const [editAssignee, setEditAssignee] = useState(task.asignadoId ?? '')
   const [editDue, setEditDue] = useState(task.venceEn?.slice(0, 16) ?? '')
@@ -1483,7 +1488,7 @@ function TaskCard({
       await onEdit({
         task,
         titulo: editTitle,
-        descripcion: editDescription,
+        descripcion: restoreTaskDescriptionMarkers(task.descripcion, editDescription),
         prioridad: editPriority,
         estado: task.estado,
         venceEn: editDue ? new Date(editDue).toISOString() : null,
@@ -1544,9 +1549,9 @@ function TaskCard({
                   {task.titulo}
                 </Link>
               )}
-              {!compact && task.descripcion ? (
+              {!compact && description ? (
                 <p className="text-muted-foreground mt-1 line-clamp-2 text-xs leading-5">
-                  {task.descripcion}
+                  {description}
                 </p>
               ) : null}
             </div>

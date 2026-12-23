@@ -9,6 +9,7 @@ import { OnboardingPage } from './onboarding-page'
 const mocks = vi.hoisted(() => ({
   onboardings: [] as unknown[],
   leads: [] as unknown[],
+  events: [] as unknown[],
   openCase: vi.fn().mockResolvedValue({ id: 'case-new' }),
   transition: vi.fn(),
   handoff: vi.fn().mockResolvedValue(undefined),
@@ -68,7 +69,7 @@ vi.mock('@/features/onboarding/ui/payment-evidence', () => ({
 vi.mock('@/features/onboarding/application', async (importOriginal) => ({
   ...(await importOriginal<typeof OnboardingApplication>()),
   useOnboardings: () => ({ ...mocks.empty(), data: mocks.onboardings, refetch: mocks.refresh }),
-  useEventosOnboarding: () => ({ ...mocks.empty(), refetch: mocks.refresh }),
+  useEventosOnboarding: () => ({ ...mocks.empty(), data: mocks.events, refetch: mocks.refresh }),
   useAbrirExpedienteDesdeOnboarding: () => ({ isPending: false, mutateAsync: mocks.openCase }),
   useActualizarSiguienteAccion: mocks.mutation,
   useCrearOnboarding: mocks.mutation,
@@ -105,6 +106,7 @@ afterEach(() => {
   cleanup()
   mocks.onboardings = []
   mocks.leads = []
+  mocks.events = []
   mocks.openCase.mockClear()
   mocks.transition.mockReset()
 })
@@ -115,6 +117,23 @@ describe('enlace directo a onboarding', () => {
     render(<OnboardingPage />)
     fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }))
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(4))
+  })
+
+  it('muestra la etiqueta legible del envío de proforma en la trazabilidad', () => {
+    mocks.onboardings = [item]
+    mocks.events = [
+      {
+        id: 'event-1',
+        onboardingId: item.id,
+        tipo: 'proforma_sent_registered',
+        datos: {},
+        creadoEn: '2026-11-24T10:00:00Z',
+      },
+    ]
+    render(<OnboardingPage abrir={item.id} />)
+    const trace = within(screen.getByLabelText('Trazabilidad'))
+    expect(trace.getByText(/Envío de proforma registrado/)).toBeTruthy()
+    expect(trace.queryByText(/proforma_sent_registered/)).toBeNull()
   })
 
   it('muestra el onboarding indicado, incluso si está completado y los filtros lo ocultaban', () => {

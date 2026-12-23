@@ -44,6 +44,7 @@ import {
   useTareasPersistentes,
   type TareaPersistida,
 } from '@/features/tareas'
+import { visibleTaskDescription } from '@/features/tareas/application/task-description'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 
@@ -775,8 +776,10 @@ function EventDetailDialog({
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3 text-sm">
-              {task.descripcion ? (
-                <p className="text-muted-foreground whitespace-pre-wrap">{task.descripcion}</p>
+              {visibleTaskDescription(task.descripcion) ? (
+                <p className="text-muted-foreground whitespace-pre-wrap">
+                  {visibleTaskDescription(task.descripcion)}
+                </p>
               ) : (
                 <p className="text-muted-foreground">Sin descripción.</p>
               )}
