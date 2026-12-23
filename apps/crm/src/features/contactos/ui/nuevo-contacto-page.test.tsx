@@ -27,11 +27,19 @@ vi.mock('@tanstack/react-router', () => ({
     children,
     to,
     params,
+    target,
+    rel,
   }: {
     children: ReactNode
     to: string
     params?: { id: string }
-  }) => <a href={params ? `/contactos/${params.id}` : to}>{children}</a>,
+    target?: string
+    rel?: string
+  }) => (
+    <a href={params ? `/contactos/${params.id}` : to} target={target} rel={rel}>
+      {children}
+    </a>
+  ),
   useNavigate: () => mocks.navigate,
 }))
 vi.mock('@/features/auth', () => ({
@@ -91,9 +99,10 @@ describe('detección de contactos duplicados al dar de alta', () => {
     fireEvent.input(screen.getByLabelText(/^Nombre/), { target: { value: 'Ana' } })
     fireEvent.input(screen.getByLabelText('Teléfono'), { target: { value: '600123456' } })
     expect(screen.getByText('Contacto existente')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Contacto existente' }).getAttribute('href')).toBe(
-      '/contactos/existing',
-    )
+    const duplicateLink = screen.getByRole('link', { name: 'Contacto existente' })
+    expect(duplicateLink.getAttribute('href')).toBe('/contactos/existing')
+    expect(duplicateLink.getAttribute('target')).toBe('_blank')
+    expect(duplicateLink.getAttribute('rel')).toBe('noopener noreferrer')
     const form = screen.getByRole('form', { name: 'Formulario de nuevo contacto' })
     fireEvent.submit(form)
     await waitFor(() => expect(mocks.refetch).toHaveBeenCalled())
