@@ -4,6 +4,7 @@ type Dependencies = {
   role: (firmId: string, actorId: string) => Promise<string | null>
   invite: (invitation: Invitation) => Promise<string | null>
   addMember: (invitation: Invitation, userId: string) => Promise<boolean>
+  listPending: (firmId: string) => Promise<Array<{ userId: string; name: string; email: string }>>
 }
 const headers = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -27,12 +28,24 @@ export async function handleInvitation(req: Request, deps: Dependencies): Promis
       email?: unknown
       firmId?: unknown
       role?: unknown
+      action?: unknown
     } | null
     const invitation = {
       name: typeof body?.name === 'string' ? body.name.trim() : '',
       email: typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '',
       firmId: typeof body?.firmId === 'string' ? body.firmId : '',
       role: typeof body?.role === 'string' ? body.role : '',
+    }
+    if (body?.action === 'list_pending') {
+      if (!uuidPattern.test(invitation.firmId)) return reply('invalid', 400)
+      const actor = await deps.identify(authorization, token)
+      if (!actor) return reply('unauthorized', 401)
+      const role = await deps.role(invitation.firmId, actor)
+      if (role !== 'owner' && role !== 'admin') return reply('forbidden', 403)
+      const pending = await deps.listPending(invitation.firmId)
+      return new Response(JSON.stringify({ pending }), {
+        headers: { ...headers, 'Cache-Control': 'no-store' },
+      })
     }
     if (
       invitation.name.length < 2 ||

@@ -1,7 +1,7 @@
 import { DropdownMenu, DropdownMenuItem } from '@doscientos/ui'
 import { Link } from '@tanstack/react-router'
 import { Mail, MoreHorizontal } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import {
@@ -30,20 +30,42 @@ import {
   HITO_ONBOARDING_LABEL,
   hitoOnboarding,
 } from '../application/onboarding-workflow'
+import { OnboardingPage } from './onboarding-page'
 
 export function LeadOnboardingPanel({
   firmId,
   opportunity,
   contactEmail,
   contactName,
+  proformaAction,
 }: {
   firmId: string
   opportunity: Pick<OportunidadPersistida, 'id' | 'fase' | 'archivadoEn'>
   contactEmail?: string | null
   contactName?: string | null
+  proformaAction: ReactNode
 }) {
   const onboarding = useOnboardingDelLead(firmId, opportunity.id)
   const item = onboarding.data
+
+  if (item && !opportunity.archivadoEn) {
+    return (
+      <OnboardingPage
+        abrir={item.id}
+        leadActions={{
+          proforma: proformaAction,
+          manual: (
+            <ManualDelClienteSection
+              firmId={firmId}
+              onboarding={item}
+              contactEmail={contactEmail}
+              contactName={contactName}
+            />
+          ),
+        }}
+      />
+    )
+  }
 
   return (
     <Card>
@@ -68,15 +90,6 @@ export function LeadOnboardingPanel({
           <>
             <p className="text-muted-foreground text-sm">{item.referencia}</p>
             <p className="text-sm font-medium">{HITO_ONBOARDING_LABEL[hitoOnboarding(item)]}</p>
-            <Link to="/onboarding" search={{ abrir: item.id }} className={buttonVariants()}>
-              Abrir onboarding
-            </Link>
-            <ManualDelClienteSection
-              firmId={firmId}
-              onboarding={item}
-              contactEmail={contactEmail}
-              contactName={contactName}
-            />
           </>
         ) : opportunity.fase === 'won' && !opportunity.archivadoEn ? (
           <>

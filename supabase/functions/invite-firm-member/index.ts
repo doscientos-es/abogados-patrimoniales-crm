@@ -45,5 +45,27 @@ Deno.serve(async (req) => {
       })
       return !error
     },
+    listPending: async (firmId) => {
+      const { data: members, error } = await admin
+        .from('crm_firm_members')
+        .select('user_id')
+        .eq('firm_id', firmId)
+        .eq('status', 'invited')
+      if (error) throw error
+      const pending = await Promise.all(
+        (members ?? []).map(async ({ user_id: userId }) => {
+          const result = await admin.auth.admin.getUserById(userId)
+          if (result.error || !result.data.user) return null
+          const user = result.data.user
+          const name = user.user_metadata?.['display_name']
+          return {
+            userId,
+            name: typeof name === 'string' ? name : '',
+            email: user.email ?? '',
+          }
+        }),
+      )
+      return pending.filter((member) => member !== null)
+    },
   })
 })
