@@ -216,6 +216,10 @@ export function NuevoContactoPage({
       setSaveError(warning.message)
       return
     }
+    if (relationship === 'Lead' && !values.origen) {
+      setSaveError('Indica el origen para guardar un contacto como Lead.')
+      return
+    }
     setSaveError(null)
     submitting.current = true
     setSaving(true)
@@ -602,6 +606,7 @@ export function NuevoContactoPage({
                 id="contact-origen"
                 name="origen"
                 value={origin}
+                required={relationship === 'Lead'}
                 onChange={(event) => setOrigin(event.target.value)}
                 className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
               >
@@ -612,6 +617,11 @@ export function NuevoContactoPage({
                   </option>
                 ))}
               </select>
+              {relationship === 'Lead' ? (
+                <p className="text-muted-foreground text-xs">
+                  Obligatorio para contactos con relación Lead.
+                </p>
+              ) : null}
             </div>
             {/recomend/i.test(origin) ? (
               <Field name="recomendadoPor" label="Recomendado por" />

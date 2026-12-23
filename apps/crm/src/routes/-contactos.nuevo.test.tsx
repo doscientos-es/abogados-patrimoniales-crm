@@ -54,6 +54,11 @@ vi.mock('@/features/notas', () => ({
 
 import { NuevoContactoPage } from '@/features/contactos/ui/nuevo-contacto-page'
 
+function submitContact(form: HTMLElement) {
+  const origin = screen.getByLabelText(/^Origen del contacto/) as HTMLSelectElement
+  if (!origin.value) fireEvent.change(origin, { target: { value: 'Página web' } })
+  fireEvent.submit(form)
+}
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -65,16 +70,29 @@ afterEach(() => {
 })
 
 describe('NuevoContactoPage', () => {
+  it('exige indicar el origen al guardar un contacto como Lead', async () => {
+    render(<NuevoContactoPage />)
+    fireEvent.change(screen.getByLabelText(/^Nombre/), { target: { value: 'Ana' } })
+    const form = screen.getByRole('form', { name: 'Formulario de nuevo contacto' })
+    const origin = screen.getByLabelText(/^Origen del contacto/) as HTMLSelectElement
+    expect(origin.required).toBe(true)
+    fireEvent.submit(form)
+    expect(screen.getByText('Indica el origen para guardar un contacto como Lead.')).toBeTruthy()
+    expect(mocks.createContact).not.toHaveBeenCalled()
+    submitContact(form)
+    await waitFor(() => expect(mocks.createContact).toHaveBeenCalledOnce())
+  })
+
   it('bloquea un DNI con letra de control incorrecta hasta corregirlo', async () => {
     render(<NuevoContactoPage />)
     fireEvent.change(screen.getByLabelText(/^Nombre/), { target: { value: 'Ana' } })
     fireEvent.input(screen.getByLabelText('NIF'), { target: { value: '12345678A' } })
     expect(screen.getByText('La letra de control del DNI o NIE no es válida.')).toBeTruthy()
-    fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
+    submitContact(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
     expect(mocks.createContact).not.toHaveBeenCalled()
     expect(screen.queryByRole('checkbox', { name: /confirmo que deseo guardar/i })).toBeNull()
     fireEvent.input(screen.getByLabelText('NIF'), { target: { value: '12345678Z' } })
-    fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
+    submitContact(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
     await waitFor(() => expect(mocks.createContact).toHaveBeenCalledTimes(1))
   })
 
@@ -82,7 +100,7 @@ describe('NuevoContactoPage', () => {
     render(<NuevoContactoPage />)
     fireEvent.change(screen.getByLabelText(/^Nombre/), { target: { value: 'Ana' } })
     fireEvent.input(screen.getByLabelText('Correo'), { target: { value: 'ana@ejemplo' } })
-    fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
+    submitContact(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
     expect(screen.getByText(/introduce una dirección de correo con dominio completo/i)).toBeTruthy()
     expect(mocks.createContact).not.toHaveBeenCalled()
   })
@@ -104,7 +122,7 @@ describe('NuevoContactoPage', () => {
       'https://api.zippopotam.us/es/48001',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
-    fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
+    submitContact(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
     await waitFor(() =>
       expect(mocks.createContact).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -179,7 +197,7 @@ describe('NuevoContactoPage', () => {
     expect((screen.getByLabelText('NIF') as HTMLInputElement).required).toBe(false)
     fireEvent.change(screen.getByLabelText(/^Nombre/), { target: { value: ' Ana ' } })
     fireEvent.change(screen.getByLabelText(/^Origen/), { target: { value: 'Página web' } })
-    fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
+    submitContact(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
 
     await waitFor(() =>
       expect(mocks.createContact).toHaveBeenCalledWith(
@@ -208,7 +226,7 @@ describe('NuevoContactoPage', () => {
       target: { value: 'Recomendación de cliente' },
     })
     expect((screen.getByLabelText('Recomendado por') as HTMLInputElement).required).toBe(false)
-    fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
+    submitContact(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
     await waitFor(() =>
       expect(mocks.createContact).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -251,7 +269,7 @@ describe('NuevoContactoPage', () => {
     expect((screen.getByLabelText(/^Origen/) as HTMLSelectElement).value).toBe('')
     expect(mocks.createContact).not.toHaveBeenCalled()
 
-    fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
+    submitContact(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
     await waitFor(() =>
       expect(mocks.createContact).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -297,7 +315,7 @@ describe('NuevoContactoPage', () => {
     fireEvent.click(screen.getByLabelText('Destacada'))
     fireEvent.click(screen.getByLabelText('Advertencia crítica'))
     fireEvent.click(screen.getByRole('button', { name: 'Añadir nota' }))
-    fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
+    submitContact(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
 
     await waitFor(() =>
       expect(mocks.createNote).toHaveBeenCalledWith({
@@ -322,7 +340,7 @@ describe('NuevoContactoPage', () => {
       target: { value: 'Información relevante' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Añadir nota' }))
-    fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
+    submitContact(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
 
     await waitFor(() => expect(mocks.createNote).toHaveBeenCalledOnce())
     await waitFor(() =>
