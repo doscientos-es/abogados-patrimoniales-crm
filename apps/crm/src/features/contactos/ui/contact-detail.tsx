@@ -72,7 +72,7 @@ import { spanishDocumentWarning } from '../application/contact-validation'
 import { requiredDocumentsForContact } from '../application/lead-document-requirements'
 import { ContactBankingTab } from './contact-banking-tab'
 import { CONTACT_ORIGINS } from './contact-origins'
-import { ContactPersonalFilesTab } from './contact-personal-files-tab'
+import { ContactDocumentsSummary, ContactPersonalFilesTab } from './contact-personal-files-tab'
 import { ContactProfileTab } from './contact-profile-tab'
 import { DraftNote } from './draft-note'
 import { PostalMunicipalitySuggestions, usePostalMunicipality } from './postal-municipality'
@@ -444,26 +444,13 @@ export function ContactDetail({
               </p>
             </SectionCard>
             <SectionCard icon={FileText} title="Documentación">
-              <div className="space-y-3">
-                {contact.relacion === 'Lead' ? (
-                  <>
-                    <p className="text-muted-foreground text-sm">
-                      Consulta y completa la documentación requerida para este lead.
-                    </p>
-                    <Link
-                      to="/documentos"
-                      className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                    >
-                      Abrir documentos
-                    </Link>
-                  </>
-                ) : (
-                  <p className="text-muted-foreground text-sm">
-                    La recogida inicial de documentos está disponible para contactos con relación
-                    Lead.
-                  </p>
-                )}
-              </div>
+              <ContactDocumentsSummary
+                firmId={firmId}
+                contactId={contact.id}
+                requiredDocumentRequests={requiredDocumentRequests}
+                role={membership.data?.role}
+                onOpen={() => setActiveTab('files')}
+              />
             </SectionCard>
           </div>
           <Related

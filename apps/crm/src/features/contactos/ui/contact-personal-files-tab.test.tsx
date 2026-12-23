@@ -3,12 +3,66 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/shared/infrastructure/supabase', () => ({
-  getSupabaseBrowserClient: () => null,
+  getSupabaseBrowserClient: () => ({
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          eq: () => ({
+            order: async () => ({ data: [], error: null }),
+          }),
+        }),
+      }),
+    }),
+  }),
 }))
 
-import { ContactPersonalFilesTab } from './contact-personal-files-tab'
+import { ContactDocumentsSummary, ContactPersonalFilesTab } from './contact-personal-files-tab'
 
 afterEach(cleanup)
+
+it('shows only the active contact documents and hides them when access is restricted', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  client.setQueryData(
+    ['contact-documents', 'firm-1', 'contact-1'],
+    [
+      {
+        id: 'one',
+        original_name: 'Identificación.pdf',
+        document_type: 'identification',
+        document_status: 'current',
+      },
+    ],
+  )
+  client.setQueryData(
+    ['contact-documents', 'firm-1', 'contact-2'],
+    [{ id: 'two', original_name: 'Otro.pdf', document_type: 'other', document_status: 'pending' }],
+  )
+  const open = vi.fn()
+  const summary = (id: string, role: 'lawyer' | undefined) => (
+    <QueryClientProvider client={client}>
+      <ContactDocumentsSummary
+        firmId="firm-1"
+        contactId={id}
+        role={role}
+        requiredDocumentRequests={['Identificación', 'Protección de datos']}
+        onOpen={open}
+      />
+    </QueryClientProvider>
+  )
+  const view = render(summary('contact-1', 'lawyer'))
+  expect(screen.getByText('Identificación.pdf')).toBeTruthy()
+  expect(screen.getByText('Vigente')).toBeTruthy()
+  expect(screen.getByText('Pendiente de incorporar: Protección de datos.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir documentos' }))
+  expect(open).toHaveBeenCalledOnce()
+
+  view.rerender(summary('contact-2', 'lawyer'))
+  expect(screen.queryByText('Identificación.pdf')).toBeNull()
+  expect(screen.getByText('Otro.pdf')).toBeTruthy()
+  view.rerender(summary('contact-2', undefined))
+  expect(screen.queryByText('Otro.pdf')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Abrir documentos' })).toBeNull()
+})
 
 describe('ContactPersonalFilesTab', () => {
   it('shows the document count and upload action without a search field', async () => {
