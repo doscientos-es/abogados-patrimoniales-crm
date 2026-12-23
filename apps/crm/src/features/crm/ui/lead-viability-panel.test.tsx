@@ -68,7 +68,7 @@ function fixture(choice: 'apto' | 'pendiente' | 'no_apto', sent = false, reviewe
                   meetingType: 'Primera cita',
                   status: 'finished',
                 },
-              } as TareaPersistida,
+              } as unknown as TareaPersistida,
             ]
           : []
       }
