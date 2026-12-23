@@ -1,8 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { TareaPersistida } from '@/features/tareas'
+
+vi.mock('@tanstack/react-router', async (original) => ({
+  ...(await original()),
+  Link: ({ children }: { children: ReactNode }) => <a href="/contactos/contact-1">{children}</a>,
+}))
 
 vi.mock('@/features/tareas/ui/task-detail-dialog', () => ({
   TaskDetailDialog: ({
@@ -31,7 +37,7 @@ import {
   QualificationQuestions,
 } from '@/features/crm/ui/lead-workspace'
 import {
-  LeadContactOverview,
+  LeadPrimaryContactCard,
   LeadDetailTabs,
   LeadHeroActions,
   LeadSummary,
@@ -146,7 +152,7 @@ describe('LeadHeroActions', () => {
     const edit = screen.getByRole('menuitem', { name: /editar lead/i })
     expect(edit.getAttribute('href')).toBe('#lead-edit-details')
     fireEvent.click(edit)
-    expect(onSelectTab).toHaveBeenLastCalledWith('contact')
+    expect(onSelectTab).toHaveBeenLastCalledWith('summary')
   })
 
   it('hides the advance action when the Lead is in a terminal stage', () => {
@@ -175,9 +181,9 @@ describe('LeadHeroActions', () => {
     const onSelectTab = vi.fn()
     render(<LeadDetailTabs activeTab="summary" onSelectTab={onSelectTab} />)
 
-    expect(screen.getAllByRole('tab')).toHaveLength(12)
+    expect(screen.getAllByRole('tab')).toHaveLength(11)
     expect(screen.getByRole('tab', { name: 'Resumen' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('tab', { name: 'Contacto' })).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: 'Contacto' })).toBeNull()
     expect(screen.getByRole('tab', { name: 'Presupuesto' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Onboarding' })).toBeTruthy()
     expect(screen.queryByRole('tab', { name: 'Validación y aceptación' })).toBeNull()
@@ -255,10 +261,11 @@ describe('LeadHeroActions', () => {
 
   it('shows the principal contact details without duplicating summary context', () => {
     render(
-      <LeadContactOverview
+      <LeadPrimaryContactCard
         opportunity={
           {
             creada: new Date().toISOString(),
+            contactoId: 'contact-1',
             origen: 'Recomendación de colaborador',
             detalles: {
               rolContacto: { rol: '' },
@@ -272,8 +279,8 @@ describe('LeadHeroActions', () => {
     )
 
     expect(screen.getByText('Ramón Iglesias Peña')).toBeTruthy()
-    expect(screen.getByText('Rol en el Lead')).toBeTruthy()
-    expect(screen.getByText('Sin indicar')).toBeTruthy()
+    expect(screen.getByText('Rol en el Lead sin indicar')).toBeTruthy()
+    expect(screen.getByText('Fecha de entrada')).toBeTruthy()
     expect(screen.queryByText('Información inicial')).toBeNull()
     expect(screen.queryByText('Otros intervinientes')).toBeNull()
   })
