@@ -561,10 +561,10 @@ export function QuoteAcceptancePanel({
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <p role="note" className="rounded-md border px-3 py-2 text-xs">
-              Envía el enlace y el PDF por tu canal habitual. Cuando la verificación esté activada,
-              se solicitará un código al correo registrado en el envío; acredita acceso al buzón, no
-              la identidad. Sin la migración, cualquiera con el enlace puede aceptar. Los enlaces
-              anteriores a la verificación requieren uno nuevo. Abrirlo no registra aceptación.
+              Para aceptar esta versión, el cliente debe introducir el código que se envía al correo
+              registrado en el envío del presupuesto. El código verifica el acceso a ese buzón.
+              Genera un enlace nuevo si el anterior se creó antes de la verificación. Si no se puede
+              recibir el código, registra la aceptación manual cuando tengas constancia de ella.
             </p>
             {newLink ? (
               <div className="space-y-2 rounded-md border p-3">
