@@ -54,19 +54,15 @@ export function stageProductionMigrations(source, workdir, { remoteVersions, his
   writeFileSync(
     guard,
     `
-do $$
-begin
-  if exists (
-    select 1
-    from unnest(array[${ids}]) as baseline(version)
-    where not exists (
-      select 1 from supabase_migrations.schema_migrations as applied
-      where applied.version = baseline.version
-    )
-  ) then
-    raise exception 'Production migration history is missing an entry from the verified baseline';
-  end if;
-end $$;
+select coalesce((
+  select 'Missing historical production migration ' || baseline.version
+  from unnest(array[${ids}]) as baseline(version)
+  where not exists (
+    select 1 from supabase_migrations.schema_migrations as applied
+    where applied.version = baseline.version
+  )
+  limit 1
+), '1')::integer as baseline_verified;
 `,
   )
   return guard
