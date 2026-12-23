@@ -32,7 +32,9 @@ test('reconciles the baseline before pushing only new SQL in production', () => 
     )
     if (args[3] === 'query') {
       assert.ok(args.includes('--read-only'))
-      assert.match(readFileSync(args[args.indexOf('--file') + 1], 'utf8'), /20260902123805/)
+      const guard = readFileSync(args[args.indexOf('--file') + 1], 'utf8')
+      assert.match(guard, /^\s*select\b/i)
+      assert.match(guard, /20260902123805/)
     } else {
       assert.ok(args.includes('--skip-vault'))
       assert.ok(args.includes('--include-all'))
