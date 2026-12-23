@@ -167,6 +167,18 @@ describe('Datos generales del contacto', () => {
     )
   })
 
+  it('bloquea un DNI con cinco cifras o con la letra de control incorrecta', () => {
+    render(<ContactDetail contactId="contact-1" activeTab="general" />)
+    const document = screen.getByLabelText('NIF / CIF')
+    for (const value of ['12345Z', '12345678A']) {
+      fireEvent.change(document, { target: { value } })
+      expect(document.getAttribute('aria-invalid')).toBe('true')
+      expect(screen.queryByRole('checkbox', { name: /Confirmo que deseo guardar/ })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+      expect(mocks.update).not.toHaveBeenCalled()
+    }
+  })
+
   it('conserva un origen antiguo fuera de las opciones disponibles', async () => {
     mocks.contact = { ...mocks.contact, origen: 'Feria antigua', recommendedById: 'contact-2' }
     render(<ContactDetail contactId="contact-1" activeTab="general" />)
