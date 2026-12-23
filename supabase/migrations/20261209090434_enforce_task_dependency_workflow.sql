@@ -19,7 +19,15 @@ from (
   where event_type = 'waiting_started'
   group by task_id
 ) as waits
-where task.id = waits.task_id and task.status = 'waiting';
+where task.id = waits.task_id and task.status = 'waiting'
+  -- Leave historic assignments to inactive members for explicit reassignment.
+  and (
+    task.assigned_to is null or exists (
+      select 1 from public.crm_firm_members as member
+      where member.firm_id = task.firm_id and member.user_id = task.assigned_to
+        and member.status = 'active'
+    )
+  );
 
 create function public.crm_stamp_task_waiting_since()
 returns trigger language plpgsql set search_path = '' as $$
@@ -71,6 +79,12 @@ declare target public.crm_tasks;
 begin
   select * into target from public.crm_tasks where id = target_task_id for update;
   if not found or target.status in ('completed', 'cancelled') then return; end if;
+  -- A legacy inactive assignee must not block updates to tasks elsewhere in the chain.
+  if target.assigned_to is not null and not exists (
+    select 1 from public.crm_firm_members as member
+    where member.firm_id = target.firm_id and member.user_id = target.assigned_to
+      and member.status = 'active'
+  ) then return; end if;
   if public.crm_task_is_blocked(target.id) then
     if target.status <> 'waiting' then
       update public.crm_tasks set
