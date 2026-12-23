@@ -65,14 +65,15 @@ afterEach(() => {
 })
 
 describe('NuevoContactoPage', () => {
-  it('avisa del documento español incorrecto y solo lo guarda tras confirmarlo', async () => {
+  it('bloquea un DNI con letra de control incorrecta hasta corregirlo', async () => {
     render(<NuevoContactoPage />)
     fireEvent.change(screen.getByLabelText(/^Nombre/), { target: { value: 'Ana' } })
     fireEvent.input(screen.getByLabelText('NIF'), { target: { value: '12345678A' } })
     expect(screen.getByText('La letra de control del DNI o NIE no es válida.')).toBeTruthy()
     fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
     expect(mocks.createContact).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('checkbox', { name: /confirmo que deseo guardar/i }))
+    expect(screen.queryByRole('checkbox', { name: /confirmo que deseo guardar/i })).toBeNull()
+    fireEvent.input(screen.getByLabelText('NIF'), { target: { value: '12345678Z' } })
     fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
     await waitFor(() => expect(mocks.createContact).toHaveBeenCalledTimes(1))
   })
