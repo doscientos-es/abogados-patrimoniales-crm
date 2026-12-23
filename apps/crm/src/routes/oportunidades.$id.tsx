@@ -79,7 +79,6 @@ import type { OpportunityStage } from '@/shared/infrastructure/supabase'
 
 export type LeadDetailTab =
   | 'summary'
-  | 'contact'
   | 'qualification'
   | 'firstMeeting'
   | 'tasks'
@@ -101,7 +100,6 @@ function isLeadTab(tab: unknown): tab is LeadDetailTab {
 
 const LEAD_DETAIL_TABS: ReadonlyArray<{ id: LeadDetailTab; label: string }> = [
   { id: 'summary', label: 'Resumen' },
-  { id: 'contact', label: 'Contacto' },
   { id: 'firstMeeting', label: 'Citas' },
   { id: 'qualification', label: 'Cualificación' },
   { id: 'quote', label: 'Presupuesto' },
@@ -132,6 +130,7 @@ export const Route = createFileRoute('/oportunidades/$id')({
   ): { tab?: LeadDetailTab | undefined; appointmentId?: string | undefined } => {
     const tab = search['tab']
     if (tab === 'engagement') return { tab: 'acceptance' }
+    if (tab === 'contact') return { tab: 'summary' }
     return isLeadTab(tab)
       ? {
           tab,
@@ -381,17 +380,7 @@ function FichaOportunidadPage() {
                   Lead archivado: {data.motivoArchivo || 'sin motivo visible'}.
                 </CardContent>
               </Card>
-            ) : null}
-          </div>
-        ) : null}
-        {activeTab === 'contact' ? (
-          <div className="space-y-4">
-            <LeadContactOverview
-              opportunity={data}
-              contact={contacto.data}
-              contactLoading={contacto.isPending}
-            />
-            {!data.archivadoEn ? (
+            ) : (
               <OpportunityEditForm
                 key={`edit-${data.id}-${data.version}`}
                 id="lead-edit-details"
@@ -405,7 +394,7 @@ function FichaOportunidadPage() {
                   await actualizar.mutateAsync(input)
                 }}
               />
-            ) : null}
+            )}
           </div>
         ) : null}
         {activeTab === 'qualification' ? (
@@ -646,7 +635,7 @@ export function LeadHeroActions({
         {canEdit ? (
           <DropdownMenuItem
             href="#lead-edit-details"
-            onAction={() => onSelectTab('contact')}
+            onAction={() => onSelectTab('summary')}
             textValue="Editar Lead"
           >
             <Pencil aria-hidden="true" /> Editar Lead
@@ -770,7 +759,7 @@ export function LeadContextSummary({ opportunity }: { opportunity: OportunidadPe
   )
 }
 
-function LeadPrimaryContactCard({
+export function LeadPrimaryContactCard({
   opportunity,
   contact,
   contactLoading,
@@ -796,10 +785,13 @@ function LeadPrimaryContactCard({
               {contactLoading ? 'Cargando contacto…' : contactName(contact)}
             </p>
             <p className="text-muted-foreground mt-0.5 text-xs">
-              {role ? `Rol en el Lead · ${role}` : 'Contacto principal'}
+              {role ? `Rol en el Lead · ${role}` : 'Rol en el Lead sin indicar'}
             </p>
           </div>
         </div>
+        <dl>
+          <LeadSummaryItem label="Fecha de entrada" value={formatDate(opportunity.creada)} />
+        </dl>
         <Link
           to="/contactos/$id"
           params={{ id: opportunity.contactoId }}
@@ -807,39 +799,6 @@ function LeadPrimaryContactCard({
         >
           Ver ficha de contacto
         </Link>
-      </CardContent>
-    </Card>
-  )
-}
-
-export function LeadContactOverview({
-  opportunity,
-  contact,
-  contactLoading,
-}: {
-  opportunity: OportunidadPersistida
-  contact: ContactoPersistido | null | undefined
-  contactLoading: boolean
-}) {
-  const details = asRecord(opportunity.detalles)
-  const role = asRecord(details['rolContacto'])
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Contacto principal</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-          <LeadSummaryItem
-            label="Contacto principal"
-            value={contactLoading ? 'Cargando contacto…' : contactName(contact)}
-          />
-          <LeadSummaryItem label="Origen" value={opportunity.origen || 'No indicado'} />
-          <LeadSummaryItem label="Fecha de entrada" value={formatDate(opportunity.creada)} />
-          <LeadSummaryItem label="Tiempo como Lead" value={leadAgeShort(opportunity.creada)} />
-          <LeadSummaryItem label="Rol en el Lead" value={textValue(role['rol']) || 'Sin indicar'} />
-        </dl>
       </CardContent>
     </Card>
   )
