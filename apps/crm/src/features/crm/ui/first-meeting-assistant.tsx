@@ -1,7 +1,17 @@
 import { CalendarClock, Mail, Play, Square, UserX } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -80,9 +90,12 @@ export function FirstMeetingAssistant({
   const tasks = useTareasPersistentes(firmId)
   const [emailOpen, setEmailOpen] = useState(false)
   const [closingOpen, setClosingOpen] = useState(false)
+  const [earlyStartOpen, setEarlyStartOpen] = useState(false)
+  const starting = useRef(false)
   const reunion = task.reunion
   const estado = estadoAsistente(reunion)
   const firstMeeting = asRecord(reunion['primeraCita'])
+  const scheduledAt = typeof reunion['startsAt'] === 'string' ? reunion['startsAt'] : task.venceEn
   const leadNoShow = Boolean(
     task.oportunidadId && !task.expedienteId && Object.keys(firstMeeting).length,
   )
@@ -97,6 +110,8 @@ export function FirstMeetingAssistant({
     typeof reunion['abogadoPrimeraCita'] === 'string' ? reunion['abogadoPrimeraCita'] : '—'
 
   const start = async () => {
+    if (!canEdit || busy || starting.current || estado !== 'programada') return
+    starting.current = true
     try {
       let currentTask = task
       if (!reunion['status']) {
@@ -117,7 +132,14 @@ export function FirstMeetingAssistant({
       onStarted()
     } catch (error) {
       toast.error(errorMessage(error), { duration: 10000 })
+    } finally {
+      starting.current = false
     }
+  }
+
+  const requestStart = () => {
+    if (scheduledAt && Date.parse(scheduledAt) > Date.now()) setEarlyStartOpen(true)
+    else void start()
   }
 
   const ensureReminder = async () => {
@@ -201,7 +223,7 @@ export function FirstMeetingAssistant({
                 >
                   <UserX className="size-4" aria-hidden="true" /> No ha acudido
                 </Button>
-                <Button type="button" size="lg" disabled={busy} onClick={() => void start()}>
+                <Button type="button" size="lg" disabled={busy} onClick={requestStart}>
                   <Play className="size-5" aria-hidden="true" />{' '}
                   {compact ? 'Comenzar cita' : 'Comenzar primera cita'}
                 </Button>
@@ -239,6 +261,27 @@ export function FirstMeetingAssistant({
           </div>
         ) : null}
       </div>
+      <AlertDialog
+        open={earlyStartOpen && canEdit && estado === 'programada'}
+        onOpenChange={setEarlyStartOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Comenzar la cita antes de la hora prevista?</AlertDialogTitle>
+            <AlertDialogDescription>
+              La cita está programada para{' '}
+              {fmt(scheduledAt, { dateStyle: 'long', timeStyle: 'short' })}. Si continúas, se
+              registrará la hora real de inicio.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Volver a la cita</AlertDialogCancel>
+            <AlertDialogAction disabled={busy} onClick={() => void start()}>
+              Comenzar ahora
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {closingOpen ? (
         <FirstMeetingClosingDialog
           firmId={firmId}
