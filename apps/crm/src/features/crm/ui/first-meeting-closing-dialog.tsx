@@ -70,6 +70,7 @@ export function FirstMeetingClosingDialog({
   const noteDetails =
     details && typeof details === 'object' && !Array.isArray(details) ? details : {}
   const finalItems = noteItems ?? closingNoteItems(closeNote)
+  const derivedTasks = (tasks.data ?? []).filter((item) => item.tareaPadreId === task.id)
 
   const finish = async () => {
     if (
@@ -196,6 +197,25 @@ export function FirstMeetingClosingDialog({
         </Step>
 
         <Step number={2} title="Tareas derivadas">
+          {derivedTasks.length ? (
+            <ul className="space-y-2 text-sm" aria-label="Tareas derivadas de la cita">
+              {derivedTasks.map((item) => (
+                <li key={item.id}>
+                  <p className="font-medium">{item.titulo}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {members.data?.find((member) => member.id === item.asignadoId)?.nombre ??
+                      (item.asignadoId ? 'Responsable sin nombre visible' : 'Sin asignar')}
+                    {' · '}
+                    {item.venceEn
+                      ? new Date(item.venceEn).toLocaleDateString('es-ES', {
+                          timeZone: 'Europe/Madrid',
+                        })
+                      : 'Sin fecha'}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <TaskCreateDialog
             firmId={firmId}
             expedienteId={caseId}

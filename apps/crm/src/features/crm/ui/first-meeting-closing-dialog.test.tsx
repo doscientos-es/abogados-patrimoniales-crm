@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   notes: [] as Array<Record<string, unknown>>,
+  tasks: [] as Array<Record<string, unknown>>,
   save: vi.fn(),
   archive: vi.fn(),
   update: vi.fn(),
@@ -41,7 +42,7 @@ vi.mock('@/features/notas', () => ({
   useActualizarEstadoNota: () => ({ mutateAsync: mocks.archive }),
 }))
 vi.mock('@/features/tareas', () => ({
-  useTareasPersistentes: () => ({ data: [] }),
+  useTareasPersistentes: () => ({ data: mocks.tasks }),
   useCrearTarea: () => ({ isPending: false, mutateAsync: mocks.create }),
   useEtiquetasTarea: () => ({ data: [] }),
   useMarcarSiguienteAccion: () => ({ isPending: false }),
@@ -66,6 +67,7 @@ const task = {
 
 beforeEach(() => {
   mocks.notes = []
+  mocks.tasks = []
   mocks.save.mockResolvedValue(undefined)
   mocks.archive.mockResolvedValue(undefined)
   mocks.update.mockResolvedValue({ reunion: {} })
@@ -77,6 +79,30 @@ afterEach(() => {
 })
 
 describe('Cierre de cita', () => {
+  it('muestra la tarea derivada guardada y su responsable', () => {
+    mocks.tasks = [
+      {
+        id: 'derived',
+        tareaPadreId: 'meeting-1',
+        titulo: 'Pedir documento',
+        asignadoId: 'secretary-1',
+        venceEn: null,
+      },
+      { id: 'other', tareaPadreId: 'meeting-2', titulo: 'Otra cita' },
+    ]
+    render(
+      <FirstMeetingClosingDialog
+        firmId="firm-1"
+        task={task}
+        reference="LEAD-1"
+        onClose={vi.fn()}
+      />,
+    )
+    const derived = within(screen.getByRole('list', { name: 'Tareas derivadas de la cita' }))
+    expect(derived.getByText('Pedir documento')).toBeTruthy()
+    expect(derived.getByText('Sara · Sin fecha')).toBeTruthy()
+    expect(derived.queryByText('Otra cita')).toBeNull()
+  })
   it('conserva notas antiguas y guarda las nuevas como lista, incluido el texto pendiente', async () => {
     mocks.notes = [
       {

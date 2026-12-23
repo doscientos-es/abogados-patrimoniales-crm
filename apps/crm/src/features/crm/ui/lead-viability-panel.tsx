@@ -34,6 +34,7 @@ export function LeadViabilityPanel({
   tasksLoaded,
   canAct,
   contact,
+  members = [],
 }: {
   opportunity: OportunidadPersistida
   firmId: string
@@ -41,6 +42,7 @@ export function LeadViabilityPanel({
   tasksLoaded: boolean
   canAct: boolean
   contact: { email: string; phone: string }
+  members?: ReadonlyArray<{ id: string; nombre: string }>
 }) {
   const fieldId = useId()
   const state = leerViabilidad(opportunity.detalles)
@@ -66,6 +68,15 @@ export function LeadViabilityPanel({
       : undefined
   const target =
     currentNextAction ?? tasks.find((task) => task.id === state.taskId && openTask(task))
+  const conflictTime = Date.parse(state.conflictAt)
+  const conflictReviewer = members.find((member) => member.id === state.conflictBy)?.nombre
+  const heldMeeting = tasks.some(
+    (task) =>
+      task.tipo === 'Evento' &&
+      task.reunion['specialType'] === 'meeting' &&
+      task.reunion['meetingType'] === 'Primera cita' &&
+      task.reunion['status'] === 'finished',
+  )
   const activeMeeting = tasks.find(
     (task) =>
       openTask(task) &&
@@ -79,8 +90,12 @@ export function LeadViabilityPanel({
       ),
   )
   const datedTarget = target?.venceEn && target.asignadoId ? Date.parse(target.venceEn) : NaN
-  const missing = state.choice === 'apto' && !activeMeeting && !Number.isFinite(datedTarget)
-  const overdue = !activeMeeting && datedTarget < Date.now()
+  const missing =
+    state.choice === 'apto' && !activeMeeting && !heldMeeting && !Number.isFinite(datedTarget)
+  const overdue =
+    !activeMeeting &&
+    datedTarget < Date.now() &&
+    !(state.choice === 'apto' && heldMeeting && !currentNextAction)
   const link = canalRechazo(
     channel,
     channel === 'email' ? contact.email : contact.phone,
@@ -136,6 +151,9 @@ export function LeadViabilityPanel({
             APTO sin cita ni aviso activo con fecha y responsable.
           </p>
         ) : null}
+        {heldMeeting && state.choice === 'apto' ? (
+          <p className="text-sm">Primera cita realizada.</p>
+        ) : null}
         {tasksLoaded && overdue ? (
           <p role="alert" className="text-destructive text-sm">
             {state.choice === 'pendiente'
@@ -154,7 +172,15 @@ export function LeadViabilityPanel({
         {state.choice === 'apto' ? (
           state.conflictAt ? (
             <p className="text-sm">
-              Comprobación de conflicto registrada: {dayFormat.format(new Date(state.conflictAt))}.
+              Comprobación de conflicto registrada
+              {Number.isFinite(conflictTime) ? `: ${dayFormat.format(conflictTime)}` : ''}.{' '}
+              {conflictReviewer ? (
+                `Por ${conflictReviewer}.`
+              ) : state.conflictBy ? (
+                <span title={state.conflictBy}>Usuario del despacho sin nombre visible.</span>
+              ) : (
+                'Autor sin registrar.'
+              )}
             </p>
           ) : (
             <div className="space-y-2">
