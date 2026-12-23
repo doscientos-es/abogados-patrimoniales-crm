@@ -507,6 +507,8 @@ export function NuevoContactoPage({
                       <Link
                         to="/contactos/$id"
                         params={{ id: contact.id }}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="font-medium underline"
                       >
                         {contact.name}
@@ -518,6 +520,9 @@ export function NuevoContactoPage({
                     </li>
                   ))}
                 </ul>
+                <p className="mt-2 text-xs">
+                  Las fichas se abren en otra pestaña. Este formulario conserva lo que has escrito.
+                </p>
                 {hasDocumentDuplicate ? (
                   <p className="mt-2 text-xs">
                     No se puede crear otro contacto con el mismo documento. Abre la ficha existente.
