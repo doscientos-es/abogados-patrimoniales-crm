@@ -620,6 +620,7 @@ export function TaskWorkspace() {
             tasks={allTasks}
             members={members.data ?? []}
             labels={labels.data ?? []}
+            allowNextActionOnCreate
             pending={createTask.isPending || captureInbox.isPending}
             onPersonalCapture={async ({ title, notes, dueOn }) => {
               await captureInbox.mutateAsync({ captureText: title, notes, dueOn })
@@ -628,6 +629,7 @@ export function TaskWorkspace() {
             onCreate={async (input) => {
               const task = await createTask.mutateAsync(input)
               setOpenTaskId(task.id)
+              return task
             }}
           />
         }

@@ -204,6 +204,7 @@ export function FirstMeetingClosingDialog({
             contextLabel={reference}
             members={members.data ?? []}
             labels={taskLabels.data ?? []}
+            allowNextActionOnCreate
             pending={createTask.isPending}
             trigger={
               <Button

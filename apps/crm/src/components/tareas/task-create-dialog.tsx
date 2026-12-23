@@ -81,6 +81,7 @@ export type TaskCreateDialogProps = {
   defaultDescription?: string | undefined
   pending: boolean
   successMessage?: string
+  allowNextActionOnCreate?: boolean
   onPersonalCapture?: (input: { title: string; notes: string; dueOn: string }) => Promise<unknown>
   onCreate: (input: CrearTareaInput) => Promise<unknown>
   meetingPreset?: MeetingPreset | undefined
@@ -138,6 +139,7 @@ export function TaskCreateDialog({
   defaultDescription,
   pending,
   successMessage,
+  allowNextActionOnCreate = false,
   onCreate,
   onPersonalCapture,
   meetingPreset,
@@ -175,6 +177,12 @@ export function TaskCreateDialog({
   const linkedLeadId =
     oportunidadId ?? selectedLead?.id ?? selectedOnboarding?.oportunidadId ?? null
   const personal = Boolean(selectContext && !linkedRecord && onPersonalCapture)
+  const canChooseNextAction =
+    allowNextActionOnCreate &&
+    !firstMeeting &&
+    kind === 'Tarea' &&
+    special === 'none' &&
+    Boolean(caseId || linkedLeadId)
   // A lead (directly, or through an onboarding without a case yet) cannot
   // hold a Plazo; an onboarding that already opened a case can.
   const resolvesToLead = (value: string) =>
@@ -287,7 +295,8 @@ export function TaskCreateDialog({
       return
     }
     try {
-      await onCreate({
+      const requestNextAction = canChooseNextAction && data.get('markNextAction') === 'on'
+      const saved = await onCreate({
         expedienteId: caseId || null,
         oportunidadId: linkedLeadId,
         ...(lineaId ? { lineaId } : {}),
@@ -304,14 +313,26 @@ export function TaskCreateDialog({
         critico: data.get('critical') === 'on',
         asignadoId: assigneeId,
         etiquetaIds: labelIds,
+        ...(requestNextAction ? { marcarSiguienteAccion: true } : {}),
         ...(details ? { detallesReunion: details } : {}),
       })
-      toast.success(
-        successMessage ??
-          (!meetingRequest && kind === 'Plazo'
-            ? 'Plazo propuesto; requiere validación.'
-            : 'Tarea creada.'),
-      )
+      if (
+        requestNextAction &&
+        (typeof saved !== 'object' ||
+          !saved ||
+          !('esSiguienteAccion' in saved) ||
+          saved.esSiguienteAccion !== true)
+      ) {
+        toast.warning(
+          'La tarea se creó, pero no se pudo confirmar la marca de siguiente acción. Compruébala desde su ficha.',
+        )
+      } else
+        toast.success(
+          successMessage ??
+            (!meetingRequest && kind === 'Plazo'
+              ? 'Plazo propuesto; requiere validación.'
+              : 'Tarea creada.'),
+        )
       form.reset()
       reset()
       setOpen(false)
@@ -580,6 +601,12 @@ export function TaskCreateDialog({
                 ) : null}
               </>
             )}
+            {canChooseNextAction ? (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="markNextAction" disabled={pending} />
+                Marcar como siguiente acción
+              </label>
+            ) : null}
             <DialogFooter className="bg-background">
               <Button
                 type="button"

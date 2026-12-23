@@ -2094,6 +2094,7 @@ export function LeadTaskCreateDialog({
       members={members}
       labels={labels.map((label) => ({ id: label.id, nombre: label.name, color: label.color }))}
       titleTemplates={titleTemplates}
+      allowNextActionOnCreate
       pending={pending}
       onCreate={onCreate}
       trigger={

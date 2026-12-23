@@ -146,6 +146,7 @@ export type TareaPersistida = {
 }
 
 export type CrearTareaInput = {
+  marcarSiguienteAccion?: boolean
   expedienteId: string | null
   oportunidadId: string | null
   lineaId?: string | null
