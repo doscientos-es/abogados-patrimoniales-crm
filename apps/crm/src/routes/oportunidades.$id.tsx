@@ -67,7 +67,10 @@ import { usePracticeAreas } from '@/features/crm/infrastructure/practice-areas'
 import { FirstMeetingAssistant } from '@/features/crm/ui/first-meeting-assistant'
 import { LeadChatgptAction } from '@/features/crm/ui/lead-chatgpt-action'
 import { LeadFirstMeetingTab } from '@/features/crm/ui/lead-first-meeting-tab'
-import { LeadParticipantsTree } from '@/features/crm/ui/lead-participants-tree'
+import {
+  LeadParticipantsTree,
+  LinkedCaseParticipants,
+} from '@/features/crm/ui/lead-participants-tree'
 import { LeadQualificationDecision } from '@/features/crm/ui/lead-qualification-decision'
 import { LeadViabilityPanel } from '@/features/crm/ui/lead-viability-panel'
 import { LeadWorkspace } from '@/features/crm/ui/lead-workspace'
@@ -246,6 +249,22 @@ function FichaOportunidadPage() {
     firstMeetingHeld && !qualification && !data.archivadoEn && !['won', 'lost'].includes(data.fase)
   const hasSavedQuote = Boolean(leerEditor(data.detalles)?.actual || versionEnviada(data.detalles))
   const canAccessQuote = firstMeetingHeld || hasSavedQuote
+  const participantsBox = onboarding.data?.expedienteId ? (
+    <LinkedCaseParticipants firmId={membership.data.firmId} caseId={onboarding.data.expedienteId} />
+  ) : data.fase === 'won' && (onboarding.isPending || onboarding.isError) ? (
+    <p role="status" className="text-muted-foreground text-sm">
+      {onboarding.isError
+        ? 'No se pudo comprobar el expediente vinculado.'
+        : 'Consultando el expediente vinculado…'}
+    </p>
+  ) : (
+    <LeadParticipantsTree
+      firmId={membership.data.firmId}
+      opportunity={data}
+      clienteNombre={contactName(contacto.data)}
+      currentUserId={session.user.id}
+    />
+  )
   const memberName = miembros.data?.find((member) => member.id === data.asignadoId)?.nombre
   const viability = leerViabilidad(data.detalles)
   const viabilityAllowsMeeting = permitePrimeraCita(viability.choice)
@@ -390,12 +409,7 @@ function FichaOportunidadPage() {
                   contact={contacto.data}
                   contactLoading={contacto.isPending}
                 />
-                <LeadParticipantsTree
-                  firmId={membership.data.firmId}
-                  opportunity={data}
-                  clienteNombre={contactName(contacto.data)}
-                  currentUserId={session.status === 'signed-in' ? session.user.id : null}
-                />
+                {participantsBox}
               </aside>
             </div>
             {data.archivadoEn ? (
@@ -475,26 +489,29 @@ function FichaOportunidadPage() {
           <MatterEconomyPanel firmId={membership.data.firmId} scope="lead" id={data.id} />
         ) : null}
         {activeTab === 'onboarding' ? (
-          <LeadOnboardingPanel
-            firmId={membership.data.firmId}
-            opportunity={data}
-            contactEmail={contacto.data?.email ?? null}
-            contactName={contacto.data ? contactName(contacto.data) : null}
-            proformaAction={
-              <QuoteAcceptancePanel
-                firmId={membership.data.firmId}
-                opportunity={data}
-                cliente={{
-                  nombre: contactName(contacto.data),
-                  email: contacto.data?.email ?? '',
-                  ...(contacto.data?.nif ? { nif: contacto.data.nif } : {}),
-                }}
-                canEdit={!data.archivadoEn}
-                onIrPresupuesto={() => setActiveTab('quote')}
-                soloProforma
-              />
-            }
-          />
+          <div className="space-y-4">
+            <LeadOnboardingPanel
+              firmId={membership.data.firmId}
+              opportunity={data}
+              contactEmail={contacto.data?.email ?? null}
+              contactName={contacto.data ? contactName(contacto.data) : null}
+              proformaAction={
+                <QuoteAcceptancePanel
+                  firmId={membership.data.firmId}
+                  opportunity={data}
+                  cliente={{
+                    nombre: contactName(contacto.data),
+                    email: contacto.data?.email ?? '',
+                    ...(contacto.data?.nif ? { nif: contacto.data.nif } : {}),
+                  }}
+                  canEdit={!data.archivadoEn}
+                  onIrPresupuesto={() => setActiveTab('quote')}
+                  soloProforma
+                />
+              }
+            />
+            {participantsBox}
+          </div>
         ) : null}
         {isQuoteTab(activeTab) && !canAccessQuote ? (
           <div className="space-y-4">
