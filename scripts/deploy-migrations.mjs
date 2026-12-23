@@ -1,5 +1,10 @@
 import { spawnSync } from 'node:child_process'
-import { pathToFileURL } from 'node:url'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+import { stageProductionMigrations } from './production-migrations.mjs'
 
 const projectRef = 'cqmnkbbkvfketmskjqaq'
 const cliVersion = '3.1.0'
@@ -46,31 +51,36 @@ export function runMigrations(env, run = spawnSync) {
   const url = migrationTarget(env.SUPABASE_MIGRATION_DB_URL)
   const target = url.toString()
   const { SUPABASE_MIGRATION_DB_URL: _migrationUrl, ...cliEnv } = env
-  const result = run(
-    'npx',
-    [
-      '--yes',
-      'supabase@' + cliVersion,
-      'db',
-      'push',
-      '--remote=' + target,
-      '--yes',
-      '--skip-vault',
-    ],
-    { env: cliEnv, encoding: 'utf8' },
-  )
-  if (result.status !== 0) {
-    let details = [result.stdout, result.stderr].filter(Boolean).join('\n')
-    for (const secret of [
-      target,
-      env.SUPABASE_MIGRATION_DB_URL,
-      url.password,
-      decodeURIComponent(url.password),
-    ]) {
-      if (secret) details = details.replaceAll(secret, '[redacted]')
+  const workdir = mkdtempSync(join(tmpdir(), 'lex-supabase-'))
+  try {
+    const source = fileURLToPath(new URL('../supabase/migrations', import.meta.url))
+    const baseline = JSON.parse(
+      readFileSync(new URL('./production-migration-baseline.json', import.meta.url), 'utf8'),
+    )
+    const guard = stageProductionMigrations(source, workdir, baseline)
+    const cli = ['--yes', 'supabase@' + cliVersion]
+    const db = ['--remote=' + target, '--workdir', workdir]
+    const steps = [
+      ['db', 'query', '--read-only', '--file', guard],
+      ['db', 'push', '--include-all', '--yes', '--skip-vault'],
+    ]
+    for (const step of steps) {
+      const result = run('npx', [...cli, ...step, ...db], { env: cliEnv, encoding: 'utf8' })
+      if (result.status === 0) continue
+      let details = [result.stdout, result.stderr, result.error?.message].filter(Boolean).join('\n')
+      for (const secret of [
+        target,
+        env.SUPABASE_MIGRATION_DB_URL,
+        url.password,
+        decodeURIComponent(url.password),
+      ]) {
+        if (secret) details = details.replaceAll(secret, '[redacted]')
+      }
+      const message = 'Supabase migrations failed. The deployment has been stopped.'
+      throw new Error(details ? message + '\n' + details.trimEnd().slice(-4000) : message)
     }
-    const message = 'Supabase migrations failed. The deployment has been stopped.'
-    throw new Error(details ? message + '\n' + details.trimEnd().slice(-4000) : message)
+  } finally {
+    rmSync(workdir, { recursive: true, force: true })
   }
   console.info('Supabase migrations are up to date for ' + projectRef)
 }

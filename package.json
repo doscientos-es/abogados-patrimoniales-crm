@@ -11,7 +11,7 @@
     "build:mcp": "pnpm --filter @lex/mcp build",
     "build:dev": "pnpm --filter abogados-patrimoniales-crm build:dev",
     "preview": "pnpm --filter abogados-patrimoniales-crm preview",
-    "test": "pnpm -r --no-bail run test",
+    "test": "node --test scripts/production-migrations.test.mjs && pnpm -r --no-bail run test",
     "test:crm": "pnpm --filter abogados-patrimoniales-crm test",
     "test:mcp": "pnpm --filter @lex/mcp test",
     "typecheck": "pnpm -r --no-bail run typecheck",

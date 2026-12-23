@@ -293,3 +293,10 @@ conexión PostgreSQL directa o el Session pooler del proyecto
 `cqmnkbbkvfketmskjqaq` en el puerto 5432. En producción, el build aplica las
 migraciones versionadas antes de publicar. Si falla la migración, Vercel
 conserva la versión activa. Las previews solo compilan la aplicación.
+
+La base de producción conserva identificadores históricos que difieren de los
+archivos usados para inicializar entornos nuevos. El script valida esos
+identificadores y prepara un directorio temporal para Supabase CLI. Las
+entradas históricas solo sirven para comparar el historial. Si falta alguna,
+se detiene la publicación. Los archivos históricos están fijados por contenido
+en el manifiesto. Las correcciones de esquema deben ir en migraciones nuevas.
