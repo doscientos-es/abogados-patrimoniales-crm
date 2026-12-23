@@ -1,7 +1,10 @@
+import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 
+import { buttonVariants } from '@/components/ui/button'
 import { useContactos } from '@/features/contactos'
 import { useActualizarDetallesOportunidad, useMiembrosDespacho } from '@/features/crm'
+import { nombreCompletoContacto } from '@/features/crm/application/contact-autocomplete'
 import {
   addLeadTreeParticipant,
   readLeadTreeParticipants,
@@ -10,6 +13,7 @@ import {
   updateLeadTreeParticipant,
 } from '@/features/crm/application/lead-participant-tree'
 import type { OportunidadPersistida } from '@/features/crm/application/opportunity-types'
+import { useExpedientePersistente, useParticipantesPersistentes } from '@/features/expedientes'
 import { CaseParticipantsPanel } from '@/features/expedientes/ui/case-participants-groups'
 import type { Json } from '@/shared/infrastructure/supabase'
 
@@ -89,6 +93,74 @@ export function LeadParticipantsTree({
           write((details) => reorderLeadTreeParticipants(details, cambios))
         }
       />
+    </section>
+  )
+}
+
+export function LinkedCaseParticipants({ firmId, caseId }: { firmId: string; caseId: string }) {
+  const expediente = useExpedientePersistente(firmId, caseId)
+  const participants = useParticipantesPersistentes(firmId, caseId)
+  const contacts = useContactos(firmId)
+  const rows = participants.data ?? []
+  const name = (id: string | null) =>
+    nombreCompletoContacto(contacts.data?.find((contact) => contact.id === id))
+
+  return (
+    <section
+      id="intervinientes"
+      aria-label="Intervinientes"
+      className="bg-card scroll-mt-4 space-y-3 rounded-lg border p-3"
+    >
+      <h2 className="text-base font-semibold">Intervinientes</h2>
+      {expediente.isPending || participants.isPending ? (
+        <p role="status" className="text-muted-foreground text-sm">
+          Cargando intervinientes del expediente…
+        </p>
+      ) : expediente.isError || participants.isError || !expediente.data ? (
+        <p role="status" className="text-muted-foreground text-sm">
+          No se pueden consultar los intervinientes del expediente.
+        </p>
+      ) : (
+        <>
+          <ul className="space-y-1.5 text-sm">
+            {!rows.some(
+              (row) => row.contactoId === expediente.data?.contactoPrincipalId && !row.titularId,
+            ) ? (
+              <li>
+                {name(expediente.data.contactoPrincipalId) || 'Contacto principal'}{' '}
+                <span className="text-muted-foreground">· Cliente</span>
+              </li>
+            ) : null}
+            {rows.map((row) => (
+              <li key={row.id}>
+                {name(row.contactoId) || row.nombre}{' '}
+                <span className="text-muted-foreground">· {row.rol}</span>
+              </li>
+            ))}
+            {expediente.data.causanteId &&
+            !rows.some(
+              (row) =>
+                row.contactoId === expediente.data?.causanteId &&
+                row.rol.toLowerCase() === 'causante',
+            ) ? (
+              <li>
+                {name(expediente.data.causanteId) || 'Causante'}
+                {name(expediente.data.causanteId) ? (
+                  <span className="text-muted-foreground"> · Causante</span>
+                ) : null}
+              </li>
+            ) : null}
+          </ul>
+          <Link
+            to="/expedientes/$id"
+            params={{ id: caseId }}
+            hash="intervinientes"
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          >
+            Ver y editar en el expediente
+          </Link>
+        </>
+      )}
     </section>
   )
 }
