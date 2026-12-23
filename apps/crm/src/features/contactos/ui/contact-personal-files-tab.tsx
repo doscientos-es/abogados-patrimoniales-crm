@@ -96,6 +96,93 @@ const SECTIONS: Array<{
   },
 ]
 
+function canManageContactDocuments(role: MemberRole | undefined) {
+  return role === 'owner' || role === 'admin' || role === 'lawyer'
+}
+
+function useContactDocuments(firmId: string, contactId: string, allowed: boolean) {
+  return useQuery({
+    queryKey: ['contact-documents', firmId, contactId],
+    enabled: allowed,
+    queryFn: async () => {
+      const client = getSupabaseBrowserClient()
+      if (!client) throw new Error('No hay conexión con la base de datos.')
+      const { data, error } = await client
+        .from('crm_contact_documents')
+        .select('*')
+        .eq('firm_id', firmId)
+        .eq('contact_id', contactId)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+export function ContactDocumentsSummary({
+  firmId,
+  contactId,
+  requiredDocumentRequests,
+  role,
+  onOpen,
+}: {
+  firmId: string
+  contactId: string
+  requiredDocumentRequests: string[]
+  role: MemberRole | undefined
+  onOpen: () => void
+}) {
+  const allowed = canManageContactDocuments(role)
+  const documents = useContactDocuments(firmId, contactId, allowed)
+  if (!allowed)
+    return <p className="text-muted-foreground text-sm">Documentación de acceso restringido.</p>
+
+  const rows = documents.data ?? []
+  const missing = reconcileRequestedLeadDocuments(requiredDocumentRequests, rows).filter(
+    (item) => !item.receivedDocument,
+  )
+
+  return (
+    <div className="space-y-3">
+      {documents.isPending ? (
+        <p className="text-muted-foreground text-sm">Cargando documentación…</p>
+      ) : documents.isError ? (
+        <p role="alert" className="text-destructive text-sm">
+          No se pudo leer la documentación.
+        </p>
+      ) : (
+        <>
+          {rows.length ? (
+            <ul className="space-y-1.5">
+              {rows.map((document) => (
+                <li
+                  key={document.id}
+                  className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                >
+                  <span className="min-w-0 break-words">{document.original_name}</span>
+                  <Badge variant={document.document_status === 'current' ? 'default' : 'secondary'}>
+                    {STATUS_LABELS[document.document_status]}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground text-sm">Sin archivos incorporados.</p>
+          )}
+          {missing.length > 0 && (
+            <p className="text-muted-foreground text-sm">
+              Pendiente de incorporar: {missing.map((item) => item.requirement).join(', ')}.
+            </p>
+          )}
+        </>
+      )}
+      <Button type="button" variant="outline" size="sm" onClick={onOpen}>
+        Abrir documentos
+      </Button>
+    </div>
+  )
+}
+
 export function ContactPersonalFilesTab({
   firmId,
   contactId,
@@ -109,29 +196,14 @@ export function ContactPersonalFilesTab({
   requiredDocumentRequests?: string[]
   role: MemberRole | undefined
 }) {
-  const canManage = role === 'owner' || role === 'admin' || role === 'lawyer'
+  const canManage = canManageContactDocuments(role)
   const queryClient = useQueryClient()
   const [category, setCategory] = useState<ContactDocumentType>('identification')
   const [uploading, setUploading] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [uploadRequirement, setUploadRequirement] = useState<string | null>(null)
-  const documents = useQuery({
-    queryKey: ['contact-documents', firmId, contactId],
-    enabled: canManage,
-    queryFn: async () => {
-      const client = getSupabaseBrowserClient()
-      if (!client) return []
-      const { data, error } = await client
-        .from('crm_contact_documents')
-        .select('*')
-        .eq('firm_id', firmId)
-        .eq('contact_id', contactId)
-        .order('created_at', { ascending: false })
-      if (error) throw error
-      return data
-    },
-  })
+  const documents = useContactDocuments(firmId, contactId, canManage)
   const rows = documents.data ?? []
   const requiredDocuments =
     relationship === 'Lead' ? ensureRequiredLeadDocumentRequests(requiredDocumentRequests) : []
