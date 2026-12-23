@@ -66,6 +66,7 @@ import { leerEditor } from '@/features/crm/application/quote-editor'
 import { usePracticeAreas } from '@/features/crm/infrastructure/practice-areas'
 import { FirstMeetingAssistant } from '@/features/crm/ui/first-meeting-assistant'
 import { LeadChatgptAction } from '@/features/crm/ui/lead-chatgpt-action'
+import { LeadConflictMatches } from '@/features/crm/ui/lead-conflict-matches'
 import { LeadFirstMeetingTab } from '@/features/crm/ui/lead-first-meeting-tab'
 import { LeadParticipantsTree } from '@/features/crm/ui/lead-participants-tree'
 import { LeadQualificationDecision } from '@/features/crm/ui/lead-qualification-decision'
@@ -364,6 +365,13 @@ function FichaOportunidadPage() {
           tasks={relatedTasks}
           tasksLoaded={tareas.isSuccess}
           canAct={viabilityActor}
+          conflictSearch={
+            <LeadConflictMatches
+              key={`${data.id}:${data.version}:${session.user.id}`}
+              firmId={membership.data.firmId}
+              opportunity={data}
+            />
+          }
           members={miembros.data ?? []}
           contact={{ email: contacto.data?.email ?? '', phone: contacto.data?.telefono ?? '' }}
         />

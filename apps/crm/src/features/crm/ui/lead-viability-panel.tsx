@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -36,6 +36,7 @@ export function LeadViabilityPanel({
   canAct,
   contact,
   members = [],
+  conflictSearch,
 }: {
   opportunity: OportunidadPersistida
   firmId: string
@@ -44,6 +45,7 @@ export function LeadViabilityPanel({
   canAct: boolean
   contact: { email: string; phone: string }
   members?: ReadonlyArray<{ id: string; nombre: string }>
+  conflictSearch?: ReactNode
 }) {
   const fieldId = useId()
   const state = leerViabilidad(opportunity.detalles)
@@ -187,10 +189,11 @@ export function LeadViabilityPanel({
             <div className="space-y-2">
               <p className="text-sm">
                 Comprueba las partes y las contrapartes del asunto antes de concertar la primera
-                cita. LEX no realiza esta comprobación automáticamente.
+                cita. Revisa las coincidencias y confirma el resultado manualmente.
               </p>
               {canAct ? (
                 <>
+                  {conflictSearch}
                   <label className="flex gap-2 text-sm">
                     <input
                       type="checkbox"
