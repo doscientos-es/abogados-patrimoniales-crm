@@ -25,7 +25,7 @@ import {
   type DuplicateContactValues,
 } from '@/features/contactos/application/contact-duplicates'
 import {
-  spanishDocumentWarning,
+  validateSpanishDocument,
   validContactEmail,
 } from '@/features/contactos/application/contact-validation'
 import { useCrearNotaPersona } from '@/features/notas'
@@ -142,7 +142,7 @@ export function NuevoContactoPage({
   const submitting = useRef(false)
   const duplicateContacts = findContactDuplicates(duplicateCandidates.data ?? [], duplicateValues)
   const hasDocumentDuplicate = duplicateContacts.some(({ fields }) => fields.includes('documento'))
-  const documentWarning = spanishDocumentWarning(duplicateValues.documento)
+  const documentWarning = validateSpanishDocument(duplicateValues.documento)
 
   const updateDuplicateValues = () => {
     if (!formRef.current) return
@@ -211,9 +211,9 @@ export function NuevoContactoPage({
       )
       return
     }
-    const warning = spanishDocumentWarning(values.documento)
-    if (warning && confirmedDocument !== values.documento) {
-      setSaveError(`${warning} Confirma el documento para continuar.`)
+    const warning = validateSpanishDocument(values.documento)
+    if (warning && (warning.blocking || confirmedDocument !== values.documento)) {
+      setSaveError(warning.message)
       return
     }
     setSaveError(null)
@@ -414,17 +414,19 @@ export function NuevoContactoPage({
                 className="text-destructive text-sm sm:col-span-2 lg:col-span-3 xl:col-span-4"
                 role="alert"
               >
-                <p>{documentWarning}</p>
-                <label className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    checked={confirmedDocument === duplicateValues.documento}
-                    onChange={(event) =>
-                      setConfirmedDocument(event.target.checked ? duplicateValues.documento : '')
-                    }
-                  />
-                  Confirmo que deseo guardar este documento igualmente.
-                </label>
+                <p>{documentWarning.message}</p>
+                {!documentWarning.blocking && (
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      checked={confirmedDocument === duplicateValues.documento}
+                      onChange={(event) =>
+                        setConfirmedDocument(event.target.checked ? duplicateValues.documento : '')
+                      }
+                    />
+                    Confirmo que deseo guardar este documento igualmente.
+                  </label>
+                )}
               </div>
             ) : null}
           </CardContent>

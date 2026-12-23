@@ -68,7 +68,7 @@ import { useTareasPersistentes } from '@/features/tareas'
 import { cn } from '@/lib/utils'
 import type { MemberRole } from '@/shared/infrastructure/supabase'
 
-import { spanishDocumentWarning } from '../application/contact-validation'
+import { validateSpanishDocument } from '../application/contact-validation'
 import { requiredDocumentsForContact } from '../application/lead-document-requirements'
 import { ContactBankingTab } from './contact-banking-tab'
 import { CONTACT_ORIGINS } from './contact-origins'
@@ -175,7 +175,7 @@ export function ContactDetail({
   const latestNotes = notes.filter((note) => note.estado === 'activa').slice(0, 3)
   const editedDocument = documentDraft?.contactId === contactId ? documentDraft.value : contact.nif
   const documentWarning =
-    editedDocument.trim() === contact.nif ? null : spanishDocumentWarning(editedDocument)
+    editedDocument.trim() === contact.nif ? null : validateSpanishDocument(editedDocument)
   const isDocumentConfirmed =
     confirmedDocument === editedDocument.trim() && documentDraft?.contactId === contactId
 
@@ -183,9 +183,9 @@ export function ContactDetail({
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const taxId = text(data, 'taxId')
-    const warning = taxId !== contact.nif ? spanishDocumentWarning(taxId) : null
-    if (warning && !isDocumentConfirmed) {
-      toast.error(`${warning} Confirma el documento para continuar.`)
+    const warning = taxId !== contact.nif ? validateSpanishDocument(taxId) : null
+    if (warning && (warning.blocking || !isDocumentConfirmed)) {
+      toast.error(warning.message)
       return
     }
     const changed: ContactoPersistido = {
@@ -703,20 +703,22 @@ export function ContactDetail({
                     {documentWarning ? (
                       <div className="text-destructive space-y-2 text-sm">
                         <output id="contact-taxId-warning" className="block">
-                          {documentWarning}
+                          {documentWarning.message}
                         </output>
-                        <label className="flex items-start gap-2">
-                          <input
-                            type="checkbox"
-                            checked={isDocumentConfirmed}
-                            onChange={(event) =>
-                              setConfirmedDocument(
-                                event.target.checked ? editedDocument.trim() : '',
-                              )
-                            }
-                          />
-                          Confirmo que deseo guardar este documento igualmente.
-                        </label>
+                        {!documentWarning.blocking && (
+                          <label className="flex items-start gap-2">
+                            <input
+                              type="checkbox"
+                              checked={isDocumentConfirmed}
+                              onChange={(event) =>
+                                setConfirmedDocument(
+                                  event.target.checked ? editedDocument.trim() : '',
+                                )
+                              }
+                            />
+                            Confirmo que deseo guardar este documento igualmente.
+                          </label>
+                        )}
                       </div>
                     ) : null}
                   </div>
