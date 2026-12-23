@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LeadChatgptScope } from '@/features/crm/infrastructure/supabase-lead-chatgpt-link'
 
@@ -88,14 +88,24 @@ function renderAction(initialScope = scope) {
 }
 
 async function openAction() {
-  const button = await screen.findByRole('button', { name: 'ChatGPT' })
-  await waitFor(() => expect(button).not.toHaveProperty('disabled', true))
+  const button = await waitFor(() => {
+    const action = screen.getByRole('button', { name: /^(ChatGPT|Gestionar enlace)$/ })
+    expect(action).not.toHaveProperty('disabled', true)
+    return action
+  })
   fireEvent.click(button)
 }
 async function expectDestination(url: string) {
+  if (url !== 'https://chatgpt.com/') {
+    const primary = await screen.findByRole('link', { name: 'Abrir LEXIA' })
+    expect(primary.getAttribute('href')).toBe(url)
+    expect(primary.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    return
+  }
+  expect(screen.queryByRole('link', { name: 'Abrir LEXIA' })).toBeNull()
   await openAction()
-  const name = url === 'https://chatgpt.com/' ? 'Abrir ChatGPT' : 'Abrir conversación'
-  const link = screen.getByRole('link', { name })
+  const link = screen.getByRole('link', { name: 'Abrir ChatGPT' })
   expect(link.getAttribute('href')).toBe(url)
   expect(link.getAttribute('rel')).toBe('noopener noreferrer')
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
@@ -111,6 +121,8 @@ beforeEach(() => {
   db.writeError = false
   vi.clearAllMocks()
 })
+
+afterEach(cleanup)
 
 describe('LeadChatgptAction with persisted user/lead bookmarks', () => {
   it('opens a new chat, guides manual linking, and reopens the saved chat after a reload', async () => {
@@ -204,6 +216,7 @@ describe('LeadChatgptAction with persisted user/lead bookmarks', () => {
       'No se pudo cargar tu enlace.',
     )
     expect(screen.getByRole('button', { name: 'ChatGPT' })).toHaveProperty('disabled', true)
+    expect(screen.queryByRole('link', { name: 'Abrir LEXIA' })).toBeNull()
     db.readError = false
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     await expectDestination(url)

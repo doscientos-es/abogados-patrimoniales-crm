@@ -23,11 +23,12 @@ export function LeadChatgptAction({ scope }: { scope: LeadChatgptScope }) {
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
   const ready = link.isSuccess && !save.isPending
+  const linkedUrl = link.isSuccess ? link.data : null
 
   const changeOpen = (next: boolean) => {
     if (save.isPending) return
     if (next) {
-      setDraft(link.data ?? '')
+      setDraft(linkedUrl ?? '')
       setError('')
     }
     setOpen(next)
@@ -55,15 +56,37 @@ export function LeadChatgptAction({ scope }: { scope: LeadChatgptScope }) {
 
   return (
     <div className="flex flex-wrap items-center gap-1.5" aria-label="Tu chat de este Lead">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={!ready}
-        onClick={() => changeOpen(true)}
-      >
-        <img src="/openai-blossom.svg" alt="" className="-mx-1 size-7 dark:invert" /> ChatGPT
-      </Button>
+      {linkedUrl ? (
+        <>
+          <a
+            href={linkedUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ size: 'default' })}
+          >
+            Abrir LEXIA <ExternalLink aria-hidden="true" />
+          </a>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={!ready}
+            onClick={() => changeOpen(true)}
+          >
+            Gestionar enlace
+          </Button>
+        </>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!ready}
+          onClick={() => changeOpen(true)}
+        >
+          <img src="/openai-blossom.svg" alt="" className="-mx-1 size-7 dark:invert" /> ChatGPT
+        </Button>
+      )}
       {link.isError ? (
         <div className="flex items-center gap-1.5">
           <span role="alert" className="text-destructive text-xs">
@@ -80,7 +103,7 @@ export function LeadChatgptAction({ scope }: { scope: LeadChatgptScope }) {
           </Button>
         </div>
       ) : null}
-      <Dialog open={open} onOpenChange={changeOpen}>
+      <Dialog open={open && link.isSuccess} onOpenChange={changeOpen}>
         <DialogContent size="md">
           <DialogHeader>
             <DialogTitle className="tracking-normal normal-case">ChatGPT</DialogTitle>
@@ -93,12 +116,12 @@ export function LeadChatgptAction({ scope }: { scope: LeadChatgptScope }) {
             del cliente, comprueba las condiciones y autorizaciones aplicables en el despacho.
           </p>
           <a
-            href={link.data ?? NEW_CHATGPT_URL}
+            href={linkedUrl ?? NEW_CHATGPT_URL}
             target="_blank"
             rel="noopener noreferrer"
             className={buttonVariants({ variant: 'outline', size: 'sm', className: 'w-fit' })}
           >
-            {link.data ? 'Abrir conversación' : 'Abrir ChatGPT'}
+            {linkedUrl ? 'Abrir conversación' : 'Abrir ChatGPT'}
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
           </a>
           <form
@@ -135,7 +158,7 @@ export function LeadChatgptAction({ scope }: { scope: LeadChatgptScope }) {
               ) : null}
             </div>
             <DialogFooter className="flex-wrap">
-              {link.data ? (
+              {linkedUrl ? (
                 <Button
                   type="button"
                   variant="destructive"
