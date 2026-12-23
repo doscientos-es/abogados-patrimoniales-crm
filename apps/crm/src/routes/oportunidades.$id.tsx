@@ -326,10 +326,8 @@ function FichaOportunidadPage() {
       ) : null}
       {!data.archivadoEn &&
       data.fase !== 'lost' &&
-      !tareas.isPending &&
-      !relatedTasks.some(
-        (task) => task.esSiguienteAccion && !['Completada', 'Cancelada'].includes(task.estado),
-      ) ? (
+      tareas.isSuccess &&
+      !nextLeadAction(relatedTasks) ? (
         <NoNextActionWarning onDefine={() => setActiveTab('tasks')} />
       ) : null}
       {viability.managed &&

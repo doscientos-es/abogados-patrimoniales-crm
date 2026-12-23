@@ -95,3 +95,47 @@ it('actualiza la campana al crear una solicitud de cita autoasignada', async () 
   })
   expect(client.getQueryState(['notificaciones', 'user-1', 'sin-leer'])?.isInvalidated).toBe(true)
 })
+
+it('devuelve la tarea creada aunque falle la marca de siguiente acción', async () => {
+  mocks.rpc.mockClear()
+  mocks.rpc
+    .mockResolvedValueOnce({
+      data: {
+        id: 'next-1',
+        version: 1,
+        kind: 'task',
+        priority: 'medium',
+        status: 'pending',
+        is_next_action: false,
+      },
+      error: null,
+    })
+    .mockResolvedValueOnce({ data: null, error: { code: '40001' } })
+  const client = new QueryClient()
+  const { result } = renderHook(() => useCrearTarea('firm-1'), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  })
+  await act(async () => {
+    const saved = await result.current.mutateAsync({
+      expedienteId: null,
+      oportunidadId: 'lead-1',
+      tipo: 'Tarea',
+      titulo: 'Revisar escritura',
+      descripcion: '',
+      prioridad: 'Media',
+      venceEn: null,
+      recordarEn: null,
+      clasePlazo: null,
+      critico: false,
+      asignadoId: 'user-1',
+      marcarSiguienteAccion: true,
+    })
+    expect(saved).toMatchObject({ id: 'next-1', esSiguienteAccion: false })
+  })
+  expect(mocks.rpc.mock.calls.map(([rpc]) => rpc)).toEqual([
+    'crm_create_task',
+    'crm_set_next_action',
+  ])
+})

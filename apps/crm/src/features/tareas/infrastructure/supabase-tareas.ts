@@ -405,6 +405,17 @@ export function useCrearTarea(firmId: string | undefined) {
         new_critical: input.critico,
       })
       if (error) throw error
+      let savedTask = data
+      if (input.marcarSiguienteAccion && !data.is_next_action) {
+        // The task already exists. On a failed promotion return it as saved so the UI
+        // can report the partial result without retrying creation.
+        const promotion = await client.rpc('crm_set_next_action', {
+          target_task_id: data.id,
+          target_expected_version: data.version,
+          enabled: true,
+        })
+        if (!promotion.error) savedTask = promotion.data
+      }
       if (input.etiquetaIds?.length) {
         const { error: labelsError } = await client
           .from('crm_task_label_assignments')
@@ -416,7 +427,7 @@ export function useCrearTarea(firmId: string | undefined) {
         .select('id,name,color')
         .in('id', input.etiquetaIds ?? [])
       return {
-        ...fromRow(data),
+        ...fromRow(savedTask),
         etiquetas: ((labels ?? []) as TaskLabelRow[]).map((label) => ({
           id: label.id,
           nombre: label.name,
