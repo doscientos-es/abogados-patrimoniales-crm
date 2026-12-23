@@ -23,13 +23,25 @@ import {
   useReplaceContactBankAccount,
   type ContactBankAccountInput,
 } from '@/features/contactos'
+import { useMiembrosDespacho } from '@/features/crm'
 import type { ContactBankAccountRow, MemberRole } from '@/shared/infrastructure/supabase'
 
 const MANDATE_LABELS: Record<ContactBankAccountRow['mandate_status'], string> = {
-  current: 'Vigente',
+  current: 'Firmado y vigente',
   pending: 'Pendiente',
   revoked: 'Revocado',
   not_applicable: 'No aplicable',
+}
+
+function mandateLabel(account: ContactBankAccountRow) {
+  const { mandate_status: status, sepa_mandate: signed, sepa_signed_on: signedOn } = account
+  if (
+    (status === 'current' && !signed) ||
+    (['pending', 'not_applicable'].includes(status) && (signed || signedOn))
+  ) {
+    return 'Requiere revisión'
+  }
+  return MANDATE_LABELS[status]
 }
 
 export function ContactBankingTab({
@@ -43,6 +55,7 @@ export function ContactBankingTab({
 }) {
   const authorized = role === 'owner' || role === 'admin' || role === 'lawyer'
   const accounts = useContactBankAccounts(firmId, contactId, authorized)
+  const members = useMiembrosDespacho(authorized ? firmId : undefined)
   const replace = useReplaceContactBankAccount(firmId, contactId)
   const [showIban, setShowIban] = useState(false)
   const [showForm, setShowForm] = useState(false)
@@ -64,7 +77,9 @@ export function ContactBankingTab({
     try {
       await replace.mutateAsync({ ...form, holder: form.holder.trim(), iban, bic })
       toast.success(
-        'Los nuevos datos bancarios se han guardado. La cuenta anterior queda en el histórico.',
+        current
+          ? 'Cuenta guardada. La cuenta anterior queda en el histórico.'
+          : 'Cuenta bancaria guardada.',
       )
       setForm(emptyAccount())
       setShowForm(false)
@@ -114,6 +129,28 @@ export function ContactBankingTab({
 
   const current = (accounts.data ?? []).find((account) => !account.valid_until)
   const historic = (accounts.data ?? []).filter((account) => Boolean(account.valid_until))
+  const changes = (accounts.data ?? [])
+    .flatMap((account) => [
+      {
+        key: `${account.id}-created`,
+        action: 'Alta de cuenta',
+        account,
+        at: account.created_at,
+        actor: account.created_by,
+      },
+      ...(account.archived_at
+        ? [
+            {
+              key: `${account.id}-archived`,
+              action: 'Cuenta archivada',
+              account,
+              at: account.archived_at,
+              actor: account.archived_by,
+            },
+          ]
+        : []),
+    ])
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 
   return (
     <section className="space-y-4" aria-label="Datos bancarios">
@@ -160,17 +197,13 @@ export function ContactBankingTab({
                 <Value label="Código BIC / SWIFT" value={current.bic} />
                 <Value label="Vigente desde" value={formatDate(current.valid_from)} />
                 <Value
-                  label="Mandato SEPA"
-                  value={current.sepa_mandate ? 'Firmado' : 'Sin mandato'}
-                />
-                <Value
                   label="Fecha del mandato"
                   value={current.sepa_signed_on ? formatDate(current.sepa_signed_on) : ''}
                 />
                 <div>
                   <p className="text-muted-foreground text-xs">Estado del mandato</p>
                   <Badge variant="outline" className="mt-1">
-                    {MANDATE_LABELS[current.mandate_status]}
+                    {mandateLabel(current)}
                   </Badge>
                 </div>
                 {current.observations ? (
@@ -188,7 +221,9 @@ export function ContactBankingTab({
           <DialogHeader>
             <DialogTitle>Nuevos datos bancarios</DialogTitle>
             <DialogDescription>
-              Al guardar, estos datos quedarán vigentes y la cuenta actual pasará al histórico.
+              {current
+                ? 'Al guardar, estos datos quedarán vigentes y la cuenta actual pasará al histórico.'
+                : 'Al guardar, esta quedará como la primera cuenta bancaria vigente.'}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={(event) => void submit(event)} className="space-y-4">
@@ -236,27 +271,32 @@ export function ContactBankingTab({
                 inputMode="text"
                 onChange={(bic) => setForm({ ...form, bic })}
               />
-              <Field
-                label="Fecha del mandato SEPA"
-                name="bank-sepa-date"
-                value={form.sepa_signed_on ?? ''}
-                type="date"
-                onChange={(sepa_signed_on) =>
-                  setForm({ ...form, sepa_signed_on: sepa_signed_on || null })
-                }
-              />
+              {['current', 'revoked'].includes(form.mandate_status) ? (
+                <Field
+                  label="Fecha del mandato SEPA"
+                  name="bank-sepa-date"
+                  value={form.sepa_signed_on ?? ''}
+                  type="date"
+                  onChange={(sepa_signed_on) =>
+                    setForm((draft) => ({ ...draft, sepa_signed_on: sepa_signed_on || null }))
+                  }
+                />
+              ) : null}
               <div className="space-y-1.5">
                 <Label htmlFor="bank-mandate-status">Estado del mandato</Label>
                 <select
                   id="bank-mandate-status"
                   value={form.mandate_status}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      mandate_status: event.target
-                        .value as ContactBankAccountInput['mandate_status'],
-                    })
-                  }
+                  onChange={(event) => {
+                    const status = event.target.value as ContactBankAccountInput['mandate_status']
+                    setForm((draft) => ({
+                      ...draft,
+                      mandate_status: status,
+                      sepa_mandate: status === 'current',
+                      sepa_signed_on:
+                        status === 'current' || status === 'revoked' ? draft.sepa_signed_on : null,
+                    }))
+                  }}
                   className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
                 >
                   {Object.entries(MANDATE_LABELS).map(([value, label]) => (
@@ -266,14 +306,6 @@ export function ContactBankingTab({
                   ))}
                 </select>
               </div>
-              <label className="flex items-center gap-2 self-end pb-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={form.sepa_mandate}
-                  onChange={(event) => setForm({ ...form, sepa_mandate: event.target.checked })}
-                />
-                Mandato SEPA firmado
-              </label>
               <div className="sm:col-span-2 lg:col-span-3">
                 <Label htmlFor="bank-observations">Observaciones</Label>
                 <Textarea
@@ -297,7 +329,11 @@ export function ContactBankingTab({
                 type="submit"
                 disabled={replace.isPending || !form.holder.trim() || !form.iban.trim()}
               >
-                {replace.isPending ? 'Guardando…' : 'Guardar y archivar la cuenta anterior'}
+                {replace.isPending
+                  ? 'Guardando…'
+                  : current
+                    ? 'Guardar y archivar la cuenta anterior'
+                    : 'Guardar cuenta'}
               </Button>
             </DialogFooter>
           </form>
@@ -324,6 +360,12 @@ export function ContactBankingTab({
                   {formatDate(account.valid_from)} –{' '}
                   {account.valid_until ? formatDate(account.valid_until) : 'Actual'}
                 </span>
+                <Value label="Mandato SEPA" value={mandateLabel(account)} />
+                <Value
+                  label="Fecha del mandato"
+                  value={account.sepa_signed_on ? formatDate(account.sepa_signed_on) : ''}
+                />
+                <Value label="BIC / SWIFT" value={account.bic} />
               </div>
             ))
           ) : (
@@ -336,8 +378,29 @@ export function ContactBankingTab({
           <CardTitle className="text-base">Registro de cambios</CardTitle>
         </CardHeader>
         <CardContent className="text-muted-foreground text-sm">
-          Cada alta registra la persona que la guardó y el periodo de vigencia. Las cuentas antiguas
-          permanecen ocultas parcialmente en el histórico.
+          {changes.length ? (
+            <ul className="space-y-2">
+              {changes.map(({ key, action, account, at, actor }) => (
+                <li key={key} className="rounded-md border p-3">
+                  <p>
+                    {action} · {maskIban(account.iban)}
+                  </p>
+                  <p>
+                    {new Intl.DateTimeFormat('es-ES', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    }).format(new Date(at))}
+                    {' · '}
+                    {members.data?.find((member) => member.id === actor)?.nombre ??
+                      actor ??
+                      'Autor no registrado'}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            'Sin cambios registrados.'
+          )}
         </CardContent>
       </Card>
     </section>

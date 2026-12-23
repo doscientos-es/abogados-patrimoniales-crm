@@ -1337,6 +1337,8 @@ export type ContactBankAccountRow = {
   valid_until: string | null
   created_by: string
   created_at: string
+  archived_at: string | null
+  archived_by: string | null
 }
 
 export type ExecutionRow = {

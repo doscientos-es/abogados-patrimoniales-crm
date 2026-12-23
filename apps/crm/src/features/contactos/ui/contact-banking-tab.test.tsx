@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
+  accounts: vi.fn(),
 }))
 
 vi.mock('sonner', () => ({
@@ -12,8 +13,11 @@ vi.mock('sonner', () => ({
 }))
 
 vi.mock('@/features/contactos', () => ({
-  useContactBankAccounts: () => ({ data: [], isPending: false, isError: false }),
+  useContactBankAccounts: () => ({ data: mocks.accounts(), isPending: false, isError: false }),
   useReplaceContactBankAccount: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
+}))
+vi.mock('@/features/crm', () => ({
+  useMiembrosDespacho: () => ({ data: [{ id: 'editor', nombre: 'Editora de prueba' }] }),
 }))
 
 import { ContactBankingTab } from './contact-banking-tab'
@@ -23,6 +27,7 @@ afterEach(cleanup)
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.mutateAsync.mockResolvedValue(undefined)
+  mocks.accounts.mockReturnValue([])
 })
 
 function renderBankingTab() {
@@ -48,14 +53,14 @@ describe('ContactBankingTab', () => {
     fireEvent.change(screen.getByLabelText('IBAN'), {
       target: { value: 'ES12 3456 7890 1234 56' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar y archivar la cuenta anterior' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar cuenta$/ }))
 
     await waitFor(() =>
       expect(mocks.mutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({ holder: 'Lucía Pérez', iban: 'ES1234567890123456' }),
       ),
     )
-    expect(mocks.toastSuccess).toHaveBeenCalled()
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Cuenta bancaria guardada.')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
@@ -79,7 +84,7 @@ describe('ContactBankingTab', () => {
     fireEvent.change(screen.getByLabelText('Titular'), { target: { value: 'Lucía Pérez' } })
     fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'ES1234567890123456' } })
     fireEvent.change(screen.getByLabelText('BIC / SWIFT'), { target: { value: 'caix es bb' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar y archivar la cuenta anterior' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar cuenta$/ }))
 
     await waitFor(() =>
       expect(mocks.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ bic: 'CAIXESBB' })),
@@ -105,7 +110,7 @@ describe('ContactBankingTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Nuevos datos bancarios' }))
     fireEvent.change(screen.getByLabelText('Titular'), { target: { value: 'Lucía Pérez' } })
     fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'ES1234567890123456' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar y archivar la cuenta anterior' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar cuenta$/ }))
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith(
@@ -113,5 +118,55 @@ describe('ContactBankingTab', () => {
       ),
     )
     expect(screen.getByRole('dialog', { name: 'Nuevos datos bancarios' })).toBeTruthy()
+  })
+
+  it('deriva la firma y limpia la fecha cuando el mandato vuelve a pendiente', async () => {
+    renderBankingTab()
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevos datos bancarios' }))
+    fireEvent.change(screen.getByLabelText('Titular'), { target: { value: 'Titular ficticio' } })
+    fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'XX00000000000001' } })
+    const status = screen.getByLabelText('Estado del mandato')
+    fireEvent.change(status, { target: { value: 'current' } })
+    fireEvent.change(screen.getByLabelText('Fecha del mandato SEPA'), {
+      target: { value: '2026-01-02' },
+    })
+    fireEvent.change(status, { target: { value: 'pending' } })
+    expect(screen.queryByLabelText('Fecha del mandato SEPA')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar cuenta$/ }))
+    await waitFor(() =>
+      expect(mocks.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mandate_status: 'pending',
+          sepa_mandate: false,
+          sepa_signed_on: null,
+        }),
+      ),
+    )
+  })
+
+  it('muestra la auditoría histórica y mantiene oculto el número completo de cuenta', () => {
+    mocks.accounts.mockReturnValue([
+      {
+        id: 'archive',
+        holder: 'Titular ficticio',
+        bank_name: 'Banco ficticio',
+        iban: 'XX00000000000001',
+        bic: 'FAKEXX00',
+        mandate_status: 'pending',
+        sepa_mandate: true,
+        sepa_signed_on: null,
+        valid_from: '2026-01-01',
+        valid_until: '2026-02-01',
+        created_at: '2026-01-01T10:00:00Z',
+        created_by: 'editor',
+        archived_at: '2026-02-01T11:00:00Z',
+        archived_by: 'editor',
+      },
+    ])
+    renderBankingTab()
+    expect(screen.getByText('Requiere revisión')).toBeTruthy()
+    expect(screen.getByText(/Cuenta archivada ·/)).toBeTruthy()
+    expect(screen.getAllByText(/Editora de prueba/)).toHaveLength(2)
+    expect(screen.queryByText(/XX00000000000001/)).toBeNull()
   })
 })
