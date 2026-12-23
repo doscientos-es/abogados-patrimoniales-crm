@@ -22,7 +22,7 @@ import {
   problemasProforma,
   type Proforma,
 } from '@/features/crm/application/proforma'
-import { euros, parseEuros } from '@/features/crm/application/quote-editor'
+import { euros, parseEuros, type DatosDespacho } from '@/features/crm/application/quote-editor'
 import type { Cliente } from '@/features/crm/ui/quote-document'
 
 const escapeHtml = (value: string) =>
@@ -36,22 +36,34 @@ export function proformaHtml(
   client: Cliente,
   matter: string,
   standalone: boolean,
+  issuer?: DatosDespacho,
 ) {
+  const firmDetails = issuer
+    ? [issuer.legal_name, issuer.tax_id ? `NIF: ${issuer.tax_id}` : '', issuer.address]
+        .filter((value) => value.trim())
+        .map(escapeHtml)
+        .join('<br>')
+    : ''
   const css =
     '.document{font:12px/1.5 Georgia,serif;color:#111}.document table{width:100%;border-collapse:collapse;margin-top:10px}.document th,.document td{border-bottom:1px solid #ccc;padding:6px;text-align:left}.document .number{text-align:right;white-space:nowrap}.document .total{width:280px;margin-left:auto}.document .total td{border:0}.document header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:2px solid #111;margin-bottom:16px;padding-bottom:10px}.document .logo{height:48px}.document footer{border-top:1px solid #ccc;margin-top:24px;padding-top:8px;text-align:right;color:#555}'
-  const body = `<article class="document"><header><div><img class="logo" src="/logo-lex.svg" alt="LEX &amp; DOSCIENTOS"><h1>Proforma · provisión de fondos</h1></div><p>Referencia ${escapeHtml(proforma.referencia)} · ${escapeHtml(proforma.fecha)} · presupuesto ${escapeHtml(proforma.presupuestoReferencia)}${proforma.version ? ` v${proforma.version}` : ''}</p></header><p><strong>Cliente:</strong> ${escapeHtml(client.nombre)}<br><strong>Asunto:</strong> ${escapeHtml(matter)}</p><table><thead><tr><th>Concepto</th><th class="number">Base imponible</th></tr></thead><tbody><tr><td>${escapeHtml(proforma.concepto)}</td><td class="number">${euros(proforma.baseCents)}</td></tr></tbody></table><table class="total"><tr><td>Base imponible</td><td class="number">${euros(proforma.baseCents)}</td></tr><tr><td>IVA</td><td class="number">${euros(proforma.ivaCents)}</td></tr><tr><td><strong>Total a provisionar</strong></td><td class="number"><strong>${euros(proforma.totalCents)}</strong></td></tr><tr><td>Total presupuesto</td><td class="number">${euros(proforma.totalPresupuestoCents)}</td></tr><tr><td>Resto pendiente</td><td class="number">${euros(Math.max(0, proforma.totalPresupuestoCents - proforma.totalCents))}</td></tr></table><p>Documento proforma sin validez fiscal. La factura definitiva se emitirá conforme al encargo.</p><footer>LEX &amp; DOSCIENTOS</footer></article>`
+  const body = `<article class="document"><header><div><img class="logo" src="/logo-lex.svg" alt="${escapeHtml(issuer?.legal_name || 'LEX')}"><h1>Proforma · provisión de fondos</h1></div><p>Referencia ${escapeHtml(proforma.referencia)} · ${escapeHtml(proforma.fecha)} · presupuesto ${escapeHtml(proforma.presupuestoReferencia)}${proforma.version ? ` v${proforma.version}` : ''}</p></header>${firmDetails ? `<p><strong>Despacho:</strong><br>${firmDetails}</p>` : ''}<p><strong>Cliente:</strong> ${escapeHtml(client.nombre)}<br><strong>Asunto:</strong> ${escapeHtml(matter)}</p><table><thead><tr><th>Concepto</th><th class="number">Base imponible</th></tr></thead><tbody><tr><td>${escapeHtml(proforma.concepto)}</td><td class="number">${euros(proforma.baseCents)}</td></tr></tbody></table><table class="total"><tr><td>Base imponible</td><td class="number">${euros(proforma.baseCents)}</td></tr><tr><td>IVA</td><td class="number">${euros(proforma.ivaCents)}</td></tr><tr><td><strong>Total a provisionar</strong></td><td class="number"><strong>${euros(proforma.totalCents)}</strong></td></tr><tr><td>Total presupuesto</td><td class="number">${euros(proforma.totalPresupuestoCents)}</td></tr><tr><td>Resto pendiente</td><td class="number">${euros(Math.max(0, proforma.totalPresupuestoCents - proforma.totalCents))}</td></tr></table><p>Documento proforma sin validez fiscal. La factura definitiva se emitirá conforme al encargo.</p>${issuer?.legal_name ? `<footer>${escapeHtml(issuer.legal_name)}</footer>` : ''}</article>`
   return standalone
     ? `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(proforma.referencia)}</title><style>@page{size:A4;margin:18mm}body{margin:0}${css}</style></head><body>${body}</body></html>`
     : `<style>${css}</style>${body}`
 }
 
-function printProforma(proforma: Proforma, client: Cliente, matter: string) {
+function printProforma(
+  proforma: Proforma,
+  client: Cliente,
+  matter: string,
+  issuer?: DatosDespacho,
+) {
   const printWindow = window.open('', '_blank')
   if (!printWindow) {
     toast.error('El navegador ha bloqueado la ventana. Permite ventanas emergentes para imprimir.')
     return
   }
-  printWindow.document.write(proformaHtml(proforma, client, matter, true))
+  printWindow.document.write(proformaHtml(proforma, client, matter, true, issuer))
   printWindow.document.close()
   printWindow.focus()
   const images = Array.from(printWindow.document.images)
@@ -74,6 +86,7 @@ export function ProformaCard({
   quoteSentOn,
   client,
   matter,
+  issuer,
   canEdit,
   busy,
   onSave,
@@ -85,6 +98,7 @@ export function ProformaCard({
   quoteSentOn: string
   client: Cliente
   matter: string
+  issuer?: DatosDespacho | undefined
   canEdit: boolean
   busy: boolean
   onSave: (value: Proforma) => Promise<void>
@@ -164,7 +178,7 @@ export function ProformaCard({
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => printProforma(proforma, client, matter)}
+                onClick={() => printProforma(proforma, client, matter, issuer)}
               >
                 <FileDown className="size-4" /> Imprimir / PDF
               </Button>
@@ -262,7 +276,9 @@ export function ProformaCard({
             ))}
             <div
               className="rounded-md border bg-white p-6 text-black"
-              dangerouslySetInnerHTML={{ __html: proformaHtml(editing, client, matter, false) }}
+              dangerouslySetInnerHTML={{
+                __html: proformaHtml(editing, client, matter, false, issuer),
+              }}
             />
             <DialogFooter>
               <Button variant="outline" onClick={() => setEditing(null)}>

@@ -62,6 +62,7 @@ import {
   naturalezaDefinitiva,
   type NaturalezaAsunto,
 } from '@/features/crm/application/matter-nature'
+import { leerProforma } from '@/features/crm/application/proforma'
 import { useExpedientesPersistentes } from '@/features/expedientes'
 import { METODOS_COBRO, METODO_COBRO_LABEL } from '@/features/facturacion/application/factura-ciclo'
 import { MatterEconomyPanel } from '@/features/facturacion/ui/matter-economy-panel'
@@ -417,6 +418,8 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
   )
 
   function renderDetalle(item: OnboardingPersistido) {
+    const lead = leadsCompletos.data?.find((candidate) => candidate.id === item.oportunidadId)
+    const proforma = leerProforma(lead?.detalles)
     return (
       <OnboardingCard
         key={item.id}
@@ -427,11 +430,8 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
         lawyerNames={abogadosPorId}
         contacto={contactosPorId.get(item.contactoId)}
         responsableNombre={item.responsableId ? miembrosPorId.get(item.responsableId) : undefined}
-        naturaleza={
-          leerNaturaleza(
-            leadsCompletos.data?.find((lead) => lead.id === item.oportunidadId)?.detalles,
-          )?.valor ?? null
-        }
+        naturaleza={leerNaturaleza(lead?.detalles)?.valor ?? null}
+        importeProformaCents={proforma?.estado === 'enviada' ? proforma.totalCents : null}
         proximaReferencia={proximaReferencia}
         pending={isPending}
         manualState={manualState}
@@ -556,6 +556,7 @@ export function OnboardingCard({
   onPrepareHandoff,
   onSignHandoff,
   naturaleza = null,
+  importeProformaCents = null,
   proximaReferencia = null,
 }: {
   firmId?: string | undefined
@@ -568,6 +569,7 @@ export function OnboardingCard({
   onPrepareHandoff?: (recipientId: string, note: string) => Promise<unknown>
   onSignHandoff?: () => Promise<unknown>
   naturaleza?: NaturalezaAsunto | null
+  importeProformaCents?: number | null
   proximaReferencia?: string | null
   item: OnboardingPersistido
   eventos: EventoOnboardingPersistido[]
@@ -725,6 +727,7 @@ export function OnboardingCard({
         ) : item.fase === 'proforma' && !item.pagoConfirmado ? (
           <PaymentDialog
             pending={pending}
+            importeProformaCents={importeProformaCents}
             onConfirm={async (fecha, cobro, files) => {
               if (files.length) {
                 if (!firmId) throw new Error('No hay un despacho activo para subir justificantes.')
@@ -1195,9 +1198,11 @@ function NextActionDialog({
 
 function PaymentDialog({
   pending,
+  importeProformaCents,
   onConfirm,
 }: {
   pending: boolean
+  importeProformaCents: number | null
   onConfirm: (date: string, cobro: DatosCobroProvisiones, files: File[]) => Promise<unknown>
 }) {
   const [files, setFiles] = useState<File[]>([])
@@ -1249,6 +1254,13 @@ function PaymentDialog({
         label="Importe recibido (€)"
         name="importe"
         type="number"
+        defaultValue={
+          importeProformaCents !== null &&
+          Number.isSafeInteger(importeProformaCents) &&
+          importeProformaCents > 0
+            ? (importeProformaCents / 100).toFixed(2)
+            : ''
+        }
         min="0.01"
         step="0.01"
         required

@@ -528,6 +528,7 @@ export function QuoteAcceptancePanel({
           quoteSentOn={sent?.envio?.fecha ?? text(quote['fechaEnvio'])}
           client={snapshot?.instantanea?.cliente ?? cliente}
           matter={snapshot?.asunto ?? opportunity.titulo}
+          issuer={snapshot?.instantanea?.datosDespacho}
           canEdit={canEdit && opportunity.fase === 'won'}
           busy={save.isPending || registerProformaSent.isPending || onboardingQuery.isPending}
           onSave={saveProforma}
