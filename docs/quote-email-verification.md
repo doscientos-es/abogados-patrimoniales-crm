@@ -12,3 +12,9 @@ El código caduca a los 10 minutos, admite cinco intentos y se limita a cinco so
 4. Probar con un presupuesto y buzón de prueba autorizados: solicitud, reenvío, código erróneo, caducidad, aceptación y constancia. No enviar códigos de prueba a clientes reales.
 
 Si el proveedor no está configurado o falla, la función no confirma el envío ni permite aceptar sin código. Una respuesta satisfactoria del proveedor no garantiza la entrega al buzón.
+
+## Evidencia de producción del 23 de diciembre de 2026
+
+En `www.lex.eus` (commit `bea65a2`), la ruta pública usa la confirmación con código. En el proyecto Supabase de LEX se comprobó la migración `20261127074654`, el registro privado de destinatarios, el disparador activo que fija el destinatario al crear el enlace y la función de envío `send-quote-verification-code` activa en la versión 5. Estas comprobaciones no requieren leer direcciones de clientes ni generar enlaces o correos.
+
+La comprobación de extremo a extremo sigue pendiente con un presupuesto ficticio y un buzón de prueba autorizado. Registrar el envío, solicitar el código, probar que el enlace identifica la versión correcta y comprobar la aceptación y su evidencia. Repetir con un enlace anterior o caducado y verificar que se solicita uno nuevo. Verificar por separado el registro manual desde la ficha.
