@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { OportunidadPersistida } from '@/features/crm'
 import type { TareaPersistida } from '@/features/tareas'
@@ -81,6 +81,7 @@ function fixture(choice: 'apto' | 'pendiente' | 'no_apto', sent = false, reviewe
 }
 
 beforeEach(() => mocks.change.mockReset().mockResolvedValue({}))
+afterEach(cleanup)
 
 describe('Viability follow-up', () => {
   it('edits a rejection notice, previews both channels and only records a manually confirmed send', async () => {
