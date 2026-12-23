@@ -1279,6 +1279,16 @@ function PaymentDialog({
   onConfirm: (date: string, cobro: DatosCobroProvisiones, files: File[]) => Promise<unknown>
 }) {
   const [files, setFiles] = useState<File[]>([])
+  const expectedCents =
+    importeProformaCents !== null &&
+    Number.isSafeInteger(importeProformaCents) &&
+    importeProformaCents > 0
+      ? importeProformaCents
+      : null
+  const defaultAmount = expectedCents === null ? '' : (expectedCents / 100).toFixed(2)
+  const [amount, setAmount] = useState(defaultAmount)
+  const amountCents = Math.round(Number(amount) * 100)
+  const differs = expectedCents !== null && amountCents > 0 && amountCents !== expectedCents
   return (
     <SmallDialog
       trigger={
@@ -1292,6 +1302,9 @@ function PaymentDialog({
         </Button>
       }
       title="Confirmar pago"
+      onOpenChange={(open) => {
+        if (open) setAmount(defaultAmount)
+      }}
       pending={pending}
       primary="Confirmar pago"
       onSubmit={async (form) => {
@@ -1327,12 +1340,12 @@ function PaymentDialog({
         label="Importe recibido (€)"
         name="importe"
         type="number"
-        defaultValue={
-          importeProformaCents !== null &&
-          Number.isSafeInteger(importeProformaCents) &&
-          importeProformaCents > 0
-            ? (importeProformaCents / 100).toFixed(2)
-            : ''
+        value={amount}
+        onChange={(event) => setAmount(event.target.value)}
+        helper={
+          differs
+            ? `El importe recibido no coincide con los ${currency(expectedCents / 100)} de la proforma enviada.`
+            : undefined
         }
         min="0.01"
         step="0.01"
@@ -1779,6 +1792,7 @@ function SmallDialog({
   pending,
   children,
   onSubmit,
+  onOpenChange,
 }: {
   trigger: ReactNode
   title: string
@@ -1786,20 +1800,25 @@ function SmallDialog({
   pending: boolean
   children: ReactNode
   onSubmit: (form: FormData) => Promise<unknown>
+  onOpenChange?: (open: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
+  const changeOpen = (next: boolean) => {
+    setOpen(next)
+    onOpenChange?.(next)
+  }
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     try {
       await onSubmit(new FormData(event.currentTarget))
       toast.success('Cambios guardados.')
-      setOpen(false)
+      changeOpen(false)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudieron guardar los cambios.')
     }
   }
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto">
         <DialogHeader>
@@ -1830,7 +1849,7 @@ function Field({
   name: string
   select?: boolean
   options?: string[][]
-  helper?: string
+  helper?: string | undefined
   optional?: boolean
   className?: string
   value?: string

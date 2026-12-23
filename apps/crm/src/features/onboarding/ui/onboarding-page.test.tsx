@@ -101,6 +101,7 @@ describe('CreateOnboardingDialog', () => {
         actorNames={new Map()}
         lawyerNames={new Map()}
         contacto={{ nombre: 'Ana López' } as never}
+        importeProformaCents={150000}
         pending={false}
         onAction={vi.fn().mockResolvedValue(undefined)}
         onNextAction={vi.fn().mockResolvedValue(undefined)}
@@ -131,6 +132,11 @@ describe('CreateOnboardingDialog', () => {
     expect(importe.hasAttribute('required')).toBe(true)
     expect(metodo.hasAttribute('required')).toBe(true)
     expect(screen.getByText(/No se crea una factura/)).toBeTruthy()
+    expect((importe as HTMLInputElement).value).toBe('1500.00')
+    fireEvent.change(importe, { target: { value: '1499.99' } })
+    expect(screen.getByText(/no coincide con los .* de la proforma enviada/)).toBeTruthy()
+    fireEvent.change(importe, { target: { value: '1500' } })
+    expect(screen.queryByText(/no coincide con los/)).toBeNull()
   })
 
   it('abre y guarda la siguiente acción desde su botón de icono', async () => {
