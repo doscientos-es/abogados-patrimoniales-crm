@@ -53,7 +53,7 @@ describe('ContactBankingTab', () => {
     fireEvent.change(screen.getByLabelText('IBAN'), {
       target: { value: 'ES12 3456 7890 1234 56' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar cuenta', exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar cuenta$/ }))
 
     await waitFor(() =>
       expect(mocks.mutateAsync).toHaveBeenCalledWith(
@@ -84,7 +84,7 @@ describe('ContactBankingTab', () => {
     fireEvent.change(screen.getByLabelText('Titular'), { target: { value: 'Lucía Pérez' } })
     fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'ES1234567890123456' } })
     fireEvent.change(screen.getByLabelText('BIC / SWIFT'), { target: { value: 'caix es bb' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar cuenta', exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar cuenta$/ }))
 
     await waitFor(() =>
       expect(mocks.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ bic: 'CAIXESBB' })),
@@ -110,7 +110,7 @@ describe('ContactBankingTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Nuevos datos bancarios' }))
     fireEvent.change(screen.getByLabelText('Titular'), { target: { value: 'Lucía Pérez' } })
     fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'ES1234567890123456' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar cuenta', exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar cuenta$/ }))
 
     await waitFor(() =>
       expect(mocks.toastError).toHaveBeenCalledWith(
@@ -132,7 +132,7 @@ describe('ContactBankingTab', () => {
     })
     fireEvent.change(status, { target: { value: 'pending' } })
     expect(screen.queryByLabelText('Fecha del mandato SEPA')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar cuenta', exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar cuenta$/ }))
     await waitFor(() =>
       expect(mocks.mutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({
