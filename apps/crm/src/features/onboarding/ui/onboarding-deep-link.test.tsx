@@ -223,9 +223,13 @@ describe('enlace directo a onboarding', () => {
       expedienteId: null,
       pagoConfirmado: '2026-11-25',
     })
+    mocks.leads = [
+      { id: 'lead-1', detalles: { proforma: { estado: 'enviada', totalCents: 50001 } } },
+    ]
     render(<OnboardingPage abrir="onboarding-1" />)
     fireEvent.click(screen.getByRole('button', { name: 'Marcar pago confirmado' }))
     const dialog = within(screen.getByRole('dialog'))
+    expect((dialog.getByLabelText(/Importe recibido/) as HTMLInputElement).value).toBe('500.01')
     fireEvent.change(dialog.getByLabelText(/Importe recibido/), { target: { value: '250.50' } })
     fireEvent.change(dialog.getByLabelText(/Medio de pago/), { target: { value: 'card' } })
     fireEvent.change(dialog.getByLabelText(/Fecha de confirmación/), {
