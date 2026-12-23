@@ -273,6 +273,7 @@ describe('LeadFirstMeetingTab', () => {
     expect(screen.getAllByRole('heading', { name: 'Transcripción de la cita' })).toHaveLength(1)
     expect(screen.getByText('Incorporada')).toBeTruthy()
     expect(screen.getByText('Transcripción de prueba')).toBeTruthy()
+    expect(screen.getByText(/el texto completo de la transcripción se envía a OpenAI/)).toBeTruthy()
     expect(screen.queryByLabelText(/Confirmo que puedo enviar/)).toBeNull()
     const analyze = screen.getByRole('button', { name: 'Analizar con LEXIA' })
     expect(analyze.hasAttribute('disabled')).toBe(false)
