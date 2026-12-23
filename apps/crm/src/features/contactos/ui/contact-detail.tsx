@@ -62,6 +62,7 @@ import {
   useNotasRemotas,
   type DisparadorNota,
 } from '@/features/notas'
+import { CriticalNotesBanner } from '@/features/notas/ui/critical-notes-banner'
 import { InternalNoteSticker } from '@/features/notas/ui/internal-note-sticker'
 import { useOnboardings } from '@/features/onboarding'
 import { useTareasPersistentes } from '@/features/tareas'
@@ -244,6 +245,7 @@ export function ContactDetail({
           <ArrowLeft className="size-4" aria-hidden="true" /> Volver a contactos
         </Link>
       </div>
+      <CriticalNotesBanner notes={notesQuery.data ?? []} contactId={contact.id} />
       <Card className="max-sm:py-0!">
         <CardContent className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-4 p-4 max-sm:items-start sm:gap-x-4 sm:p-5 lg:grid-cols-[3.5rem_minmax(0,1fr)_auto] xl:p-6">
           <div

@@ -66,6 +66,7 @@ import type {
 import type { FacturaPersistida } from '@/features/facturacion/application/factura-types'
 import { MatterEconomyPanel } from '@/features/facturacion/ui/matter-economy-panel'
 import type { NotaRemota } from '@/features/notas'
+import { CriticalNotesBanner } from '@/features/notas/ui/critical-notes-banner'
 import { PaymentEvidenceList } from '@/features/onboarding/ui/payment-evidence'
 import {
   useAnadirMensajeTarea,
@@ -225,6 +226,11 @@ export function CaseDetail({
       <Link to="/expedientes" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
         <ArrowLeft className="h-4 w-4" /> Volver
       </Link>
+      <CriticalNotesBanner
+        notes={notas}
+        contactId={item.contactoPrincipalId}
+        leadId={item.oportunidadId}
+      />
       <CaseHeader
         expediente={item}
         lastMovement={lastMovement}
