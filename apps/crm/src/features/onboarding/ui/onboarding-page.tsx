@@ -157,6 +157,7 @@ const onboardingEventLabel = (type: string, payload: Json) => {
   const labels: Record<string, string> = {
     created: 'Onboarding creado',
     updated: 'Datos actualizados',
+    proforma_sent_registered: 'Envío de proforma registrado',
     payment_confirmed: 'Pago confirmado',
     receipt_applied: 'Provisión vinculada a factura',
     formal_start_scheduled: 'Inicio formal programado',
@@ -169,7 +170,7 @@ const onboardingEventLabel = (type: string, payload: Json) => {
     phone_call: 'Llamada registrada',
   }
   const summary = data['summary']
-  return `${labels[type] ?? type}${typeof summary === 'string' && summary ? `: ${summary}` : ''}`
+  return `${labels[type] ?? 'Actividad de onboarding'}${typeof summary === 'string' && summary ? `: ${summary}` : ''}`
 }
 
 export function OnboardingPage({
