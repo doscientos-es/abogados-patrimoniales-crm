@@ -12,8 +12,13 @@ export const CONTACT_DOCUMENT_CATEGORIES: Array<{ type: ContactDocumentType; lab
   { type: 'other', label: 'Otros documentos personales' },
 ]
 
-export const CONTACT_DOCUMENT_MIME = ['application/pdf', 'image/jpeg', 'image/png']
 export const CONTACT_DOCUMENT_MAX_BYTES = 25 * 1024 * 1024
+const FILE_EXTENSION_BY_MIME = new Map([
+  ['application/pdf', 'pdf'],
+  ['image/jpeg', 'jpg'],
+  ['image/png', 'png'],
+])
+export const CONTACT_DOCUMENT_MIME = [...FILE_EXTENSION_BY_MIME.keys()]
 
 /** Guarda el archivo y sus metadatos en el archivo privado del contacto. */
 export async function uploadContactDocument(input: {
@@ -31,18 +36,25 @@ export async function uploadContactDocument(input: {
   tags?: string[]
 }) {
   const { firmId, contactId, file } = input
-  if (!CONTACT_DOCUMENT_MIME.includes(file.type) || file.size > CONTACT_DOCUMENT_MAX_BYTES)
+  const extension = FILE_EXTENSION_BY_MIME.get(file.type)
+  if (!extension || file.size > CONTACT_DOCUMENT_MAX_BYTES)
     throw new Error(`«${file.name}»: sube un PDF, JPG o PNG de hasta 25 MB.`)
 
   const client = getSupabaseBrowserClient()
   if (!client) throw new Error('No hay conexión con la base de datos.')
 
   const id = crypto.randomUUID()
-  const storagePath = `${firmId}/${contactId}/${id}/${file.name.replace(/[\\/]/g, '_')}`
-  const { error: uploadError } = await client.storage
-    .from('contact-documents')
-    .upload(storagePath, file, { contentType: file.type, upsert: false })
-  if (uploadError) throw uploadError
+  const storagePath = `${firmId}/${contactId}/${id}/documento.${extension}`
+  const bucket = client.storage.from('contact-documents')
+  try {
+    const { error } = await bucket.upload(storagePath, file, {
+      contentType: file.type,
+      upsert: false,
+    })
+    if (error) throw error
+  } catch (error) {
+    throw new Error(`No se pudo subir «${file.name}». Vuelve a intentarlo.`, { cause: error })
+  }
 
   const name = input.name.trim() || file.name
   const { error } = await client.from('crm_contact_documents').insert({
@@ -64,8 +76,8 @@ export async function uploadContactDocument(input: {
     tags: input.tags ?? [],
   })
   if (error) {
-    await client.storage.from('contact-documents').remove([storagePath])
-    throw error
+    await bucket.remove([storagePath]).catch(() => undefined)
+    throw new Error(`No se pudo registrar «${file.name}» en el contacto.`, { cause: error })
   }
   return { id, name }
 }

@@ -45,7 +45,7 @@ describe('uploadContactDocument', () => {
     })
 
     expect(mocks.upload).toHaveBeenCalledWith(
-      'firm-1/contact-1/10000000-0000-4000-8000-000000000001/id.pdf',
+      'firm-1/contact-1/10000000-0000-4000-8000-000000000001/documento.pdf',
       expect.any(File),
       { contentType: 'application/pdf', upsert: false },
     )
@@ -55,7 +55,7 @@ describe('uploadContactDocument', () => {
         firm_id: 'firm-1',
         contact_id: 'contact-1',
         name: 'Identificación',
-        storage_path: 'firm-1/contact-1/10000000-0000-4000-8000-000000000001/id.pdf',
+        storage_path: 'firm-1/contact-1/10000000-0000-4000-8000-000000000001/documento.pdf',
         document_status: 'current',
         document_number: '',
         issued_on: null,
@@ -106,6 +106,46 @@ describe('uploadContactDocument', () => {
     expect(mocks.getClient).not.toHaveBeenCalled()
   })
 
+  it('keeps original names and contents without putting accents in storage keys', async () => {
+    vi.spyOn(globalThis.crypto, 'randomUUID')
+      .mockReturnValueOnce('10000000-0000-4000-8000-000000000001')
+      .mockReturnValueOnce('10000000-0000-4000-8000-000000000002')
+    const first = new File(['primero'], 'Identificación.pdf', { type: 'application/pdf' })
+    const second = new File(['segundo'], 'Identificacion.pdf', { type: 'application/pdf' })
+    const contact = { firmId: 'firm-1', contactId: 'contact-1', name: '', type: 'other' } as const
+
+    await uploadContactDocument({ ...contact, file: first })
+    await uploadContactDocument({ ...contact, file: second })
+
+    expect(mocks.upload.mock.calls.map(([path, body]) => [path, body])).toEqual([
+      ['firm-1/contact-1/10000000-0000-4000-8000-000000000001/documento.pdf', first],
+      ['firm-1/contact-1/10000000-0000-4000-8000-000000000002/documento.pdf', second],
+    ])
+    expect(mocks.insert).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ name: first.name, original_name: first.name }),
+    )
+    expect(mocks.insert).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ name: second.name, original_name: second.name }),
+    )
+  })
+
+  it('shows a Spanish upload error without registering an attachment', async () => {
+    mocks.upload.mockResolvedValue({ error: new Error('Invalid key') })
+
+    await expect(
+      uploadContactDocument({
+        firmId: 'firm-1',
+        contactId: 'contact-1',
+        file: file(),
+        name: 'Documento',
+        type: 'other',
+      }),
+    ).rejects.toThrow('No se pudo subir «id.pdf».')
+    expect(mocks.insert).not.toHaveBeenCalled()
+  })
+
   it('removes the uploaded object when inserting metadata fails', async () => {
     mocks.insert.mockResolvedValue({ error: new Error('metadata failed') })
 
@@ -117,10 +157,10 @@ describe('uploadContactDocument', () => {
         name: 'Documento',
         type: 'other',
       }),
-    ).rejects.toThrow('metadata failed')
+    ).rejects.toThrow('No se pudo registrar «id.pdf» en el contacto.')
 
     expect(mocks.remove).toHaveBeenCalledWith([
-      'firm-1/contact-1/10000000-0000-4000-8000-000000000001/id.pdf',
+      'firm-1/contact-1/10000000-0000-4000-8000-000000000001/documento.pdf',
     ])
   })
 })
