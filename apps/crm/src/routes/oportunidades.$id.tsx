@@ -80,6 +80,7 @@ import { QuoteAcceptancePanel } from '@/features/crm/ui/quote-acceptance-panel'
 import { QuoteEditor } from '@/features/crm/ui/quote-editor'
 import { QuoteSendPanel } from '@/features/crm/ui/quote-send-panel'
 import { MatterEconomyPanel } from '@/features/facturacion/ui/matter-economy-panel'
+import { ContextCriticalNotes } from '@/features/notas/ui/critical-notes-banner'
 import { HITO_ONBOARDING_LABEL, hitoOnboarding, useOnboardingDelLead } from '@/features/onboarding'
 import { LeadOnboardingPanel } from '@/features/onboarding/ui/lead-onboarding-panel'
 import { useTareasPersistentes, type TareaPersistida } from '@/features/tareas'
@@ -291,6 +292,12 @@ function FichaOportunidadPage() {
   )
   return (
     <main className="space-y-5">
+      <ContextCriticalNotes
+        firmId={membership.data.firmId}
+        contactId={data.contactoId}
+        leadId={data.id}
+        caseId={onboarding.data?.expedienteId ?? null}
+      />
       <header className="space-y-4 pb-2">
         <div>
           <Link

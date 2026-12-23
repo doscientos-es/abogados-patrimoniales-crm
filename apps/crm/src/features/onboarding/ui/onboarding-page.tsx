@@ -66,6 +66,7 @@ import { leerProforma } from '@/features/crm/application/proforma'
 import { useExpedientesPersistentes } from '@/features/expedientes'
 import { METODOS_COBRO, METODO_COBRO_LABEL } from '@/features/facturacion/application/factura-ciclo'
 import { MatterEconomyPanel } from '@/features/facturacion/ui/matter-economy-panel'
+import { ContextCriticalNotes } from '@/features/notas/ui/critical-notes-banner'
 import {
   COLUMNA_ONBOARDING_LABEL,
   datosEntregaManual,
@@ -408,9 +409,17 @@ export function OnboardingPage({
         </p>
       ) : null}
       {seleccion ? (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
-          <div className="min-w-0">{renderDetalle(seleccion)}</div>
-          <MatterEconomyPanel firmId={firmId} scope="onboarding" id={seleccion.id} />
+        <div className="space-y-4">
+          <ContextCriticalNotes
+            firmId={firmId}
+            contactId={seleccion.contactoId}
+            leadId={seleccion.oportunidadId}
+            caseId={seleccion.expedienteId}
+          />
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+            <div className="min-w-0">{renderDetalle(seleccion)}</div>
+            <MatterEconomyPanel firmId={firmId} scope="onboarding" id={seleccion.id} />
+          </div>
         </div>
       ) : abrir && isLoading ? (
         <PendingPanel title="Cargando onboarding" description="Buscando el expediente de inicio…" />
