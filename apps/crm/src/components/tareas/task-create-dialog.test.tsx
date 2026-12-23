@@ -21,6 +21,28 @@ const renderDialog = (dialog: ReactElement) =>
   render(<QueryClientProvider client={new QueryClient()}>{dialog}</QueryClientProvider>)
 
 describe('TaskCreateDialog', () => {
+  it('permite pedir la marca de siguiente acción al crear una tarea vinculada', async () => {
+    const onCreate = vi.fn().mockResolvedValue({ esSiguienteAccion: true })
+    renderDialog(
+      <TaskCreateDialog
+        oportunidadId="lead-1"
+        members={members}
+        pending={false}
+        allowNextActionOnCreate
+        defaultTitle="Revisar escritura"
+        defaultDueDate="2026-12-30"
+        onCreate={onCreate}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Marcar como siguiente acción' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Crear tarea' }))
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ oportunidadId: 'lead-1', marcarSiguienteAccion: true }),
+      ),
+    )
+  })
   it('guarda una tarea sin ficha en el Inbox propio, incluso sin expedientes', async () => {
     const onCreate = vi.fn()
     const onPersonalCapture = vi.fn().mockResolvedValue(undefined)

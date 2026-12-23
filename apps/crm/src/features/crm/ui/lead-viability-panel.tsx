@@ -14,6 +14,7 @@ import {
   VIABILIDAD_OPCIONES,
   type ViabilidadInicial,
 } from '@/features/crm/application/initial-viability'
+import { nextLeadAction } from '@/features/crm/application/lead-next-action'
 import type { TareaPersistida } from '@/features/tareas'
 
 const selectClass = 'border-input bg-background h-9 rounded-md border px-3 text-sm'
@@ -58,11 +59,10 @@ export function LeadViabilityPanel({
   const [error, setError] = useState('')
   if (!state.managed || !state.choice) return null
 
+  const selectedNextAction = nextLeadAction(tasks)
   const currentNextAction =
-    state.choice === 'apto'
-      ? tasks.find(
-          (task) => task.esSiguienteAccion && task.venceEn && task.asignadoId && openTask(task),
-        )
+    state.choice === 'apto' && selectedNextAction?.venceEn && selectedNextAction.asignadoId
+      ? selectedNextAction
       : undefined
   const target =
     currentNextAction ?? tasks.find((task) => task.id === state.taskId && openTask(task))
@@ -128,7 +128,8 @@ export function LeadViabilityPanel({
         </p>
         {target && Number.isFinite(datedTarget) && !activeMeeting ? (
           <p className="text-sm">
-            Siguiente acción: {target.titulo} · vence {dayFormat.format(datedTarget)}.
+            {target.id === selectedNextAction?.id ? 'Siguiente acción' : 'Aviso de viabilidad'}:{' '}
+            {target.titulo} · vence {dayFormat.format(datedTarget)}.
           </p>
         ) : null}
         {tasksLoaded && missing ? (
