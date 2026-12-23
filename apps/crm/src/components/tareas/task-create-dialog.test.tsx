@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/features/auth', () => ({
   useAuthSession: () => ({
@@ -11,6 +11,8 @@ vi.mock('@/features/auth', () => ({
 }))
 
 import { TaskCreateDialog } from './task-create-dialog'
+
+afterEach(cleanup)
 
 const members = [
   { id: 'other', nombre: 'Otra persona' },
@@ -210,8 +212,9 @@ describe('TaskCreateDialog', () => {
         oportunidadId="lead-1"
         contextLabel="OP-1"
         members={[
-          { id: 'a', nombre: 'Ana' },
-          { id: 'b', nombre: 'Ana' },
+          { id: 'a', nombre: 'Ana', rol: 'lawyer' },
+          { id: 'b', nombre: 'Ana', rol: 'lawyer' },
+          { id: 'c', nombre: 'Administración', rol: 'paralegal' },
         ]}
         pending={false}
         onCreate={onCreate}
@@ -229,6 +232,7 @@ describe('TaskCreateDialog', () => {
     expect(screen.getByText('OP-1 · María')).toBeTruthy()
     expect(screen.queryByText(/Sólo el título es obligatorio/)).toBeNull()
     const [, lawyer] = screen.getAllByRole('radio', { name: 'Ana' })
+    expect(screen.queryByRole('radio', { name: 'Administración' })).toBeNull()
     if (!lawyer) throw new Error('No aparece el segundo abogado con el mismo nombre.')
     fireEvent.click(lawyer)
     fireEvent.change(screen.getByLabelText('Fecha de la cita *'), {
@@ -348,7 +352,7 @@ describe('TaskCreateDialog', () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Nueva tarea' }))
-    expect(screen.getByText('No hay miembros disponibles para atender la cita.')).toBeTruthy()
+    expect(screen.getByText('No hay abogados disponibles para atender la cita.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Crear primera cita' })).toHaveProperty(
       'disabled',
       true,

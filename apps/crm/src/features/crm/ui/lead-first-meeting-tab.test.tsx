@@ -109,7 +109,11 @@ const meeting = (reunion: Record<string, unknown> = {}) =>
     },
   }) as Record<string, unknown>
 
-function tabElement(members = [{ id: 'user-1', nombre: 'Ana Responsable' }]) {
+function tabElement(
+  members: ComponentProps<typeof LeadFirstMeetingTab>['members'] = [
+    { id: 'user-1', nombre: 'Ana Responsable', rol: 'lawyer' },
+  ],
+) {
   return (
     <LeadFirstMeetingTab
       opportunity={opportunity}
