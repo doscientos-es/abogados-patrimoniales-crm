@@ -343,6 +343,7 @@ function FichaOportunidadPage() {
           tasks={relatedTasks}
           tasksLoaded={tareas.isSuccess}
           canAct={viabilityActor}
+          members={miembros.data ?? []}
           contact={{ email: contacto.data?.email ?? '', phone: contacto.data?.telefono ?? '' }}
         />
       ) : null}

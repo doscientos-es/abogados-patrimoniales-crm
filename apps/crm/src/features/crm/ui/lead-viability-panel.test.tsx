@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { OportunidadPersistida } from '@/features/crm'
+import type { TareaPersistida } from '@/features/tareas'
 
 import { LeadViabilityPanel } from './lead-viability-panel'
 
@@ -10,7 +11,7 @@ vi.mock('@/features/crm', () => ({
   useAccionViabilidad: () => ({ isPending: false, mutateAsync: mocks.change }),
 }))
 
-function fixture(choice: 'apto' | 'pendiente' | 'no_apto', sent = false) {
+function fixture(choice: 'apto' | 'pendiente' | 'no_apto', sent = false, reviewed = false) {
   const opportunity: OportunidadPersistida = {
     id: 'lead-1',
     version: 3,
@@ -37,6 +38,12 @@ function fixture(choice: 'apto' | 'pendiente' | 'no_apto', sent = false) {
       viabilidadInicial: {
         flujo: 2,
         resultado: choice,
+        ...(reviewed
+          ? {
+              conflictoRevisadoEn: '2026-11-27T12:15:00Z',
+              conflictoRevisadoPor: 'lawyer-1',
+            }
+          : {}),
         ...(sent
           ? {
               comunicado_fecha: '2026-11-27T12:00:00Z',
@@ -50,7 +57,22 @@ function fixture(choice: 'apto' | 'pendiente' | 'no_apto', sent = false) {
     <LeadViabilityPanel
       opportunity={opportunity}
       firmId="firm-1"
-      tasks={[]}
+      tasks={
+        reviewed
+          ? [
+              {
+                tipo: 'Evento',
+                estado: 'Completada',
+                reunion: {
+                  specialType: 'meeting',
+                  meetingType: 'Primera cita',
+                  status: 'finished',
+                },
+              } as unknown as TareaPersistida,
+            ]
+          : []
+      }
+      members={[{ id: 'lawyer-1', nombre: 'Abogada de prueba' }]}
       tasksLoaded
       canAct
       contact={{ email: 'test@example.test', phone: '+34 612 345 678' }}
@@ -130,5 +152,12 @@ describe('Viability follow-up', () => {
         action: 'confirm_conflict_check',
       }),
     )
+  })
+
+  it('muestra quién revisó el conflicto y reconoce una primera cita realizada', () => {
+    render(fixture('apto', false, true))
+    expect(screen.getByText(/13:15.*Abogada de prueba/)).toBeTruthy()
+    expect(screen.getByText('Primera cita realizada.')).toBeTruthy()
+    expect(screen.queryByText(/APTO sin cita/)).toBeNull()
   })
 })

@@ -45,6 +45,7 @@ export function leerViabilidad(details: unknown) {
       choice === 'apto' || choice === 'pendiente' || choice === 'no_apto' ? choice : undefined,
     taskId: stringField(value['tareaId']),
     conflictAt: stringField(value['conflictoRevisadoEn']),
+    conflictBy: stringField(value['conflictoRevisadoPor']),
     noticeAt: stringField(value['comunicado_fecha']),
     noticeChannel: value['comunicado_via'] === 'whatsapp' ? 'WhatsApp' : 'Email',
     reason: stringField(value['motivo']),
