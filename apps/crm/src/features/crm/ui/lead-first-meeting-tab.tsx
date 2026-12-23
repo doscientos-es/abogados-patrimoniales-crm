@@ -2,7 +2,10 @@ import { Link } from '@tanstack/react-router'
 import { CalendarPlus } from 'lucide-react'
 import { useState } from 'react'
 
-import { TaskCreateDialog } from '@/components/tareas/task-create-dialog'
+import {
+  TaskCreateDialog,
+  type TaskCreateDialogProps,
+} from '@/components/tareas/task-create-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import type { OportunidadPersistida } from '@/features/crm'
@@ -27,7 +30,7 @@ export function LeadFirstMeetingTab({
 
 type AppointmentTabProps = {
   firmId: string
-  members: Array<{ id: string; nombre: string }>
+  members: TaskCreateDialogProps['members']
   contactId: string
   contactName?: string | undefined
   currentUserId: string
