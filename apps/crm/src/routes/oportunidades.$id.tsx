@@ -368,7 +368,7 @@ function FichaOportunidadPage() {
         />
       ) : null}
       {!data.archivadoEn &&
-      data.fase !== 'lost' &&
+      !['won', 'lost'].includes(data.fase) &&
       tareas.isSuccess &&
       !nextLeadAction(relatedTasks) ? (
         <NoNextActionWarning onDefine={() => setActiveTab('tasks')} />
