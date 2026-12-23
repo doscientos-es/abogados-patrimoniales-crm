@@ -26,7 +26,7 @@ import type {
 } from '@/features/tareas/application/task-types'
 import { findPotentialTaskDuplicates } from '@/features/tareas/application/task-visibility'
 import { cn } from '@/lib/utils'
-import { getSupabaseBrowserClient } from '@/shared/infrastructure/supabase'
+import { getSupabaseBrowserClient, type MemberRole } from '@/shared/infrastructure/supabase'
 
 export type TaskLabelOption = { id: string; nombre: string; color: string }
 type SpecialTask = 'none' | 'meeting' | 'communication'
@@ -66,7 +66,7 @@ export type TaskCreateDialogProps = {
   title?: string
   contextLabel?: string
   defaultAssigneeId?: string | null
-  members: Array<{ id: string; nombre: string }>
+  members: Array<{ id: string; nombre: string; rol?: MemberRole }>
   labels?: TaskLabelOption[]
   titleTemplates?: string[]
   titleAriaLabel?: string
@@ -160,6 +160,7 @@ export function TaskCreateDialog({
   const [labelIds, setLabelIds] = useState<string[]>([])
   const [titleValue, setTitleValue] = useState(defaultTitle)
   const firstMeeting = meetingPreset?.meetingType === 'Primera cita'
+  const firstMeetingLawyers = members.filter((member) => member.rol === 'lawyer')
   const selectContext = !expedienteId && !oportunidadId && Boolean(cases || leads || onboardings)
   const selectedOnboarding = linkedRecord.startsWith('onboarding:')
     ? onboardings?.find((item) => `onboarding:${item.id}` === linkedRecord)
@@ -259,7 +260,7 @@ export function TaskCreateDialog({
       return
     }
     const details = firstMeeting
-      ? firstMeetingDetails(data, members)
+      ? firstMeetingDetails(data, firstMeetingLawyers)
       : special === 'meeting'
         ? meetingDetails(data)
         : special === 'communication'
@@ -278,7 +279,7 @@ export function TaskCreateDialog({
       return
     }
     const issue = firstMeeting
-      ? firstMeetingCreationIssue(data, members)
+      ? firstMeetingCreationIssue(data, firstMeetingLawyers)
       : details?.specialType === 'meeting'
         ? specialMeetingCreationIssue(details)
         : null
@@ -420,7 +421,7 @@ export function TaskCreateDialog({
               <FirstMeetingFields
                 preset={meetingPreset}
                 contextLabel={contextLabel}
-                members={members}
+                members={firstMeetingLawyers}
               />
             ) : special === 'meeting' ? (
               <>
@@ -616,7 +617,10 @@ export function TaskCreateDialog({
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={pending || (firstMeeting && !members.length)}>
+              <Button
+                type="submit"
+                disabled={pending || (firstMeeting && !firstMeetingLawyers.length)}
+              >
                 {pending
                   ? 'Creando…'
                   : firstMeeting
@@ -1219,7 +1223,7 @@ function FirstMeetingFields({
           ))}
           {!members.length ? (
             <p className="text-muted-foreground text-sm sm:col-span-2">
-              No hay miembros disponibles para atender la cita.
+              No hay abogados disponibles para atender la cita.
             </p>
           ) : null}
         </div>

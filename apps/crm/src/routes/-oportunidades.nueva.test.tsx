@@ -65,7 +65,10 @@ vi.mock('@/features/crm', () => ({
   useCrearOportunidad: () => ({ isPending: false, mutateAsync: mocks.createOpportunity }),
   useLeadRoles: () => ({ data: [] }),
   useMiembrosDespacho: () => ({
-    data: [{ id: 'lawyer-jon', nombre: 'Jon' }],
+    data: [
+      { id: 'lawyer-jon', nombre: 'Jon' },
+      { id: 'user-1', nombre: 'Usuario actual' },
+    ],
     isError: mocks.membersError,
   }),
 }))
@@ -214,6 +217,8 @@ describe('NuevaOportunidadPage', () => {
   it('guarda el responsable elegido y por defecto usa el usuario activo', async () => {
     mocks.createOpportunity.mockResolvedValue({ id: 'opportunity-1', referencia: 'LD-1' })
     const { container, unmount } = render(<NuevaOportunidadPage />)
+    expect(screen.getByRole('option', { name: 'Tú (usuario actual)' })).toBeTruthy()
+    expect(screen.queryByRole('option', { name: 'Usuario actual' })).toBeNull()
     fireEvent.change(screen.getByLabelText('Título del Lead'), { target: { value: 'Consulta' } })
     fireEvent.change(screen.getByLabelText('Responsable del Lead'), {
       target: { value: 'lawyer-jon' },

@@ -340,11 +340,13 @@ export function NuevaOportunidadPage() {
                   disabled={members.isPending || members.isError}
                 >
                   <option value="">Tú (usuario actual)</option>
-                  {(members.data ?? []).map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {member.nombre}
-                    </option>
-                  ))}
+                  {(members.data ?? [])
+                    .filter((member) => member.id !== session.user.id)
+                    .map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.nombre}
+                      </option>
+                    ))}
                 </select>
                 <p className="text-muted-foreground text-xs">
                   {members.isError
