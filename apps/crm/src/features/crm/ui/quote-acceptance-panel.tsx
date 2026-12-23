@@ -1,10 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import { ClipboardCheck, Copy, Link2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
@@ -76,12 +75,16 @@ export function QuoteAcceptancePanel({
   cliente,
   canEdit,
   onIrPresupuesto,
+  onContinuarOnboarding,
+  soloProforma = false,
 }: {
   firmId: string
   opportunity: OportunidadPersistida
   cliente: Cliente
   canEdit: boolean
   onIrPresupuesto: () => void
+  onContinuarOnboarding?: () => void
+  soloProforma?: boolean
 }) {
   const queryClient = useQueryClient()
   const session = useAuthSession()
@@ -395,6 +398,37 @@ export function QuoteAcceptancePanel({
       () => toast.error('No se pudo copiar.'),
     )
 
+  if (soloProforma)
+    return acceptanceDescription ? (
+      <ProformaCard
+        proforma={proforma}
+        createInitial={() =>
+          nuevaProforma({
+            presupuestoReferencia:
+              text(quote['referencia']) || sent?.referencia || opportunity.referencia,
+            version: sentVersion,
+            presBaseCents: proformaBaseCents,
+            presTotalCents: proformaTotalCents,
+            hoy: today(),
+            por: userId,
+          })
+        }
+        baseCents={proformaBaseCents}
+        totalCents={proformaTotalCents}
+        quoteSentOn={sent?.envio?.fecha ?? text(quote['fechaEnvio'])}
+        client={snapshot?.instantanea?.cliente ?? cliente}
+        matter={snapshot?.asunto ?? opportunity.titulo}
+        issuer={snapshot?.instantanea?.datosDespacho}
+        canEdit={canEdit && opportunity.fase === 'won'}
+        busy={save.isPending || registerProformaSent.isPending || onboardingQuery.isPending}
+        onSave={saveProforma}
+      />
+    ) : (
+      <p className="text-muted-foreground text-sm">
+        Registra la aceptación del presupuesto antes de preparar la proforma.
+      </p>
+    )
+
   return (
     <div className="space-y-4" data-testid="acceptance-panel">
       <Card>
@@ -506,32 +540,6 @@ export function QuoteAcceptancePanel({
           cliente={snapshot?.instantanea?.cliente.nombre ?? cliente.nombre}
           referencia={text(quote['referencia']) || sent?.referencia || opportunity.referencia}
           canEdit={canEdit}
-        />
-      ) : null}
-
-      {acceptanceDescription ? (
-        <ProformaCard
-          proforma={proforma}
-          createInitial={() =>
-            nuevaProforma({
-              presupuestoReferencia:
-                text(quote['referencia']) || sent?.referencia || opportunity.referencia,
-              version: sentVersion,
-              presBaseCents: proformaBaseCents,
-              presTotalCents: proformaTotalCents,
-              hoy: today(),
-              por: userId,
-            })
-          }
-          baseCents={proformaBaseCents}
-          totalCents={proformaTotalCents}
-          quoteSentOn={sent?.envio?.fecha ?? text(quote['fechaEnvio'])}
-          client={snapshot?.instantanea?.cliente ?? cliente}
-          matter={snapshot?.asunto ?? opportunity.titulo}
-          issuer={snapshot?.instantanea?.datosDespacho}
-          canEdit={canEdit && opportunity.fase === 'won'}
-          busy={save.isPending || registerProformaSent.isPending || onboardingQuery.isPending}
-          onSave={saveProforma}
         />
       ) : null}
 
@@ -654,35 +662,11 @@ export function QuoteAcceptancePanel({
             <CardTitle className="text-base">Inicio del asunto</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
-            {onboarding ? (
-              <p>
-                Onboarding <strong>{onboarding.referencia}</strong> ya está vinculado.{' '}
-                <Link
-                  to="/onboarding"
-                  search={{ abrir: onboarding.id }}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                >
-                  <ClipboardCheck className="h-4 w-4" /> Abrir onboarding
-                </Link>
-              </p>
-            ) : canEdit ? (
-              <>
-                <p className="text-muted-foreground">
-                  El onboarding se crea con la proforma pendiente; la aceptación online puede
-                  haberlo iniciado automáticamente.
-                </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={createOnboarding.isPending}
-                  onClick={() => void startOnboarding()}
-                >
-                  <ClipboardCheck className="h-4 w-4" /> Iniciar onboarding
-                </Button>
-              </>
-            ) : (
-              <p className="text-muted-foreground">Onboarding aún no iniciado.</p>
-            )}
+            {onContinuarOnboarding ? (
+              <Button size="sm" variant="outline" onClick={onContinuarOnboarding}>
+                <ClipboardCheck className="h-4 w-4" /> Continuar en Onboarding
+              </Button>
+            ) : null}
             <p className="text-muted-foreground text-xs">
               La hoja de encargo y el pago se gestionan en onboarding; no se confirma ningún cobro
               desde aquí.

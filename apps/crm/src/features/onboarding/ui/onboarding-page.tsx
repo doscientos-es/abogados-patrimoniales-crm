@@ -72,6 +72,7 @@ import {
   estadoBienvenida,
   resumenOnboarding,
   HITO_ONBOARDING_LABEL,
+  HITOS_TABLERO,
   hitoOnboarding,
   MODALIDAD_LABEL,
   PROXIMO_PASO,
@@ -171,7 +172,13 @@ const onboardingEventLabel = (type: string, payload: Json) => {
   return `${labels[type] ?? type}${typeof summary === 'string' && summary ? `: ${summary}` : ''}`
 }
 
-export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
+export function OnboardingPage({
+  abrir,
+  leadActions,
+}: {
+  abrir?: string | undefined
+  leadActions?: { proforma: ReactNode; manual: ReactNode }
+}) {
   const session = useAuthSession()
   const membership = useActiveMembership(session.user?.id)
   const firmId = membership.data?.firmId
@@ -288,6 +295,17 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
     traspaso.isPending ||
     entregarManual.isPending ||
     abrirExpediente.isPending
+
+  if (leadActions) {
+    if (seleccion) return renderDetalle(seleccion)
+    if (onboardings.isError)
+      return <p role="alert">No se pudo cargar el onboarding de este lead.</p>
+    return isLoading ? (
+      <PendingPanel title="Cargando onboarding" description="Consultando los pasos…" />
+    ) : (
+      <p role="status">No se encontró el onboarding de este lead.</p>
+    )
+  }
 
   return (
     <main className="min-w-0 xl:flex xl:min-h-full xl:flex-col">
@@ -434,6 +452,7 @@ export function OnboardingPage({ abrir }: { abrir?: string | undefined }) {
         importeProformaCents={proforma?.estado === 'enviada' ? proforma.totalCents : null}
         proximaReferencia={proximaReferencia}
         pending={isPending}
+        leadActions={leadActions}
         manualState={manualState}
         manual={manual.data ?? null}
         onRetryManual={() => {
@@ -558,7 +577,9 @@ export function OnboardingCard({
   naturaleza = null,
   importeProformaCents = null,
   proximaReferencia = null,
+  leadActions,
 }: {
+  leadActions?: { proforma: ReactNode; manual: ReactNode } | undefined
   firmId?: string | undefined
   manualState?: 'loading' | 'error' | 'ready'
   manual?: ClientManualRow | null
@@ -632,9 +653,49 @@ export function OnboardingCard({
     manualState === 'ready' &&
     (!manual || recordedManual),
   )
+  const steps = {
+    proforma: 'Enviar proforma',
+    pago: 'Confirmar cobro',
+    traspaso: 'Traspaso y firma del RECIBÍ',
+    bienvenida: 'Enviar manual del cliente',
+    expediente: 'Abrir expediente',
+  }
   return (
     <Card className="fase-tarjeta bg-card overflow-hidden shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-      <CardContent className="space-y-3 p-3.5 lg:columns-2 lg:gap-8 lg:p-5 [&>*]:break-inside-avoid">
+      <CardContent
+        className={cn(
+          'space-y-3 p-3.5 lg:p-5 [&>*]:break-inside-avoid',
+          !leadActions && 'lg:columns-2 lg:gap-8',
+        )}
+      >
+        {leadActions ? (
+          <ol className="grid gap-2 sm:grid-cols-5" aria-label="Pasos del onboarding">
+            {HITOS_TABLERO.map((step) => {
+              const status = resumen.hitos[step]
+              return (
+                <li
+                  key={step}
+                  aria-current={status === 'actual' ? 'step' : undefined}
+                  className={cn(
+                    'rounded-md border p-2 text-sm',
+                    status === 'actual' && 'border-primary',
+                  )}
+                >
+                  <p className="font-medium">{steps[step]}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {status === 'actual'
+                      ? 'En curso'
+                      : status === 'realizado'
+                        ? 'Completado'
+                        : status === 'no_aplica'
+                          ? 'Sin manual publicado'
+                          : 'Pendiente'}
+                  </p>
+                </li>
+              )
+            })}
+          </ol>
+        ) : null}
         <div className="flex items-center justify-between gap-2">
           <span className="fase-texto text-[10px] font-semibold tracking-wider uppercase">
             {item.referencia}
@@ -715,7 +776,9 @@ export function OnboardingCard({
             ))}
           </div>
         ) : null}
-        {proformaPendiente && item.oportunidadId ? (
+        {leadActions && resumen.hitos.proforma === 'actual' ? (
+          leadActions.proforma
+        ) : proformaPendiente && item.oportunidadId && !leadActions ? (
           <Link
             to="/oportunidades/$id"
             params={{ id: item.oportunidadId }}
@@ -724,7 +787,9 @@ export function OnboardingCard({
           >
             Ir a la proforma del Lead
           </Link>
-        ) : item.fase === 'proforma' && !item.pagoConfirmado ? (
+        ) : item.fase === 'proforma' &&
+          !item.pagoConfirmado &&
+          (!leadActions || resumen.hitos.pago === 'actual') ? (
           <PaymentDialog
             pending={pending}
             importeProformaCents={importeProformaCents}
@@ -824,7 +889,13 @@ export function OnboardingCard({
             ) : null}
           </section>
         ) : null}
-        {!item.expedienteId && item.recibiFirmadoEn ? (
+        {leadActions &&
+        ['actual', 'realizado'].includes(resumen.hitos.bienvenida) &&
+        manualState === 'ready' ? (
+          leadActions.manual
+        ) : !item.expedienteId &&
+          item.recibiFirmadoEn &&
+          (!leadActions || manualState !== 'ready') ? (
           <section aria-label="Manual del cliente" className="space-y-2 border-t pt-2">
             {manualState === 'loading' ? (
               <output className="block text-sm">Comprobando manual…</output>
@@ -886,61 +957,63 @@ export function OnboardingCard({
             miembros={lawyerNames}
           />
         ) : null}
-        <div
-          className="border-border/70 flex items-center justify-between gap-2 border-t pt-2"
-          aria-label="Acciones rápidas"
-        >
-          <div className="flex items-center gap-1">
-            {item.oportunidadId ? (
-              <TooltipProvider delayDuration={200}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Link
-                      to="/oportunidades/$id"
-                      params={{ id: item.oportunidadId }}
-                      className={buttonVariants({
-                        variant: 'ghost',
-                        size: 'icon-sm',
-                        className: 'size-8',
-                      })}
-                      aria-label="Ver Lead"
-                    >
-                      <ExternalLink className="size-3.5" aria-hidden="true" />
-                    </Link>
-                  </TooltipTrigger>
-                  <TooltipContent>Ver Lead</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            ) : null}
-            {!item.expedienteId && !item.pagoConfirmado && item.fase === 'proforma' ? (
-              <OpenCaseDialog
+        {!leadActions ? (
+          <div
+            className="border-border/70 flex items-center justify-between gap-2 border-t pt-2"
+            aria-label="Acciones rápidas"
+          >
+            <div className="flex items-center gap-1">
+              {item.oportunidadId ? (
+                <TooltipProvider delayDuration={200}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link
+                        to="/oportunidades/$id"
+                        params={{ id: item.oportunidadId }}
+                        className={buttonVariants({
+                          variant: 'ghost',
+                          size: 'icon-sm',
+                          className: 'size-8',
+                        })}
+                        aria-label="Ver Lead"
+                      >
+                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent>Ver Lead</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              ) : null}
+              {!item.expedienteId && !item.pagoConfirmado && item.fase === 'proforma' ? (
+                <OpenCaseDialog
+                  item={item}
+                  pending={pending}
+                  onOpen={onOpenCase}
+                  naturaleza={naturaleza}
+                  proximaReferencia={proximaReferencia}
+                  miembros={lawyerNames}
+                  sinProvision
+                />
+              ) : null}
+            </div>
+            <div className="border-border/70 flex items-center gap-1 border-l pl-2">
+              <CommunicationDialog
+                type="email_draft"
                 item={item}
                 pending={pending}
-                onOpen={onOpenCase}
-                naturaleza={naturaleza}
-                proximaReferencia={proximaReferencia}
-                miembros={lawyerNames}
-                sinProvision
+                onSave={onCommunication}
               />
-            ) : null}
+              <CommunicationDialog
+                type="phone_call"
+                item={item}
+                pending={pending}
+                onSave={onCommunication}
+              />
+              <TaskDialog type="Tarea" item={item} pending={pending} onSave={onTask} />
+              <TaskDialog type="Recordatorio" item={item} pending={pending} onSave={onTask} />
+            </div>
           </div>
-          <div className="border-border/70 flex items-center gap-1 border-l pl-2">
-            <CommunicationDialog
-              type="email_draft"
-              item={item}
-              pending={pending}
-              onSave={onCommunication}
-            />
-            <CommunicationDialog
-              type="phone_call"
-              item={item}
-              pending={pending}
-              onSave={onCommunication}
-            />
-            <TaskDialog type="Tarea" item={item} pending={pending} onSave={onTask} />
-            <TaskDialog type="Recordatorio" item={item} pending={pending} onSave={onTask} />
-          </div>
-        </div>
+        ) : null}
       </CardContent>
     </Card>
   )

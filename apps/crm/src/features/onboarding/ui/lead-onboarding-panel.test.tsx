@@ -44,6 +44,10 @@ vi.mock('@/features/onboarding', () => ({
   useEnviarManualCliente: mockUseEnviarManualCliente,
 }))
 
+vi.mock('./onboarding-page', () => ({
+  OnboardingPage: ({ leadActions }: { leadActions: { manual: ReactNode } }) => leadActions.manual,
+}))
+
 afterEach(cleanup)
 
 const baseOnboarding = {
@@ -87,6 +91,7 @@ function renderPanel(props: { onboarding?: Record<string, unknown>; manual?: unk
       opportunity={{ id: 'lead-1', fase: 'won', archivadoEn: null }}
       contactEmail="cliente@test.invalid"
       contactName="Cliente de pruebas"
+      proformaAction={null}
     />,
   )
 }
@@ -159,6 +164,7 @@ describe('LeadOnboardingPanel · Manual del cliente', () => {
         opportunity={{ id: 'lead-1', fase: 'won', archivadoEn: null }}
         contactEmail="cliente@test.invalid"
         contactName="Cliente de pruebas"
+        proformaAction={null}
       />,
     )
     expect(screen.queryByRole('button', { name: /Enviar manual de cliente/i })).toBeNull()

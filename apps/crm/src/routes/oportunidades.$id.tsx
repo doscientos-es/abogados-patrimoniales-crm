@@ -73,6 +73,7 @@ import { QuoteAcceptancePanel } from '@/features/crm/ui/quote-acceptance-panel'
 import { QuoteEditor } from '@/features/crm/ui/quote-editor'
 import { QuoteSendPanel } from '@/features/crm/ui/quote-send-panel'
 import { MatterEconomyPanel } from '@/features/facturacion/ui/matter-economy-panel'
+import { HITO_ONBOARDING_LABEL, hitoOnboarding, useOnboardingDelLead } from '@/features/onboarding'
 import { LeadOnboardingPanel } from '@/features/onboarding/ui/lead-onboarding-panel'
 import { useTareasPersistentes, type TareaPersistida } from '@/features/tareas'
 import type { OpportunityStage } from '@/shared/infrastructure/supabase'
@@ -172,6 +173,7 @@ function FichaOportunidadPage() {
   const practiceAreas = usePracticeAreas(firmId)
   const oportunidad = useOportunidad(firmId, id)
   const contacto = useContacto(firmId, oportunidad.data?.contactoId ?? '')
+  const onboarding = useOnboardingDelLead(firmId, oportunidad.data?.id ?? '')
   const miembros = useMiembrosDespacho(firmId)
   const tareas = useTareasPersistentes(firmId)
   const actualizar = useActualizarOportunidad(firmId)
@@ -284,7 +286,11 @@ function FichaOportunidadPage() {
               <Badge variant="outline" className="font-mono text-xs">
                 {data.referencia}
               </Badge>
-              <Badge className="text-xs">{OPPORTUNITY_STAGE_LABELS[data.fase]}</Badge>
+              <Badge className="text-xs">
+                {onboarding.data
+                  ? HITO_ONBOARDING_LABEL[hitoOnboarding(onboarding.data)]
+                  : OPPORTUNITY_STAGE_LABELS[data.fase]}
+              </Badge>
               <Badge variant="secondary" className="text-xs">
                 {subestadoVisible(data.fase, data.subestado, data.detalles)}
               </Badge>
@@ -292,6 +298,13 @@ function FichaOportunidadPage() {
             <p className="text-muted-foreground mt-1 max-w-3xl text-sm leading-relaxed break-words">
               {leadDescription(data)}
             </p>
+            {!data.archivadoEn &&
+            (data.fase === 'won' || onboarding.data) &&
+            activeTab !== 'onboarding' ? (
+              <Button type="button" className="mt-2" onClick={() => setActiveTab('onboarding')}>
+                Continuar en Onboarding
+              </Button>
+            ) : null}
           </div>
           <LeadHeroActions
             stage={data.fase}
@@ -454,6 +467,20 @@ function FichaOportunidadPage() {
             opportunity={data}
             contactEmail={contacto.data?.email ?? null}
             contactName={contacto.data ? contactName(contacto.data) : null}
+            proformaAction={
+              <QuoteAcceptancePanel
+                firmId={membership.data.firmId}
+                opportunity={data}
+                cliente={{
+                  nombre: contactName(contacto.data),
+                  email: contacto.data?.email ?? '',
+                  ...(contacto.data?.nif ? { nif: contacto.data.nif } : {}),
+                }}
+                canEdit={!data.archivadoEn}
+                onIrPresupuesto={() => setActiveTab('quote')}
+                soloProforma
+              />
+            }
           />
         ) : null}
         {isQuoteTab(activeTab) ? (
@@ -518,6 +545,7 @@ function FichaOportunidadPage() {
                     }}
                     canEdit={!data.archivadoEn}
                     onIrPresupuesto={() => setActiveTab('quote')}
+                    onContinuarOnboarding={() => setActiveTab('onboarding')}
                   />
                   {!data.archivadoEn ? (
                     <>
