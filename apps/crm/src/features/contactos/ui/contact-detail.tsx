@@ -188,6 +188,12 @@ export function ContactDetail({
       toast.error(warning.message)
       return
     }
+    const relationship = text(data, 'relationship') as RelacionDespacho
+    const source = text(data, 'source')
+    if (relationship === 'Lead' && !source && (contact.relacion !== 'Lead' || contact.origen)) {
+      toast.error('Indica el origen para guardar un contacto como Lead.')
+      return
+    }
     const changed: ContactoPersistido = {
       ...contact,
       nombre: text(data, 'name'),
@@ -211,8 +217,8 @@ export function ContactDetail({
       pais: text(data, 'country'),
       personaContacto: text(data, 'contactPerson'),
       cargoContacto: text(data, 'contactRole'),
-      origen: text(data, 'source'),
-      relacion: text(data, 'relationship') as RelacionDespacho,
+      origen: source,
+      relacion: relationship,
       recomendadoPor: data.has('recommendedBy')
         ? text(data, 'recommendedBy')
         : (contact.recomendadoPor ?? ''),

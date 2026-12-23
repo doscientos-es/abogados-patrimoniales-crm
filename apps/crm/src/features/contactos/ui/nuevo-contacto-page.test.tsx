@@ -74,6 +74,11 @@ vi.mock('./contact-ai-intake', () => ({
 
 import { NuevoContactoPage } from './nuevo-contacto-page'
 
+function submitContact(form: HTMLElement) {
+  const origin = screen.getByLabelText(/^Origen del contacto/) as HTMLSelectElement
+  if (!origin.value) fireEvent.change(origin, { target: { value: 'Página web' } })
+  fireEvent.submit(form)
+}
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
@@ -104,11 +109,11 @@ describe('detección de contactos duplicados al dar de alta', () => {
     expect(duplicateLink.getAttribute('target')).toBe('_blank')
     expect(duplicateLink.getAttribute('rel')).toBe('noopener noreferrer')
     const form = screen.getByRole('form', { name: 'Formulario de nuevo contacto' })
-    fireEvent.submit(form)
+    submitContact(form)
     await waitFor(() => expect(mocks.refetch).toHaveBeenCalled())
     expect(mocks.create).not.toHaveBeenCalled()
     fireEvent.click(screen.getByLabelText(/He revisado las coincidencias/))
-    fireEvent.submit(form)
+    submitContact(form)
     await waitFor(() =>
       expect(mocks.navigate).toHaveBeenCalledWith({
         to: '/contactos/$id',
@@ -137,7 +142,7 @@ describe('detección de contactos duplicados al dar de alta', () => {
     expect(screen.getByRole('link', { name: existing.name }).getAttribute('href')).toBe(
       '/contactos/existing',
     )
-    fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
+    submitContact(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
 
     await waitFor(() => expect(mocks.refetch).toHaveBeenCalledOnce())
     expect(mocks.create).not.toHaveBeenCalled()
@@ -159,7 +164,7 @@ describe('documentos del alta', () => {
     mocks.create.mockResolvedValue({ id: 'new-contact', nombre: 'Ana' })
     render(<NuevoContactoPage onCreated={onCreated} />)
     fireEvent.input(screen.getByLabelText(/^Nombre/), { target: { value: 'Ana' } })
-    fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
+    submitContact(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
     await waitFor(() =>
       expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 'new-contact' })),
     )
@@ -176,7 +181,7 @@ describe('documentos del alta', () => {
       render(<NuevoContactoPage />)
       fireEvent.input(screen.getByLabelText(/^Nombre/), { target: { value: 'Ana' } })
       fireEvent.click(screen.getByRole('button', { name: 'Preparar documento' }))
-      fireEvent.submit(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
+      submitContact(screen.getByRole('form', { name: 'Formulario de nuevo contacto' }))
       await waitFor(() => expect(mocks.navigate).toHaveBeenCalled())
       expect(mocks.upload).toHaveBeenCalledWith(
         expect.objectContaining({
