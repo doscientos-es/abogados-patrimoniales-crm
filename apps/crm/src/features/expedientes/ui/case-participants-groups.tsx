@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dialog'
 import { useCrearContacto, type ContactoPersistido } from '@/features/contactos'
 import { nombreCompletoContacto } from '@/features/crm/application/contact-autocomplete'
+import { readDeceasedDetails } from '@/features/crm/application/lead-participant-tree'
 import type { MiembroDespacho } from '@/features/crm/application/opportunity-types'
 import { useParticipantRoles } from '@/features/expedientes'
 import type {
@@ -88,6 +89,7 @@ export function CaseParticipantsPanel({
   miembros,
   currentUserId,
   pending,
+  captureDeceasedDetails,
   onCreateParticipant,
   onUpdateParticipant,
   onRemoveParticipant,
@@ -102,6 +104,7 @@ export function CaseParticipantsPanel({
   miembros: MiembroDespacho[]
   currentUserId: string | null
   pending: boolean
+  captureDeceasedDetails?: boolean
   onCreateParticipant: (input: CrearParticipanteInput) => Promise<string>
   onUpdateParticipant: (input: ActualizarParticipanteInput) => Promise<unknown>
   onRemoveParticipant: (input: {
@@ -204,6 +207,7 @@ export function CaseParticipantsPanel({
         descripcion: values.descripcion,
         orden,
         titularId: titular?.id ?? null,
+        ...(values.datosCausante ? { datosCausante: values.datosCausante } : {}),
       })
       toast.success(
         titular
@@ -223,6 +227,7 @@ export function CaseParticipantsPanel({
       ref: values.ref,
       descripcion: values.descripcion,
       detallesActuales: target.virtual ? { orden: 0 } : (target.detalles ?? {}),
+      ...(values.datosCausante ? { datosCausante: values.datosCausante } : {}),
     })
     toast.success('Intervención actualizada.')
   }
@@ -308,22 +313,35 @@ export function CaseParticipantsPanel({
     </div>
   )
 
-  const line = (r: Row) => (
-    <div className="min-w-0">
-      <p className="truncate text-sm">
-        <span className="font-medium">{displayName(r)}</span>
-        {r.ref ? <span className="text-muted-foreground"> · Ref. {r.ref}</span> : null}
-        {r.contactoId === principalId && !r.titularId ? (
-          <Badge variant="secondary" className="ml-2 align-middle text-[10px]">
-            Contacto principal
-          </Badge>
+  const line = (r: Row) => {
+    const deceased = captureDeceasedDetails ? readDeceasedDetails(r.detalles) : undefined
+    return (
+      <div className="min-w-0">
+        <p className="truncate text-sm">
+          <span className="font-medium">{displayName(r)}</span>
+          {r.ref ? <span className="text-muted-foreground"> · Ref. {r.ref}</span> : null}
+          {r.contactoId === principalId && !r.titularId ? (
+            <Badge variant="secondary" className="ml-2 align-middle text-[10px]">
+              Contacto principal
+            </Badge>
+          ) : null}
+        </p>
+        {r.descripcion ? (
+          <p className="text-muted-foreground truncate text-xs">{r.descripcion}</p>
         ) : null}
-      </p>
-      {r.descripcion ? (
-        <p className="text-muted-foreground truncate text-xs">{r.descripcion}</p>
-      ) : null}
-    </div>
-  )
+        {deceased ? (
+          <p className="text-muted-foreground text-xs">
+            {[
+              deceased.fechaFallecimiento && `Fallecimiento: ${deceased.fechaFallecimiento}`,
+              deceased.vecindadCivil && `Vecindad civil: ${deceased.vecindadCivil}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        ) : null}
+      </div>
+    )
+  }
 
   const dialogInitial =
     dialog?.mode === 'edit' || dialog?.mode === 'edit-contact'
@@ -332,6 +350,7 @@ export function CaseParticipantsPanel({
           contactoId: dialog.row.contactoId,
           miembroId: dialog.row.miembroId ?? null,
           ref: dialog.row.ref ?? '',
+          datosCausante: readDeceasedDetails(dialog.row.detalles),
           descripcion: dialog.row.descripcion ?? '',
         }
       : null
@@ -429,6 +448,7 @@ export function CaseParticipantsPanel({
         contactos={contactos}
         miembros={miembros}
         roles={roles.data ?? PARTICIPANT_TYPES}
+        captureDeceasedDetails={captureDeceasedDetails}
         excludedContactIds={linkedIds}
         pending={busy || createContact.isPending || roles.isPending || roles.isError}
         onSubmit={save}

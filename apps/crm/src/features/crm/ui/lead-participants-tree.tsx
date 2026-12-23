@@ -66,6 +66,7 @@ export function LeadParticipantsTree({
         miembros={members.data ?? []}
         currentUserId={currentUserId}
         pending={pending}
+        captureDeceasedDetails
         onCreateParticipant={async (input) => {
           const id = crypto.randomUUID()
           await write((details) =>

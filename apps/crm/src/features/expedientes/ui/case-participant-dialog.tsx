@@ -22,6 +22,7 @@ import {
 import { findContactPhoneDuplicates } from '@/features/contactos/application/contact-phone-duplicates'
 import { nombreCompletoContacto } from '@/features/crm/application/contact-autocomplete'
 import type { MiembroDespacho } from '@/features/crm/application/opportunity-types'
+import type { DatosCausante } from '@/features/expedientes/application/case-types'
 import {
   INTERNAL_CONTACT_ROLE,
   PARTICIPANT_TYPES,
@@ -46,6 +47,7 @@ export type InterventionValues = {
   miembro: MiembroDespacho | null
   ref: string
   descripcion: string
+  datosCausante?: DatosCausante
   /** Solo en modo árbol por bandos. */
   lado?: ParticipantSide
   claveTipo?: string | null
@@ -61,6 +63,7 @@ export type InterventionInitial = {
   miembroId: string | null
   ref: string
   descripcion: string
+  datosCausante?: DatosCausante | undefined
   lado?: ParticipantSide | null | undefined
   padreId?: string | null | undefined
   remitidoAId?: string | null | undefined
@@ -114,6 +117,7 @@ export function CaseParticipantDialog({
   excludedContactIds,
   pending,
   tree,
+  captureDeceasedDetails = false,
   onSubmit,
   onCreateContact,
 }: {
@@ -129,6 +133,7 @@ export function CaseParticipantDialog({
   excludedContactIds?: string[]
   pending: boolean
   tree?: TreeDialogConfig | undefined
+  captureDeceasedDetails?: boolean | undefined
   onSubmit: (values: InterventionValues) => Promise<unknown>
   onCreateContact: (input: NuevoContactoInput) => Promise<ContactoPersistido>
 }) {
@@ -144,6 +149,8 @@ export function CaseParticipantDialog({
   const [nuevo, setNuevo] = useState(emptyPerson)
   const [ref, setRef] = useState('')
   const [description, setDescription] = useState('')
+  const [deathDate, setDeathDate] = useState('')
+  const [civilNeighbourhood, setCivilNeighbourhood] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmedPhones, setConfirmedPhones] = useState<string[]>([])
   const phoneCandidates = useContactPhoneCandidates(open && creating ? firmId : undefined)
@@ -186,6 +193,8 @@ export function CaseParticipantDialog({
     setMiembroId(initial?.miembroId ?? '')
     setRef(initial?.ref ?? '')
     setDescription(initial?.descripcion ?? '')
+    setDeathDate(initial?.datosCausante?.fechaFallecimiento ?? '')
+    setCivilNeighbourhood(initial?.datosCausante?.vecindadCivil ?? '')
     setQuery('')
     setCreating(false)
     setNuevo(emptyPerson)
@@ -194,8 +203,15 @@ export function CaseParticipantDialog({
   }, [open])
 
   const isResponsable = !subordinate && tipo.toLocaleLowerCase('es') === 'responsable'
+  const isDeceased =
+    captureDeceasedDetails && !subordinate && tipo.toLocaleLowerCase('es') === 'causante'
   const options = Array.from(
-    new Set([...(subordinate ? [INTERNAL_CONTACT_ROLE] : []), ...(tree ? treeTypes : roles), tipo]),
+    new Set([
+      ...(subordinate ? [INTERNAL_CONTACT_ROLE] : []),
+      ...(tree ? treeTypes : roles),
+      ...(captureDeceasedDetails && !subordinate ? ['Causante'] : []),
+      tipo,
+    ]),
   )
   const usesShared = Boolean(tree && sharedId && hangsFromParty)
 
@@ -302,6 +318,14 @@ export function CaseParticipantDialog({
           ref,
           descripcion: description,
           ...treeValues(),
+          ...(isDeceased
+            ? {
+                datosCausante: {
+                  fechaFallecimiento: deathDate,
+                  vecindadCivil: civilNeighbourhood.trim(),
+                },
+              }
+            : {}),
         })
       }
       onOpenChange(false)
@@ -679,6 +703,28 @@ export function CaseParticipantDialog({
             </div>
           )}
 
+          {isDeceased ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="p-death-date">Fecha de fallecimiento</Label>
+                <Input
+                  id="p-death-date"
+                  type="date"
+                  value={deathDate}
+                  onChange={(e) => setDeathDate(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="p-civil-neighbourhood">Vecindad civil</Label>
+                <Input
+                  id="p-civil-neighbourhood"
+                  maxLength={160}
+                  value={civilNeighbourhood}
+                  onChange={(e) => setCivilNeighbourhood(e.target.value)}
+                />
+              </div>
+            </div>
+          ) : null}
           <div className="grid gap-1.5">
             <Label htmlFor="p-ref">Ref.</Label>
             <Input

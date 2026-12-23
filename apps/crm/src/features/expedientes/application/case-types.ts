@@ -162,6 +162,8 @@ export type ActualizarVisibilidadActuacionInput = {
   visibleCliente: boolean
 }
 
+export type DatosCausante = { fechaFallecimiento: string; vecindadCivil: string }
+
 export type CrearParticipanteInput = {
   expedienteId: string
   contactoId: string | null
@@ -173,6 +175,7 @@ export type CrearParticipanteInput = {
   orden?: number
   titularId?: string | null
   miembroId?: string | null
+  datosCausante?: DatosCausante
 }
 
 /** Alta o edición atómica de un interviniente clasificado por bando (RPC en servidor). */
@@ -221,4 +224,5 @@ export type ActualizarParticipanteInput = {
   descripcion: string
   miembroId: string | null
   detallesActuales: Json
+  datosCausante?: DatosCausante
 }
