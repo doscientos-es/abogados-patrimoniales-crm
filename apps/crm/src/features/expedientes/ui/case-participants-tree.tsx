@@ -36,6 +36,7 @@ import {
 import {
   buildParticipantTree,
   findPrincipalRow,
+  additionalParticipantRoles,
   isLegacyDeceased,
   movability,
   partyOptions,
@@ -380,6 +381,8 @@ export function CaseParticipantsTree(props: CaseParticipantsTreeProps) {
     isPrincipal,
     actions,
     note: (r: Row) => {
+      const additional = additionalParticipantRoles(r.detalles)
+      if (additional.length) return `También consta como ${additional.join(', ')}`
       const original = r.remitidoAId ? rows.find((x) => x.id === r.remitidoAId) : undefined
       const party = original?.parteRepresentadaId
         ? rows.find((x) => x.id === original.parteRepresentadaId)

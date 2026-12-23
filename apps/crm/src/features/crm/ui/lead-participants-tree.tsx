@@ -14,6 +14,7 @@ import {
 } from '@/features/crm/application/lead-participant-tree'
 import type { OportunidadPersistida } from '@/features/crm/application/opportunity-types'
 import { useExpedientePersistente, useParticipantesPersistentes } from '@/features/expedientes'
+import { additionalParticipantRoles } from '@/features/expedientes/application/participant-tree'
 import { CaseParticipantsPanel } from '@/features/expedientes/ui/case-participants-groups'
 import type { Json } from '@/shared/infrastructure/supabase'
 
@@ -134,7 +135,9 @@ export function LinkedCaseParticipants({ firmId, caseId }: { firmId: string; cas
             {rows.map((row) => (
               <li key={row.id}>
                 {name(row.contactoId) || row.nombre}{' '}
-                <span className="text-muted-foreground">· {row.rol}</span>
+                <span className="text-muted-foreground">
+                  · {[row.rol, ...additionalParticipantRoles(row.detalles)].join(' · ')}
+                </span>
               </li>
             ))}
             {expediente.data.causanteId &&
