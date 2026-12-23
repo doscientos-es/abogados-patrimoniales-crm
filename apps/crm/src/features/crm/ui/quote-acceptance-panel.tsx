@@ -49,8 +49,9 @@ import { ProformaCard } from '@/features/crm/ui/proforma-card'
 import { documentoHtml, imprimir, type Cliente } from '@/features/crm/ui/quote-document'
 import { QuoteFollowupCard } from '@/features/crm/ui/quote-followup-card'
 import { useCrearOnboarding, useOnboardingDelLead } from '@/features/onboarding'
-import { useCompletarTarea, useTareaPorId } from '@/features/tareas'
+import { useCompletarTarea, useTareaPorId, type TareaPersistida } from '@/features/tareas'
 import { getSupabaseBrowserClient, type Json } from '@/shared/infrastructure/supabase'
+import { errorMessage } from '@/shared/lib/error-message'
 
 type LinkRow = {
   id: string
@@ -108,6 +109,10 @@ export function QuoteAcceptancePanel({
   const tracking = rec(details['seguimientoCliente'])
   const taskId = tareaSeguimientoVigente(opportunity.detalles)?.tareaId
   const followupTask = useTareaPorId(firmId, taskId)
+  const openFollowupTask =
+    followupTask.data && !['Completada', 'Cancelada'].includes(followupTask.data.estado)
+      ? followupTask.data
+      : null
   const [dialogOpen, setDialogOpen] = useState(false)
   const [documentOpen, setDocumentOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -200,6 +205,17 @@ export function QuoteAcceptancePanel({
     }
   }
 
+  const closeFollowupTask = async (task: TareaPersistida, resultado: string) => {
+    try {
+      await completeTask.mutateAsync({ task, resultado })
+      toast.success('Tarea de seguimiento completada.')
+    } catch (error) {
+      toast.error(
+        `La aceptación sigue registrada. ${errorMessage(error, 'No se pudo completar la tarea de seguimiento.')}`,
+      )
+    }
+  }
+
   const registerManualAcceptance = async (input: AcceptanceInput) => {
     if (busy || sentVersion === null) return
     setBusy(true)
@@ -244,18 +260,11 @@ export function QuoteAcceptancePanel({
       })
       setDialogOpen(false)
       toast.success('Aceptación registrada. El Lead ha pasado a Aceptado.')
-      const task = followupTask.data
-      if (task && !['Completada', 'Cancelada'].includes(task.estado)) {
-        try {
-          await completeTask.mutateAsync({
-            task,
-            resultado: `Presupuesto ${text(quote['referencia'])} v${sentVersion} aceptado por ${input.aceptante}.`,
-          })
-        } catch {
-          toast.error(
-            'La aceptación está guardada, pero no se pudo completar la tarea de seguimiento.',
-          )
-        }
+      if (openFollowupTask) {
+        await closeFollowupTask(
+          openFollowupTask,
+          `Presupuesto ${text(quote['referencia'])} v${sentVersion} aceptado por ${input.aceptante}.`,
+        )
       }
       const latestOnboarding = await onboardingQuery.refetch()
       if (!latestOnboarding.isError && !latestOnboarding.data) await startOnboarding(saved)
@@ -467,6 +476,25 @@ export function QuoteAcceptancePanel({
                 </dd>
               </div>
             </dl>
+          ) : null}
+          {canEdit &&
+          opportunity.fase === 'won' &&
+          acceptanceDescription &&
+          openFollowupTask &&
+          text(acceptance['version']) === String(sentVersion) ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={completeTask.isPending}
+              onClick={() =>
+                void closeFollowupTask(
+                  openFollowupTask,
+                  `Presupuesto ${text(quote['referencia']) || sent?.referencia || opportunity.referencia} v${sentVersion} aceptado.`,
+                )
+              }
+            >
+              Completar tarea de seguimiento
+            </Button>
           ) : null}
         </CardContent>
       </Card>
