@@ -2,7 +2,7 @@ packages:
   - 'apps/*'
 
 minimumReleaseAgeExclude:
-  - '@doscientos/ui@0.1.29'
+  - '@doscientos/ui@0.3.25'
 
 overrides:
   'tinypool@2.1.0': 2.1.2
