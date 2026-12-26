@@ -1,10 +1,10 @@
 import {
   Button,
-  Sheet as SheetPrimitive,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle as DoscientosSheetTitle,
+  Drawer as SheetPrimitive,
+  DrawerDescription as SheetDescription,
+  DrawerFooter as SheetFooter,
+  DrawerHeader as SheetHeader,
+  DrawerTitle as DoscientosSheetTitle,
 } from '@doscientos/ui'
 import * as React from 'react'
 
