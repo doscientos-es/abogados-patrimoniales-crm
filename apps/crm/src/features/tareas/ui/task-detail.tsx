@@ -106,6 +106,7 @@ import {
   historialEsperas,
   leerDetalleEspera,
 } from '@/features/tareas'
+import { visibleTaskDescription } from '@/features/tareas/application/task-description'
 import {
   findPotentialTaskDuplicates,
   isVisibleNextAction,
@@ -389,6 +390,7 @@ export function TaskDetail({
   const appointmentParent = parentTask && isAppointment(parentTask) ? parentTask : undefined
   const predecessors = (dependencies.data ?? []).filter((item) => item.successor_task_id === taskId)
   const successors = (dependencies.data ?? []).filter((item) => item.predecessor_task_id === taskId)
+  const description = visibleTaskDescription(task?.descripcion ?? '')
   const quoteReview = leerMarcador(task?.descripcion ?? '')
   const quoteSend = leerMarcadorEnvio(task?.descripcion)
 
@@ -961,12 +963,10 @@ export function TaskDetail({
           <DetailSection
             icon={FileText}
             title="Encargo"
-            empty={task.descripcion ? undefined : 'Sin descripción adicional.'}
+            empty={description ? undefined : 'Sin descripción adicional.'}
           >
-            {task.descripcion ? (
-              <p className="text-foreground text-sm leading-6 whitespace-pre-wrap">
-                {task.descripcion}
-              </p>
+            {description ? (
+              <p className="text-foreground text-sm leading-6 whitespace-pre-wrap">{description}</p>
             ) : null}
             {appointmentParent ? <AppointmentLink task={appointmentParent} /> : null}
             {task.origenSubtareaDeId ? (
