@@ -42,7 +42,7 @@ export function DialogContent({
   className,
   size = 'lg',
   ...props
-}: ComponentProps<typeof DoscientosDialogContent> & { size?: DialogSize }) {
+}: Omit<ComponentProps<typeof DoscientosDialogContent>, 'size'> & { size?: DialogSize }) {
   return (
     <DoscientosDialogContent
       {...props}
