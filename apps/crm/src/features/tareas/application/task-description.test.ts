@@ -25,4 +25,9 @@ describe('descripción de las tareas de presupuesto', () => {
     expect(visibleTaskDescription(description)).toBe(description)
     expect(restoreTaskDescriptionMarkers(description, '')).toBe('')
   })
+
+  it('tolera tareas sin descripción', () => {
+    expect(visibleTaskDescription(undefined)).toBe('')
+    expect(visibleTaskDescription(null)).toBe('')
+  })
 })
