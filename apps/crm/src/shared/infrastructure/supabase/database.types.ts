@@ -182,6 +182,10 @@ export type Database = {
         Args: { target_execution_id: string; target_expected_version: number }
         Returns: ExecutionRow
       }
+      crm_attach_contact_bank_mandate: {
+        Args: { target_account_id: string; target_document_id: string }
+        Returns: string
+      }
       crm_replace_contact_bank_account: {
         Args: { target_firm_id: string; target_contact_id: string; bank_data: Json }
         Returns: ContactBankAccountRow
@@ -1331,6 +1335,7 @@ export type ContactBankAccountRow = {
   bic: string
   sepa_mandate: boolean
   sepa_signed_on: string | null
+  mandate_document_id: string | null
   mandate_status: 'current' | 'pending' | 'revoked' | 'not_applicable'
   observations: string
   valid_from: string

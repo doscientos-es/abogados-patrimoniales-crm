@@ -897,7 +897,12 @@ export function ContactDetail({
       ) : null}
       {activeTab === 'banking' ? (
         <section id="contact-panel-banking" role="tabpanel" aria-labelledby="contact-tab-banking">
-          <ContactBankingTab firmId={firmId} contactId={contact.id} role={membership.data?.role} />
+          <ContactBankingTab
+            firmId={firmId}
+            contactId={contact.id}
+            role={membership.data?.role}
+            contactHolder={{ name: displayName(contact), taxId: contact.nif }}
+          />
         </section>
       ) : null}
       {activeTab === 'profile' ? (

@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
   accounts: vi.fn(),
+  documents: vi.fn(),
+  attachMandate: vi.fn(),
 }))
 
 vi.mock('sonner', () => ({
@@ -13,6 +15,8 @@ vi.mock('sonner', () => ({
 }))
 
 vi.mock('@/features/contactos', () => ({
+  useAttachContactBankMandate: () => ({ mutateAsync: mocks.attachMandate, isPending: false }),
+  useContactMandateDocuments: () => ({ data: mocks.documents(), refetch: vi.fn() }),
   useContactBankAccounts: () => ({ data: mocks.accounts(), isPending: false, isError: false }),
   useReplaceContactBankAccount: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
 }))
@@ -28,14 +32,67 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.mutateAsync.mockResolvedValue(undefined)
   mocks.accounts.mockReturnValue([])
+  mocks.documents.mockReturnValue([])
+  mocks.attachMandate.mockResolvedValue('mandate-1')
 })
 
 function renderBankingTab() {
   const memberRole = 'lawyer' as const
-  render(<ContactBankingTab firmId="firm-1" contactId="contact-1" role={memberRole} />)
+  render(
+    <ContactBankingTab
+      firmId="firm-1"
+      contactId="contact-1"
+      role={memberRole}
+      contactHolder={{ name: 'Contacto de prueba', taxId: '12345678Z' }}
+    />,
+  )
 }
 
 describe('ContactBankingTab', () => {
+  it('links an existing PDF to the bank account', async () => {
+    mocks.accounts.mockReturnValue([
+      {
+        id: 'account-1',
+        holder: 'Contacto',
+        tax_id: '',
+        iban: 'ES1234567890123456',
+        bank_name: '',
+        bic: '',
+        valid_from: '2026-01-02',
+        valid_until: null,
+        created_at: '2026-01-02T00:00:00Z',
+        mandate_status: 'current',
+        sepa_mandate: true,
+        mandate_document_id: null,
+      },
+    ])
+    mocks.documents.mockReturnValue([
+      { id: 'mandate-1', name: 'PDF firmado', original_name: 'mandato.pdf' },
+    ])
+    renderBankingTab()
+    fireEvent.change(screen.getByLabelText('Cuenta vigente · PDF de archivos del contacto'), {
+      target: { value: 'mandate-1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Vincular mandato' }))
+    await waitFor(() =>
+      expect(mocks.attachMandate).toHaveBeenCalledWith({
+        accountId: 'account-1',
+        documentId: 'mandate-1',
+      }),
+    )
+  })
+
+  it('lets the operator copy the contact data and clears the copied NIF when switching holder', () => {
+    renderBankingTab()
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevos datos bancarios' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Usar nombre y NIF del contacto' }))
+    expect((screen.getByLabelText('NIF del titular') as HTMLInputElement).value).toBe('12345678Z')
+    fireEvent.change(screen.getByLabelText('Titular'), { target: { value: 'Titular distinto' } })
+    expect((screen.getByLabelText('NIF del titular') as HTMLInputElement).value).toBe('')
+    fireEvent.change(screen.getByLabelText('NIF del titular'), { target: { value: '22222222J' } })
+    expect((screen.getByLabelText('NIF del titular') as HTMLInputElement).value).toBe('22222222J')
+  })
+
   it('keeps the bank account form hidden until the CTA opens its dialog', () => {
     renderBankingTab()
 
