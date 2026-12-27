@@ -125,7 +125,7 @@ export function MeetingCalendarPanel({
         ) : (
           <p className="text-muted-foreground text-sm">
             {selected
-              ? 'Sin compromisos ese día: hueco disponible.'
+              ? 'Sin citas visibles en LEX para este día.'
               : 'Elige un día en el calendario.'}
           </p>
         )}

@@ -55,6 +55,7 @@ import {
 import {
   canHoldAppointment,
   estadoAsistente,
+  isAppointment,
   isFirstMeeting,
   pickFirstMeeting,
 } from '@/features/crm/application/first-meeting-cycle'
@@ -84,6 +85,7 @@ import { ContextCriticalNotes } from '@/features/notas/ui/critical-notes-banner'
 import { HITO_ONBOARDING_LABEL, hitoOnboarding, useOnboardingDelLead } from '@/features/onboarding'
 import { LeadOnboardingPanel } from '@/features/onboarding/ui/lead-onboarding-panel'
 import { useTareasPersistentes, type TareaPersistida } from '@/features/tareas'
+import { TaskDetailDialog } from '@/features/tareas/ui/task-detail-dialog'
 import type { OpportunityStage } from '@/shared/infrastructure/supabase'
 
 export type LeadDetailTab =
@@ -774,7 +776,11 @@ export function LeadSummary({
 }) {
   const nextAction = nextLeadAction(tasks)
   const firstMeeting = firstMeetingStatus(tasks)
-
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
+  const waiting = nextAction?.estado === 'En espera'
+  const actionDate = waiting ? nextAction.revisarEn : nextAction?.venceEn
+  const canBook =
+    nextAction && isAppointment(nextAction) && estadoAsistente(nextAction.reunion) === 'pendiente'
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2">
@@ -798,30 +804,42 @@ export function LeadSummary({
           {tasksLoading ? (
             <p className="text-muted-foreground text-sm">Cargando tareas vinculadas…</p>
           ) : nextAction ? (
-            <div>
-              <p className="text-sm font-medium">{nextAction.titulo}</p>
-              <p className="text-muted-foreground mt-1 text-xs">
-                {nextAction.venceEn
-                  ? `Prevista: ${nextAction.tipo === 'Evento' ? formatDateTime(nextAction.venceEn) : formatDate(nextAction.venceEn)}`
-                  : 'Sin fecha'}
-              </p>
-            </div>
+            <>
+              <div>
+                <p className="text-sm font-medium">{nextAction.titulo}</p>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  {waiting
+                    ? actionDate
+                      ? `En espera hasta el ${formatDate(actionDate)}`
+                      : 'En espera'
+                    : actionDate
+                      ? `Prevista el ${nextAction.tipo === 'Evento' ? formatDateTime(actionDate) : formatDate(actionDate)}`
+                      : 'Sin fecha'}
+                </p>
+              </div>
+              <Button type="button" size="sm" onClick={() => setSelectedTaskId(nextAction.id)}>
+                {canBook && !waiting ? 'Concertar cita' : 'Abrir siguiente acción'}
+              </Button>
+            </>
           ) : (
-            <p className="text-muted-foreground text-sm">Sin siguiente acción</p>
+            <>
+              <p className="text-muted-foreground text-sm">Sin siguiente acción</p>
+              <a
+                href="#lead-new-task"
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                onClick={() => onSelectTab('tasks')}
+              >
+                Definir siguiente acción
+              </a>
+            </>
           )}
-          <p className="text-sm font-medium">
-            ¿Qué hay que hacer ahora para que este asunto avance?
-          </p>
-          <a
-            href="#lead-new-task"
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            onClick={() => onSelectTab('tasks')}
-          >
-            {nextAction ? 'Gestionar tareas' : 'Definir siguiente acción'}
-          </a>
-          <p className="text-muted-foreground text-xs">
-            La siguiente acción se gestiona como una tarea ordinaria del módulo de Tareas.
-          </p>
+          <TaskDetailDialog
+            taskId={selectedTaskId}
+            onOpenTask={setSelectedTaskId}
+            onOpenChange={(open) => {
+              if (!open) setSelectedTaskId(null)
+            }}
+          />
         </CardContent>
       </Card>
       <LeadContextSummary opportunity={opportunity} />
@@ -1150,7 +1168,13 @@ function TransitionForm({
 function nextLeadAction(tasks: TareaPersistida[]) {
   return [...tasks]
     .filter((task) => !['Completada', 'Cancelada'].includes(task.estado))
-    .sort((first, second) => taskDateValue(first.venceEn) - taskDateValue(second.venceEn))[0]
+    .sort((first, second) => {
+      const byExplicitAction =
+        Number(Boolean(second.esSiguienteAccion)) - Number(Boolean(first.esSiguienteAccion))
+      const firstDate = first.estado === 'En espera' ? first.revisarEn : first.venceEn
+      const secondDate = second.estado === 'En espera' ? second.revisarEn : second.venceEn
+      return byExplicitAction || taskDateValue(firstDate) - taskDateValue(secondDate)
+    })[0]
 }
 
 function firstMeetingStatus(tasks: TareaPersistida[]) {

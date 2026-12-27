@@ -142,7 +142,7 @@ describe('LeadHeroActions', () => {
       dateStyle: 'short',
       timeStyle: 'short',
     }).format(new Date(date))
-    expect(screen.getByText(`Prevista: ${expected}`)).toBeTruthy()
+    expect(screen.getByText(`Prevista el ${expected}`)).toBeTruthy()
   })
   it('keeps primary actions visible and groups secondary actions in a menu', async () => {
     const onSelectTab = vi.fn()
@@ -216,6 +216,43 @@ describe('LeadHeroActions', () => {
     expect(quote()).toBe('true')
     rerender(<LeadDetailTabs activeTab="acceptance" onSelectTab={vi.fn()} />)
     expect(quote()).toBe('true')
+  })
+
+  it('opens the marked next action directly, ahead of other tasks due earlier', () => {
+    const upcoming = {
+      id: 'later',
+      titulo: 'Concertar primera cita',
+      estado: 'En espera',
+      tipo: 'Evento',
+      reunion: { specialType: 'meeting', status: 'preparation' },
+      revisarEn: '2026-10-25T09:00:00Z',
+      esSiguienteAccion: true,
+      oportunidadId: 'lead-1',
+      venceEn: null,
+    } as unknown as TareaPersistida
+    const earlier = {
+      id: 'earlier',
+      titulo: 'Revisar el correo',
+      estado: 'Pendiente',
+      tipo: 'Tarea',
+      reunion: {},
+      venceEn: '2026-10-01',
+      esSiguienteAccion: false,
+    } as TareaPersistida
+    render(
+      <LeadSummary
+        opportunity={{ titulo: 'Primera consulta', fase: 'qualification' } as never}
+        memberName="Ana Torregrosa"
+        tasks={[earlier, upcoming]}
+        tasksLoading={false}
+        onSelectTab={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Concertar primera cita')).toBeTruthy()
+    expect(screen.getByText(/En espera hasta/)).toBeTruthy()
+    expect(screen.queryByText('Revisar el correo')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir siguiente acción' }))
+    expect(screen.getByText('Detalle de la tarea later')).toBeTruthy()
   })
 
   it('shows the action, clear matter context and milestones when none are registered', () => {
@@ -492,6 +529,34 @@ describe('LeadHeroActions', () => {
         'Resumen: Confirma que enviará la documentación.\nSiguiente paso: Revisar los documentos recibidos.',
       ),
     )
+  })
+
+  it('opens the pending appointment only after the call has been recorded', async () => {
+    const onSave = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Save failed'))
+      .mockResolvedValue(undefined)
+    const onOpenPendingMeeting = vi.fn()
+    render(
+      <LeadCommunicationDialogs
+        reference="OP-2026-0008"
+        pending={false}
+        onSave={onSave}
+        onOpenPendingMeeting={onOpenPendingMeeting}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar llamada' }))
+    const summary = screen.getByLabelText('Resumen de la llamada *') as HTMLTextAreaElement
+    fireEvent.change(summary, { target: { value: 'Disponibilidad para la primera cita.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar e ir a la cita' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(summary.value).toBe('Disponibilidad para la primera cita.')
+    expect(onOpenPendingMeeting).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar e ir a la cita' }))
+    await waitFor(() => expect(onOpenPendingMeeting).toHaveBeenCalledTimes(1))
+    expect(onSave).toHaveBeenCalledTimes(2)
   })
 
   it('presents the Lead history as a dated vertical timeline', () => {

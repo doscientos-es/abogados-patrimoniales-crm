@@ -72,8 +72,13 @@ export function AppointmentsTab({
     meetings.find((item) => item.id === (selected ?? appointmentId)) ??
     meetings.find((item) => estadoAsistente(item.reunion) === 'en_curso') ??
     meetings.find((item) => estadoAsistente(item.reunion) === 'programada') ??
+    meetings.find(
+      (item) => item.estado !== 'Cancelada' && estadoAsistente(item.reunion) === 'pendiente',
+    ) ??
     meetings[0]
   const state = task ? estadoAsistente(task.reunion) : undefined
+  const needsScheduling =
+    state === 'pendiente' && task?.estado !== 'Cancelada' && task?.estado !== 'Completada'
   const canManage =
     canEdit &&
     (task?.creadaPorId === currentUserId || ['owner', 'admin', 'lawyer'].includes(memberRole))
@@ -147,7 +152,15 @@ export function AppointmentsTab({
           ) : (
             <p className="text-muted-foreground text-sm">Todavía no hay citas vinculadas.</p>
           )}
-          {canEdit && allowScheduling ? (
+          {task && needsScheduling ? (
+            <Link
+              className={buttonVariants({ variant: 'default' })}
+              to="/tareas/$taskId"
+              params={{ taskId: task.id }}
+            >
+              {task.estado === 'En espera' ? 'Ver próxima llamada' : 'Concertar cita'}
+            </Link>
+          ) : canEdit && allowScheduling ? (
             <Button
               type="button"
               disabled={createTask.isPending}
@@ -189,15 +202,6 @@ export function AppointmentsTab({
             {state !== 'en_curso' ? (
               <FirstMeetingData firmId={firmId} task={task} members={members} canEdit={canManage} />
             ) : null}
-            {state === 'pendiente' ? (
-              <Link
-                className={buttonVariants({ variant: 'outline' })}
-                to="/tareas/$taskId"
-                params={{ taskId: task.id }}
-              >
-                Abrir encargo de agenda
-              </Link>
-            ) : null}
             {canHold &&
             (state === 'en_curso' || state === 'programada' || state === 'no_asistencia') &&
             !['Completada', 'Cancelada'].includes(task.estado) ? (
@@ -212,14 +216,16 @@ export function AppointmentsTab({
                 onStarted={() => setSelected(task.id)}
               />
             ) : null}
-            <FirstMeetingWorkspace
-              firmId={firmId}
-              task={task}
-              contactId={contactId}
-              canEdit={canManage}
-              canTakeNotes={canHold}
-              canFollowUp={canEdit && task.reunion['followUpAssigneeId'] === currentUserId}
-            />
+            {!needsScheduling ? (
+              <FirstMeetingWorkspace
+                firmId={firmId}
+                task={task}
+                contactId={contactId}
+                canEdit={canManage}
+                canTakeNotes={canHold}
+                canFollowUp={canEdit && task.reunion['followUpAssigneeId'] === currentUserId}
+              />
+            ) : null}
           </div>
         ) : null}
         {showContactHistory ? (

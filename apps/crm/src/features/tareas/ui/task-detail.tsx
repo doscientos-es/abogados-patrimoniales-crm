@@ -62,6 +62,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
+import { useContacto } from '@/features/contactos'
 import { useMiembrosDespacho, useOportunidades } from '@/features/crm'
 import { isAppointment, meetingHosts } from '@/features/crm/application/first-meeting-cycle'
 import { leerMarcador } from '@/features/crm/application/quote-editor'
@@ -1049,15 +1050,41 @@ export function TaskDetail({
             <AppointmentLink task={task} />
           ) : task.tipo === 'Evento' && task.reunion['specialType'] === 'meeting' ? (
             <SpecialMeetingWorkspace
+              key={task.id}
               firmId={firmId}
               task={task}
               caseLabel={caseNames.get(task.expedienteId ?? '')}
+              leadContactId={
+                (leads.data ?? []).find((lead) => lead.id === task.oportunidadId)?.contactoId
+              }
               members={members.data ?? []}
               participants={participants.data ?? []}
               actorId={session.user?.id ?? ''}
               canManage={canManage}
               canWork={canWork}
               pending={updateSpecialMeeting.isPending}
+              callbackPending={hold.isPending || change.isPending}
+              onCallback={
+                isOpen && !task.bloqueada && (canManage || task.asignadoId === session.user?.id)
+                  ? (reviewAt, detail) =>
+                      run(
+                        () =>
+                          hold.mutateAsync({
+                            task,
+                            motivo: 'Esperando al cliente',
+                            revisarEn: reviewAt,
+                            detalle: detail,
+                          }),
+                        'Próxima llamada guardada en esta tarea.',
+                      )
+                  : undefined
+              }
+              onResume={() =>
+                run(
+                  () => change.mutateAsync({ task, estado: 'Pendiente' }),
+                  'Seguimiento reanudado.',
+                )
+              }
               onSave={(details) =>
                 run(
                   () => updateSpecialMeeting.mutateAsync({ task, details }),
@@ -2078,28 +2105,68 @@ function SpecialMeetingWorkspace({
   firmId,
   task,
   caseLabel,
+  leadContactId,
   members,
   participants,
   actorId,
   canManage,
   canWork,
   pending,
+  callbackPending,
+  onCallback,
+  onResume,
   onSave,
 }: {
   firmId: string | undefined
   task: TareaPersistida
   caseLabel: string | undefined
+  leadContactId: string | undefined
   members: Array<{ id: string; nombre: string }>
   participants: Array<{ id: string; contactoId: string | null; nombre: string }>
   actorId: string
   canManage: boolean
   canWork: boolean
   pending: boolean
+  callbackPending: boolean
+  onCallback: ((reviewAt: string, detail: string) => Promise<boolean>) | undefined
+  onResume: () => Promise<boolean>
   onSave: (details: DetallesReunion) => Promise<unknown>
 }) {
   const details = task.reunion
   const status = detailsText(details, 'status') || 'preparation'
-  const canSchedule = canManage || (canWork && status === 'preparation')
+  const preparing = status === 'preparation'
+  const leadContact = useContacto(firmId, preparing ? (leadContactId ?? '') : '').data
+  const contactPhone = leadContact?.telefono.trim() || leadContact?.telefono2?.trim()
+  const dialNumber = contactPhone?.replace(/[\s().-]/g, '')
+  const canSchedule = canManage || (canWork && preparing)
+  const waiting = task.estado === 'En espera'
+  const canConfirm =
+    canSchedule && !task.bloqueada && !['Completada', 'Cancelada'].includes(task.estado) && !waiting
+  const [callbackOpen, setCallbackOpen] = useState(false)
+  const [day, setDay] = useState(() =>
+    toDateTimeLocal(detailsText(details, 'startsAt')).slice(0, 10),
+  )
+  const [time, setTime] = useState(() =>
+    toDateTimeLocal(detailsText(details, 'startsAt')).slice(11, 16),
+  )
+  const startTime = day && time ? `${day}T${time}` : ''
+  const [duration, setDuration] = useState(() => {
+    const estimate = details['durationMinutes']
+    if (typeof estimate === 'number' && estimate > 0) return String(estimate)
+    const savedMinutes = Math.round(
+      (Date.parse(detailsText(details, 'endsAt')) - Date.parse(detailsText(details, 'startsAt'))) /
+        60_000,
+    )
+    return savedMinutes > 0 ? String(savedMinutes) : '60'
+  })
+  const advancedRef = useRef<HTMLDetailsElement>(null)
+  const startsAtMs = Date.parse(startTime)
+  const minutes = Number(duration)
+  const endMs = Number.isSafeInteger(minutes) && minutes > 0 ? startsAtMs + minutes * 60_000 : NaN
+  const calculatedEnd = new Date(endMs)
+  const hostNames = meetingHosts(details)
+    .map((id) => members.find((member) => member.id === id)?.nombre)
+    .filter(Boolean)
   const [newPreparationItem, setNewPreparationItem] = useState('')
   const [preparationCategory, setPreparationCategory] = useState('Gestión previa')
   const statusLabels: Record<string, string> = {
@@ -2116,15 +2183,21 @@ function SpecialMeetingWorkspace({
     const startInput = form?.elements.namedItem('specialStartsAt')
     const endInput = form?.elements.namedItem('specialEndsAt')
     const durationInput = form?.elements.namedItem('specialDuration')
-    if (!(startInput instanceof HTMLInputElement) || !(endInput instanceof HTMLInputElement)) return
+    if (!(startInput instanceof HTMLInputElement)) return
     const pad = (value: number) => String(value).padStart(2, '0')
     const dayText = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
-    const time = startInput.value.slice(11, 16) || '10:00'
+    if (preparing) {
+      setDay(dayText)
+      if (!time) form?.querySelector<HTMLInputElement>('input[type="time"]')?.focus()
+      return
+    }
+    if (!(endInput instanceof HTMLInputElement)) return
+    const selectedTime = startInput.value.slice(11, 16) || '10:00'
     const minutes =
       durationInput instanceof HTMLInputElement ? Number(durationInput.value) || 60 : 60
-    const start = new Date(`${dayText}T${time}`)
+    const start = new Date(`${dayText}T${selectedTime}`)
     const end = new Date(start.getTime() + minutes * 60_000)
-    startInput.value = `${dayText}T${time}`
+    startInput.value = `${dayText}T${selectedTime}`
     endInput.value = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:${pad(end.getMinutes())}`
   }
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -2146,16 +2219,23 @@ function SpecialMeetingWorkspace({
       return
     }
     const startInput = Date.parse(formText(data, 'specialStartsAt'))
-    const endInput = Date.parse(formText(data, 'specialEndsAt'))
+    const endInput = preparing
+      ? calculatedEnd.getTime()
+      : Date.parse(formText(data, 'specialEndsAt'))
     const startsAt =
       !isRescheduling && Number.isFinite(startInput) ? new Date(startInput).toISOString() : ''
     const endsAt =
       !isRescheduling && Number.isFinite(endInput) ? new Date(endInput).toISOString() : ''
+    if (preparing && nextStatus === 'scheduled' && !canConfirm) return
     if (
       nextStatus === 'scheduled' &&
       (!startsAt || !endsAt || Date.parse(endsAt) <= Date.parse(startsAt))
     ) {
-      toast.error('Para agendar indica inicio y fin; el fin debe ser posterior al inicio.')
+      toast.error(
+        preparing
+          ? 'Indica la hora de inicio y una duración válida.'
+          : 'El fin debe ser posterior al inicio.',
+      )
       return
     }
     const now = new Date().toISOString()
@@ -2266,6 +2346,7 @@ function SpecialMeetingWorkspace({
     }
     if (status === 'preparation' && nextStatus === 'scheduled') {
       if (!meetingHosts(result as unknown as Record<string, unknown>).length) {
+        if (advancedRef.current) advancedRef.current.open = true
         toast.error('Selecciona al menos a una persona del despacho que vaya a celebrar la cita.')
         return
       }
@@ -2285,233 +2366,393 @@ function SpecialMeetingWorkspace({
       <CardContent className="space-y-4 pt-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-semibold">Tarea especial · Reunión</h2>
+            <h2 className="font-semibold">{preparing ? 'Concertar cita' : 'Reunión'}</h2>
             <p className="text-muted-foreground mt-1 text-sm">
-              Prepara el encargo y confirma la cita después de hablar con el cliente.
+              {preparing
+                ? 'Acuerda la hora con el cliente y confirma la cita.'
+                : 'Consulta la cita y gestiona los cambios.'}
             </p>
           </div>
           <Badge variant="secondary">{statusLabels[status] ?? statusLabels['preparation']}</Badge>
         </div>
-        <div className="flex flex-wrap gap-2" aria-label="Fases de la reunión">
-          {['Preparación', 'Agendada', 'En reunión', 'Finalizada'].map((phase, index) => {
-            const keys = ['preparation', 'scheduled', 'in_progress', 'finished']
-            return (
-              <Badge key={phase} variant={keys.indexOf(status) >= index ? 'default' : 'outline'}>
-                {phase}
-              </Badge>
-            )
-          })}
-        </div>
         <form ref={formRef} className="space-y-4" onSubmit={submit}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Label>
-              Tipo de reunión
-              <Input
-                name="specialType"
-                defaultValue={detailsText(details, 'meetingType')}
-                disabled={!canManage}
-              />
-            </Label>
-            <Label>
-              Objeto de la reunión
-              <Input
-                name="specialSubject"
-                defaultValue={detailsText(details, 'subject')}
-                disabled={!canManage}
-              />
-            </Label>
-            <div className="space-y-1.5 sm:col-span-2">
-              <p className="text-sm font-medium">Con quién</p>
-              <MeetingAttendeesPicker
-                key={task.version}
-                firmId={firmId}
-                caseParticipants={participants}
-                members={members}
-                contactsName="specialContacts"
-                usersName="specialUsers"
-                defaultContactIds={contactIds}
-                defaultUserIds={userIds}
-                disabled={!canSchedule}
-                contactsReadOnly={!canManage}
-              />
-            </div>
-            <Label>
-              Otros asistentes
-              <Input
-                name="specialOtherAttendees"
-                defaultValue={
-                  Array.isArray(details['attendeeNames']) ? details['attendeeNames'].join(', ') : ''
-                }
-                disabled={!canManage}
-              />
-            </Label>
-            <Label>
-              Duración estimada (minutos)
-              <Input
-                name="specialDuration"
-                type="number"
-                min="1"
-                defaultValue={
-                  typeof details['durationMinutes'] === 'number'
-                    ? String(details['durationMinutes'])
-                    : '60'
-                }
-                disabled={!canSchedule}
-              />
-            </Label>
-            <Label>
-              Preferencia de fecha
-              <Input
-                name="specialPreferredDate"
-                type="date"
-                defaultValue={detailsText(details, 'preferredDate')}
-                disabled={!canManage}
-              />
-            </Label>
-            <Label>
-              Franja preferida
-              <select
-                name="specialTimeSlot"
-                defaultValue={detailsText(details, 'preferredTimeSlot') || 'Indiferente'}
-                disabled={!canManage}
-                className="border-input bg-background h-10 w-full rounded-md border px-3"
-              >
-                <option>Indiferente</option>
-                <option>Mañana</option>
-                <option>Tarde</option>
-              </select>
-            </Label>
-            <Label>
-              Modalidad
-              <select
-                name="specialMode"
-                defaultValue={detailsText(details, 'mode') || 'office_bilbao'}
-                disabled={!canSchedule}
-                className="border-input bg-background h-10 w-full rounded-md border px-3"
-              >
-                <option value="office_bilbao">Despacho Bilbao</option>
-                <option value="office_recalde">Despacho Rekalde</option>
-                <option value="phone">Teléfono</option>
-                <option value="outside_office">Fuera del despacho / videollamada</option>
-              </select>
-            </Label>
-            <Label>
-              Lugar / dirección
-              <Input
-                name="specialPreferredLocation"
-                defaultValue={
-                  detailsText(details, 'preferredLocation') || detailsText(details, 'location')
-                }
-                disabled={!canSchedule}
-              />
-            </Label>
-            <Label>
-              Indicaciones internas
-              <Textarea
-                name="specialInstructions"
-                defaultValue={detailsText(details, 'internalInstructions')}
-                disabled={!canManage}
-              />
-            </Label>
-            <Label>
-              Preparación previa
-              <Textarea
-                name="specialPreparation"
-                defaultValue={detailsText(details, 'preparation')}
-                disabled={!canManage}
-              />
-            </Label>
-          </div>
-          {status === 'preparation' ? (
-            <section className="space-y-3 border-t pt-4">
-              <div>
-                <h3 className="font-medium">Preparación · lista de trabajo</h3>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  Añade gestiones previas y marca las que ya estén hechas.
-                </p>
-              </div>
-              {preparationItems.length ? (
-                <ul className="space-y-2">
-                  {preparationItems.map((item) => (
-                    <li key={item.id}>
-                      <div className="flex items-start gap-2 rounded-md border p-2 text-sm">
-                        <label className="flex min-w-0 flex-1 items-start gap-2">
-                          <input
-                            type="checkbox"
-                            name="preparationDone"
-                            value={item.id}
-                            defaultChecked={item.done}
-                            disabled={!canSchedule || pending}
-                            aria-label={`Preparación completada: ${item.text}`}
-                            className="mt-1"
-                          />
-                          <span className={item.done ? 'text-muted-foreground line-through' : ''}>
-                            {item.text}
-                            <span className="text-muted-foreground block text-xs">
-                              {[
-                                item.category,
-                                item.createdByName,
-                                item.createdAt ? date(item.createdAt) : undefined,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </span>
-                          </span>
-                        </label>
-                        <Button
-                          type="submit"
-                          variant="ghost"
-                          size="sm"
-                          name="meetingAction"
-                          value={`remove_preparation_item:${item.id}`}
-                          aria-label={`Quitar punto: ${item.text}`}
-                          disabled={!canSchedule || pending}
-                        >
-                          Quitar
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-muted-foreground text-sm">Sin puntos de preparación.</p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <Label>
-                  Clase del punto
-                  <select
-                    name="preparationCategory"
-                    value={preparationCategory}
-                    onChange={(event) => setPreparationCategory(event.target.value)}
-                    disabled={!canSchedule || pending}
-                    className="border-input bg-background h-10 rounded-md border px-3 text-sm"
+          {preparing ? (
+            <section aria-label="Confirmación de la cita" className="space-y-3">
+              {contactPhone && dialNumber && /^\+?\d+$/.test(dialNumber) ? (
+                <p className="text-sm">
+                  <a
+                    className="text-primary underline underline-offset-2"
+                    href={`tel:${dialNumber}`}
                   >
-                    <option>Documentación a solicitar</option>
-                    <option>Documentación a revisar</option>
-                    <option>Confirmar asistencia</option>
-                    <option>Gestión previa</option>
+                    Llamar a {leadContact?.nombre || 'contacto'}
+                  </a>
+                  <span className="text-muted-foreground"> · {contactPhone}</span>
+                </p>
+              ) : null}
+              {hostNames.length ? (
+                <p className="text-muted-foreground text-sm">
+                  Asistentes de la solicitud: {hostNames.join(', ')}
+                </p>
+              ) : null}
+              {waiting ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-muted-foreground text-sm">
+                    {task.revisarEn
+                      ? `Volver a llamar el ${new Date(task.revisarEn).toLocaleDateString('es-ES')}.`
+                      : 'Seguimiento en espera.'}
+                  </p>
+                  {onCallback ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={callbackPending || pending}
+                      onClick={() => void onResume()}
+                    >
+                      Reanudar seguimiento
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="grid gap-3 min-[370px]:grid-cols-2 xl:grid-cols-4">
+                <Label className="grid gap-1.5">
+                  Día
+                  <Input
+                    className="h-10"
+                    type="date"
+                    value={day}
+                    onChange={(event) => setDay(event.target.value)}
+                    disabled={!canSchedule}
+                  />
+                </Label>
+                <Label className="grid gap-1.5">
+                  Hora
+                  <Input
+                    className="h-10"
+                    type="time"
+                    value={time}
+                    onChange={(event) => setTime(event.target.value)}
+                    disabled={!canSchedule}
+                  />
+                </Label>
+                <input type="hidden" name="specialStartsAt" value={startTime} />
+                <Label className="grid gap-1.5">
+                  Duración (minutos)
+                  <Input
+                    className="h-10"
+                    name="specialDuration"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={duration}
+                    onChange={(event) => setDuration(event.target.value)}
+                    disabled={!canSchedule}
+                  />
+                </Label>
+                <Label className="grid gap-1.5">
+                  Modalidad
+                  <select
+                    name="specialMode"
+                    defaultValue={detailsText(details, 'mode') || 'office_bilbao'}
+                    disabled={!canSchedule}
+                    className="border-input bg-background h-10 w-full rounded-md border px-3 text-sm"
+                  >
+                    <option value="office_bilbao">Despacho Bilbao</option>
+                    <option value="office_recalde">Despacho Rekalde</option>
+                    <option value="phone">Teléfono</option>
+                    <option value="outside_office">Fuera del despacho / videollamada</option>
                   </select>
                 </Label>
-                <Input
-                  name="preparationNewItem"
-                  aria-label="Punto de preparación"
-                  value={newPreparationItem}
-                  onChange={(event) => setNewPreparationItem(event.target.value)}
-                  disabled={!canSchedule || pending}
-                  placeholder="Qué hay que preparar…"
-                />
+              </div>
+              {Number.isFinite(calculatedEnd.getTime()) ? (
+                <p className="text-muted-foreground text-sm">
+                  Fin previsto: {date(calculatedEnd.toISOString())}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="submit"
-                  name="meetingAction"
-                  value="add_preparation_item"
-                  disabled={!canSchedule || pending}
+                  name="meetingStatus"
+                  value="scheduled"
+                  disabled={!canConfirm || pending || callbackPending}
                 >
-                  Añadir punto de preparación
+                  Confirmar cita con el cliente
                 </Button>
+                {onCallback ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending || callbackPending}
+                    aria-expanded={callbackOpen}
+                    onClick={() => setCallbackOpen((open) => !open)}
+                  >
+                    Volver a llamar
+                  </Button>
+                ) : null}
               </div>
+              <details className="rounded-md border px-3 py-2">
+                <summary className="cursor-pointer text-sm font-medium">
+                  Consultar agenda de LEX
+                </summary>
+                <div className="mt-3">
+                  <MeetingCalendarPanel
+                    firmId={firmId}
+                    taskId={task.id}
+                    disabled={!canSchedule}
+                    initialDate={Number.isFinite(startsAtMs) ? new Date(startsAtMs) : null}
+                    onPickDay={pickMeetingDay}
+                  />
+                </div>
+              </details>
             </section>
           ) : null}
-          {['preparation', 'scheduled'].includes(status) ? (
+          <details
+            ref={advancedRef}
+            open={!preparing || !hostNames.length || undefined}
+            className="rounded-md border px-3 py-2"
+          >
+            <summary className="cursor-pointer text-sm font-medium">
+              {preparing && !hostNames.length
+                ? 'Elegir asistentes del despacho y ver detalles'
+                : 'Asistentes y detalles de la cita'}
+            </summary>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Label>
+                Tipo de reunión
+                <Input
+                  name="specialType"
+                  defaultValue={detailsText(details, 'meetingType')}
+                  disabled={!canManage}
+                />
+              </Label>
+              <Label>
+                Objeto de la reunión
+                <Input
+                  name="specialSubject"
+                  defaultValue={detailsText(details, 'subject')}
+                  disabled={!canManage}
+                />
+              </Label>
+              <div className="space-y-1.5 sm:col-span-2">
+                <p className="text-sm font-medium">Con quién</p>
+                <MeetingAttendeesPicker
+                  key={task.version}
+                  firmId={firmId}
+                  caseParticipants={participants}
+                  members={members}
+                  contactsName="specialContacts"
+                  usersName="specialUsers"
+                  defaultContactIds={contactIds}
+                  defaultUserIds={userIds}
+                  disabled={!canSchedule}
+                  contactsReadOnly={!canManage}
+                />
+              </div>
+              <Label>
+                Otros asistentes
+                <Input
+                  name="specialOtherAttendees"
+                  defaultValue={
+                    Array.isArray(details['attendeeNames'])
+                      ? details['attendeeNames'].join(', ')
+                      : ''
+                  }
+                  disabled={!canManage}
+                />
+              </Label>
+              {!preparing ? (
+                <Label>
+                  Duración estimada (minutos)
+                  <Input
+                    name="specialDuration"
+                    type="number"
+                    min="1"
+                    defaultValue={
+                      typeof details['durationMinutes'] === 'number'
+                        ? String(details['durationMinutes'])
+                        : '60'
+                    }
+                    disabled={!canSchedule}
+                  />
+                </Label>
+              ) : null}
+              <Label>
+                Preferencia de fecha
+                <Input
+                  name="specialPreferredDate"
+                  type="date"
+                  defaultValue={detailsText(details, 'preferredDate')}
+                  disabled={!canManage}
+                />
+              </Label>
+              <Label>
+                Franja preferida
+                <select
+                  name="specialTimeSlot"
+                  defaultValue={detailsText(details, 'preferredTimeSlot') || 'Indiferente'}
+                  disabled={!canManage}
+                  className="border-input bg-background h-10 w-full rounded-md border px-3"
+                >
+                  <option>Indiferente</option>
+                  <option>Mañana</option>
+                  <option>Tarde</option>
+                </select>
+              </Label>
+              {!preparing ? (
+                <Label>
+                  Modalidad
+                  <select
+                    name="specialMode"
+                    defaultValue={detailsText(details, 'mode') || 'office_bilbao'}
+                    disabled={!canSchedule}
+                    className="border-input bg-background h-10 w-full rounded-md border px-3"
+                  >
+                    <option value="office_bilbao">Despacho Bilbao</option>
+                    <option value="office_recalde">Despacho Rekalde</option>
+                    <option value="phone">Teléfono</option>
+                    <option value="outside_office">Fuera del despacho / videollamada</option>
+                  </select>
+                </Label>
+              ) : null}
+              <Label>
+                Lugar / dirección
+                <Input
+                  name="specialPreferredLocation"
+                  defaultValue={
+                    detailsText(details, 'preferredLocation') || detailsText(details, 'location')
+                  }
+                  disabled={!canSchedule}
+                />
+              </Label>
+              <Label>
+                Indicaciones internas
+                <Textarea
+                  name="specialInstructions"
+                  defaultValue={detailsText(details, 'internalInstructions')}
+                  disabled={!canManage}
+                />
+              </Label>
+              <Label>
+                Preparación previa
+                <Textarea
+                  name="specialPreparation"
+                  defaultValue={detailsText(details, 'preparation')}
+                  disabled={!canManage}
+                />
+              </Label>
+              <Label>
+                Enlace de reunión
+                <Input
+                  name="specialUrl"
+                  type="url"
+                  defaultValue={detailsText(details, 'meetingUrl')}
+                  disabled={!canSchedule}
+                />
+              </Label>
+            </div>
+            {status === 'preparation' ? (
+              <section className="space-y-3 border-t pt-4">
+                <div>
+                  <h3 className="font-medium">Preparación · lista de trabajo</h3>
+                  <p className="text-muted-foreground mt-1 text-sm">
+                    Añade gestiones previas y marca las que ya estén hechas.
+                  </p>
+                </div>
+                {preparationItems.length ? (
+                  <ul className="space-y-2">
+                    {preparationItems.map((item) => (
+                      <li key={item.id}>
+                        <div className="flex items-start gap-2 rounded-md border p-2 text-sm">
+                          <label className="flex min-w-0 flex-1 items-start gap-2">
+                            <input
+                              type="checkbox"
+                              name="preparationDone"
+                              value={item.id}
+                              defaultChecked={item.done}
+                              disabled={!canSchedule || pending}
+                              aria-label={`Preparación completada: ${item.text}`}
+                              className="mt-1"
+                            />
+                            <span className={item.done ? 'text-muted-foreground line-through' : ''}>
+                              {item.text}
+                              <span className="text-muted-foreground block text-xs">
+                                {[
+                                  item.category,
+                                  item.createdByName,
+                                  item.createdAt ? date(item.createdAt) : undefined,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </span>
+                            </span>
+                          </label>
+                          <Button
+                            type="submit"
+                            variant="ghost"
+                            size="sm"
+                            name="meetingAction"
+                            value={`remove_preparation_item:${item.id}`}
+                            aria-label={`Quitar punto: ${item.text}`}
+                            disabled={!canSchedule || pending}
+                          >
+                            Quitar
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground text-sm">Sin puntos de preparación.</p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Label>
+                    Clase del punto
+                    <select
+                      name="preparationCategory"
+                      value={preparationCategory}
+                      onChange={(event) => setPreparationCategory(event.target.value)}
+                      disabled={!canSchedule || pending}
+                      className="border-input bg-background h-10 rounded-md border px-3 text-sm"
+                    >
+                      <option>Documentación a solicitar</option>
+                      <option>Documentación a revisar</option>
+                      <option>Confirmar asistencia</option>
+                      <option>Gestión previa</option>
+                    </select>
+                  </Label>
+                  <Input
+                    name="preparationNewItem"
+                    aria-label="Punto de preparación"
+                    value={newPreparationItem}
+                    onChange={(event) => setNewPreparationItem(event.target.value)}
+                    disabled={!canSchedule || pending}
+                    placeholder="Qué hay que preparar…"
+                  />
+                  <Button
+                    type="submit"
+                    name="meetingAction"
+                    value="add_preparation_item"
+                    disabled={!canSchedule || pending}
+                  >
+                    Añadir punto de preparación
+                  </Button>
+                </div>
+              </section>
+            ) : null}
+            {preparing ? (
+              <Button
+                className="mt-3"
+                type="submit"
+                variant="outline"
+                name="meetingStatus"
+                value={status}
+                disabled={!canSchedule || pending || callbackPending}
+              >
+                Guardar preparación
+              </Button>
+            ) : null}
+          </details>
+          {status === 'scheduled' ? (
             <section className="space-y-3 border-t pt-4">
               <h3 className="font-medium">Calendario</h3>
               <MeetingCalendarPanel
@@ -2527,15 +2768,8 @@ function SpecialMeetingWorkspace({
               />
             </section>
           ) : null}
-          <div className="border-t pt-4">
-            <h3 className="font-medium">Concretar la reunión</h3>
-            {status === 'preparation' ? (
-              <p className="text-muted-foreground mt-1 text-sm">
-                Cuando el cliente acepte, indica la hora acordada y confirma la cita. Quedará en la
-                agenda de los asistentes del despacho.
-              </p>
-            ) : null}
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {!preparing ? (
+            <div className="grid gap-3 sm:grid-cols-2">
               <Label>
                 Inicio
                 <Input
@@ -2554,17 +2788,8 @@ function SpecialMeetingWorkspace({
                   disabled={!canSchedule}
                 />
               </Label>
-              <Label>
-                Enlace de reunión
-                <Input
-                  name="specialUrl"
-                  type="url"
-                  defaultValue={detailsText(details, 'meetingUrl')}
-                  disabled={!canSchedule}
-                />
-              </Label>
             </div>
-          </div>
+          ) : null}
           {status === 'scheduled' ? (
             <Label>
               Motivo de reprogramación
@@ -2575,73 +2800,110 @@ function SpecialMeetingWorkspace({
               />
             </Label>
           ) : null}
-          {['preparation', 'scheduled'].includes(status) ? (
-            <Label>
-              Motivo de cancelación o no celebración
-              <Textarea
-                name="meetingStatusReason"
-                disabled={!canSchedule}
-                placeholder="Indica qué ha ocurrido…"
-              />
-            </Label>
+          {!preparing ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                name="meetingStatus"
+                value={status}
+                disabled={!canSchedule || pending || callbackPending}
+              >
+                Guardar cambios
+              </Button>
+              {status === 'scheduled' ? (
+                <>
+                  <AppointmentLink task={task} />
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    name="meetingAction"
+                    value="reschedule"
+                    disabled={!canManage || pending}
+                  >
+                    Reprogramar reunión
+                  </Button>
+                </>
+              ) : null}
+            </div>
           ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="submit"
-              name="meetingStatus"
-              value={status}
-              disabled={!canSchedule || pending}
-            >
-              Guardar cambios
-            </Button>
-            {status === 'preparation' ? (
-              <Button
-                type="submit"
-                name="meetingStatus"
-                value="scheduled"
-                disabled={!canSchedule || pending}
-              >
-                Confirmar cita con el cliente
-              </Button>
-            ) : null}
-            {status === 'scheduled' ? (
-              <>
-                <AppointmentLink task={task} />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  name="meetingAction"
-                  value="reschedule"
-                  disabled={!canManage || pending}
-                >
-                  Reprogramar reunión
-                </Button>
-              </>
-            ) : null}
-            {['preparation', 'scheduled'].includes(status) ? (
-              <Button
-                type="submit"
-                variant="outline"
-                name="meetingStatus"
-                value="not_held"
-                disabled={!canSchedule || pending}
-              >
-                No celebrada
-              </Button>
-            ) : null}
-            {['preparation', 'scheduled'].includes(status) ? (
-              <Button
-                type="submit"
-                variant="outline"
-                name="meetingStatus"
-                value="cancelled"
-                disabled={!canSchedule || pending}
-              >
-                Cancelar reunión
-              </Button>
-            ) : null}
-          </div>
+          {['preparation', 'scheduled'].includes(status) ? (
+            <details className="rounded-md border px-3 py-2">
+              <summary className="cursor-pointer text-sm font-medium">
+                Cancelar o cerrar sin cita
+              </summary>
+              <div className="mt-3 space-y-3">
+                <Label>
+                  Motivo de cancelación o no celebración
+                  <Textarea
+                    name="meetingStatusReason"
+                    disabled={!canSchedule}
+                    placeholder="Indica qué ha ocurrido…"
+                  />
+                </Label>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    name="meetingStatus"
+                    value="not_held"
+                    disabled={!canSchedule || pending || callbackPending}
+                  >
+                    No celebrada
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    name="meetingStatus"
+                    value="cancelled"
+                    disabled={!canSchedule || pending || callbackPending}
+                  >
+                    Cancelar reunión
+                  </Button>
+                </div>
+              </div>
+            </details>
+          ) : null}
         </form>
+        {preparing && callbackOpen && onCallback ? (
+          <form
+            className="space-y-3 rounded-md border p-3"
+            aria-label="Programar otra llamada"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (callbackPending || pending) return
+              const data = new FormData(event.currentTarget)
+              const reviewDay = formText(data, 'callbackAt')
+              const when = Date.parse(`${reviewDay}T09:00:00`)
+              if (!Number.isFinite(when) || when <= Date.now()) {
+                toast.error('Elige un día de revisión futuro.')
+                return
+              }
+              void onCallback(new Date(when).toISOString(), formText(data, 'callbackNote')).then(
+                (saved) => {
+                  if (saved) setCallbackOpen(false)
+                },
+              )
+            }}
+          >
+            <Label>
+              Día para volver a llamar
+              <Input name="callbackAt" type="date" required disabled={callbackPending} />
+            </Label>
+            <Label>
+              Nota de la llamada (opcional)
+              <Input name="callbackNote" maxLength={500} disabled={callbackPending} />
+            </Label>
+            <p className="text-muted-foreground text-sm">
+              Esta tarea seguirá asignada a{' '}
+              {members.find((member) => member.id === task.asignadoId)?.nombre ??
+                'su responsable actual'}
+              .
+            </p>
+            <Button type="submit" disabled={callbackPending || pending}>
+              Guardar próxima llamada
+            </Button>
+          </form>
+        ) : null}
         <MeetingInternalNotes
           firmId={firmId}
           task={task}
