@@ -782,25 +782,10 @@ export function LeadSummary({
   const canBook =
     nextAction && isAppointment(nextAction) && estadoAsistente(nextAction.reunion) === 'pendiente'
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card className="lg:col-span-2">
-        <CardHeader>
-          <CardTitle className="text-base">Situación del Lead</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-            <LeadSummaryItem label="Fase" value={OPPORTUNITY_STAGE_LABELS[opportunity.fase]} />
-            <LeadSummaryItem label="Responsable" value={memberName ?? 'Sin asignar'} />
-            <LeadSummaryItem label="Origen" value={opportunity.origen || 'No indicado'} />
-            <LeadSummaryItem label="Tiempo como Lead" value={leadAge(opportunity.creada)} />
-          </dl>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Siguiente acción</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
+    <div className="space-y-5">
+      <section aria-label="Siguiente acción" className="border-y py-3">
+        <h2 className="mb-2 text-sm font-semibold">Siguiente acción</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {tasksLoading ? (
             <p className="text-muted-foreground text-sm">Cargando tareas vinculadas…</p>
           ) : nextAction ? (
@@ -840,21 +825,26 @@ export function LeadSummary({
               if (!open) setSelectedTaskId(null)
             }}
           />
-        </CardContent>
-      </Card>
+        </div>
+      </section>
+      <section aria-label="Situación del Lead">
+        <h2 className="mb-3 text-sm font-semibold">Situación del Lead</h2>
+        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <LeadSummaryItem label="Fase" value={OPPORTUNITY_STAGE_LABELS[opportunity.fase]} />
+          <LeadSummaryItem label="Responsable" value={memberName ?? 'Sin asignar'} />
+          <LeadSummaryItem label="Origen" value={opportunity.origen || 'No indicado'} />
+          <LeadSummaryItem label="Tiempo como Lead" value={leadAge(opportunity.creada)} />
+        </dl>
+      </section>
+      <section aria-label="Hitos del Lead" className="border-t pt-4">
+        <h2 className="mb-3 text-sm font-semibold">Hitos del Lead</h2>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <LeadSummaryItem label="Primera cita" value={firstMeeting} />
+          <LeadSummaryItem label="Presupuesto" value={quoteStatus(opportunity.fase)} />
+          <LeadSummaryItem label="Aceptación" value={acceptanceStatus(opportunity.fase)} />
+        </dl>
+      </section>
       <LeadContextSummary opportunity={opportunity} />
-      <Card className="lg:col-span-3">
-        <CardHeader>
-          <CardTitle className="text-base">Hitos del Lead</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-5 sm:grid-cols-3">
-            <LeadSummaryItem label="Primera cita" value={firstMeeting} />
-            <LeadSummaryItem label="Presupuesto" value={quoteStatus(opportunity.fase)} />
-            <LeadSummaryItem label="Aceptación" value={acceptanceStatus(opportunity.fase)} />
-          </dl>
-        </CardContent>
-      </Card>
     </div>
   )
 }
@@ -865,28 +855,24 @@ export function LeadContextSummary({ opportunity }: { opportunity: OportunidadPe
   const urgency = asRecord(details['urgencia'])
 
   return (
-    <Card className="lg:col-span-3">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">Contexto del Lead</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-          <LeadSummaryItem label="Asunto" value={opportunity.titulo || '—'} />
-          <LeadSummaryItem label="Área jurídica" value={opportunity.area || '—'} />
-          <LeadSummaryItem label="Qué ha ocurrido" value={contextValue(initial['queHaOcurrido'])} />
-          <LeadSummaryItem label="Qué solicita" value={contextValue(initial['queSolicita'])} />
-          <LeadSummaryItem
-            label="Procedimiento iniciado"
-            value={contextValue(initial['procedimientoIniciado'])}
-          />
-          <LeadSummaryItem
-            label="Documentación manifestada"
-            value={contextValue(initial['documentacionManifestada'])}
-          />
-          <LeadSummaryItem label="Urgencia / fecha relevante" value={urgencyValue(urgency)} />
-        </dl>
-      </CardContent>
-    </Card>
+    <section aria-label="Contexto del Lead" className="border-t pt-4">
+      <h2 className="mb-3 text-sm font-semibold">Contexto del Lead</h2>
+      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+        <LeadSummaryItem label="Asunto" value={opportunity.titulo || '—'} />
+        <LeadSummaryItem label="Área jurídica" value={opportunity.area || '—'} />
+        <LeadSummaryItem label="Qué ha ocurrido" value={contextValue(initial['queHaOcurrido'])} />
+        <LeadSummaryItem label="Qué solicita" value={contextValue(initial['queSolicita'])} />
+        <LeadSummaryItem
+          label="Procedimiento iniciado"
+          value={contextValue(initial['procedimientoIniciado'])}
+        />
+        <LeadSummaryItem
+          label="Documentación manifestada"
+          value={contextValue(initial['documentacionManifestada'])}
+        />
+        <LeadSummaryItem label="Urgencia / fecha relevante" value={urgencyValue(urgency)} />
+      </dl>
+    </section>
   )
 }
 
@@ -902,11 +888,9 @@ export function LeadPrimaryContactCard({
   const role = textValue(asRecord(asRecord(opportunity.detalles)['rolContacto'])['rol'])
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">Cliente principal</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <section aria-label="Cliente principal" className="space-y-3 border-y py-3">
+      <h2 className="text-sm font-semibold">Cliente principal</h2>
+      <div className="space-y-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-full">
             <ContactRound className="size-5" aria-hidden="true" />
@@ -926,19 +910,19 @@ export function LeadPrimaryContactCard({
         <Link
           to="/contactos/$id"
           params={{ id: opportunity.contactoId }}
-          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'w-full' })}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
           Ver ficha de contacto
         </Link>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }
 
 function LeadSummaryItem({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{label}</dt>
+      <dt className="text-muted-foreground text-xs font-medium">{label}</dt>
       <dd className="mt-1 text-sm leading-relaxed font-medium break-words whitespace-pre-wrap">
         {value}
       </dd>
