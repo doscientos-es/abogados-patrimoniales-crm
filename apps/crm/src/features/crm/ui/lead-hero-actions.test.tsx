@@ -229,7 +229,7 @@ describe('LeadHeroActions', () => {
       esSiguienteAccion: true,
       oportunidadId: 'lead-1',
       venceEn: null,
-    } as TareaPersistida
+    } as unknown as TareaPersistida
     const earlier = {
       id: 'earlier',
       titulo: 'Revisar el correo',
