@@ -613,9 +613,7 @@ describe('TaskDetail', () => {
 
     expect((screen.getByLabelText('Objeto de la reunión') as HTMLInputElement).disabled).toBe(true)
     expect(screen.queryByRole('button', { name: 'Añadir contacto' })).toBeNull()
-    expect(screen.getByText('Asistentes y detalles de la cita').closest('details')?.open).toBe(
-      false,
-    )
+    expect(screen.getByText('Agenda y opciones de la cita').closest('details')?.open).toBe(false)
     expect(screen.getByText('Asistentes de la solicitud: Luis Encargante')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Día'), { target: { value: '2026-09-20' } })
     fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '14:00' } })
