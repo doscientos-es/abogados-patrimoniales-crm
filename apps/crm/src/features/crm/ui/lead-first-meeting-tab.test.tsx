@@ -193,6 +193,16 @@ describe('LeadFirstMeetingTab', () => {
     expect(screen.queryByText('Texto pendiente')).toBeNull()
   })
 
+  it('reuses the pending appointment request as the main action in the appointments tab', () => {
+    mocks.appointments = [meeting({ status: 'preparation' })]
+    renderTab()
+
+    expect(screen.getByRole('link', { name: 'Concertar cita' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Solicitar cita' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Programar primera cita' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Comenzar/ })).toBeNull()
+  })
+
   it('shows the schedule and a manual Google Calendar link before the appointment starts', () => {
     mocks.appointments = [meeting()]
     renderTab()

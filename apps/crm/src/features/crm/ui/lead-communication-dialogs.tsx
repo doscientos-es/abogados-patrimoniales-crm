@@ -47,10 +47,12 @@ export function LeadCommunicationDialogs({
   reference,
   pending,
   onSave,
+  onOpenPendingMeeting,
 }: {
   reference: string
   pending: boolean
   onSave: (type: CommunicationType, summary: string) => Promise<unknown>
+  onOpenPendingMeeting?: (() => void) | undefined
 }) {
   return (
     <div className="flex flex-wrap gap-2" aria-label="Registrar comunicación">
@@ -61,6 +63,7 @@ export function LeadCommunicationDialogs({
           reference={reference}
           pending={pending}
           onSave={onSave}
+          onOpenPendingMeeting={type === 'phone_call' ? onOpenPendingMeeting : undefined}
         />
       ))}
     </div>
@@ -72,11 +75,13 @@ function LeadCommunicationDialog({
   reference,
   pending,
   onSave,
+  onOpenPendingMeeting,
 }: {
   type: CommunicationType
   reference: string
   pending: boolean
   onSave: (type: CommunicationType, summary: string) => Promise<unknown>
+  onOpenPendingMeeting?: (() => void) | undefined
 }) {
   const [open, setOpen] = useState(false)
   const copy = communicationCopy[type]
@@ -85,10 +90,14 @@ function LeadCommunicationDialog({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = event.currentTarget
+    const submitter = (event.nativeEvent as SubmitEvent).submitter
+    const continueToMeeting =
+      submitter instanceof HTMLButtonElement && submitter.value === 'meeting'
     try {
       await onSave(type, communicationSummary(type, new FormData(form)))
       form.reset()
       setOpen(false)
+      if (continueToMeeting) onOpenPendingMeeting?.()
     } catch {
       // The parent mutation exposes the specific failure and preserves the form values.
     }
@@ -117,7 +126,9 @@ function LeadCommunicationDialog({
           onSubmit={(event) => void submit(event)}
         >
           {type === 'email_draft' ? <EmailFields prefix={prefix} /> : null}
-          {type === 'phone_call' ? <CallFields prefix={prefix} /> : null}
+          {type === 'phone_call' ? (
+            <CallFields prefix={prefix} hasPendingMeeting={Boolean(onOpenPendingMeeting)} />
+          ) : null}
           {type === 'meeting' ? <MeetingFields prefix={prefix} /> : null}
           <DialogFooter>
             <Button
@@ -128,9 +139,18 @@ function LeadCommunicationDialog({
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={pending}>
+            <Button
+              type="submit"
+              variant={onOpenPendingMeeting ? 'outline' : 'default'}
+              disabled={pending}
+            >
               {pending ? 'Guardando…' : copy.submit}
             </Button>
+            {onOpenPendingMeeting ? (
+              <Button type="submit" value="meeting" disabled={pending}>
+                Guardar e ir a la cita
+              </Button>
+            ) : null}
           </DialogFooter>
         </form>
       </DialogContent>
@@ -166,7 +186,7 @@ function EmailFields({ prefix }: { prefix: string }) {
   )
 }
 
-function CallFields({ prefix }: { prefix: string }) {
+function CallFields({ prefix, hasPendingMeeting }: { prefix: string; hasPendingMeeting: boolean }) {
   return (
     <div className="space-y-4">
       <CommunicationField
@@ -187,7 +207,11 @@ function CallFields({ prefix }: { prefix: string }) {
         prefix={prefix}
         name="nextStep"
         label="Siguiente paso"
-        helper="Opcional. Si procede, crea después una tarea para asegurar el seguimiento."
+        helper={
+          hasPendingMeeting
+            ? 'Nota opcional para el histórico.'
+            : 'Opcional. Si procede, crea después una tarea para asegurar el seguimiento.'
+        }
       />
     </div>
   )

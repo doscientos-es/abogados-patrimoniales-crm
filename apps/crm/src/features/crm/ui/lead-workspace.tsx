@@ -39,6 +39,7 @@ import {
   useRegistrarComunicacionOportunidad,
   type OportunidadPersistida,
 } from '@/features/crm'
+import { isAppointment } from '@/features/crm/application/first-meeting-cycle'
 import {
   ensureRequiredLeadDocumentRequests,
   reconcileRequestedLeadDocuments,
@@ -208,6 +209,16 @@ export function LeadWorkspace({
     ? details['otrosIntervinientes']
     : []
   const relatedTasks = tasks.data ?? []
+  const [communicationTaskId, setCommunicationTaskId] = useState<string | null>(null)
+  const pendingMeetings = relatedTasks.filter(
+    (task) =>
+      isAppointment(task) &&
+      task.reunion['status'] === 'preparation' &&
+      !['Completada', 'Cancelada'].includes(task.estado),
+  )
+  const nextMeeting =
+    pendingMeetings.find((task) => task.esSiguienteAccion) ??
+    (pendingMeetings.length === 1 ? pendingMeetings[0] : undefined)
   const contactOpportunityIds = new Set(
     (opportunities.data ?? [])
       .filter((item) => item.contactoId === opportunity.contactoId)
@@ -941,6 +952,9 @@ export function LeadWorkspace({
               reference={opportunity.referencia}
               pending={logCommunication.isPending}
               onSave={addCommunication}
+              onOpenPendingMeeting={
+                nextMeeting ? () => setCommunicationTaskId(nextMeeting.id) : undefined
+              }
             />
           </CardHeader>
           <CardContent>
@@ -949,6 +963,13 @@ export function LeadWorkspace({
               loading={events.isPending}
               error={events.isError}
               memberNames={memberNames}
+            />
+            <TaskDetailDialog
+              taskId={communicationTaskId}
+              onOpenTask={setCommunicationTaskId}
+              onOpenChange={(open) => {
+                if (!open) setCommunicationTaskId(null)
+              }}
             />
           </CardContent>
         </Card>
