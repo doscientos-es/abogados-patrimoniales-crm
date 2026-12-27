@@ -2414,7 +2414,7 @@ function SpecialMeetingWorkspace({
                   ) : null}
                 </div>
               ) : null}
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <div className="grid gap-3 min-[370px]:grid-cols-2 xl:grid-cols-4">
                 <Label className="grid gap-1.5">
                   Día
                   <Input
