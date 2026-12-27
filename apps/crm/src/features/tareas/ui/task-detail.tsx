@@ -62,6 +62,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
+import { useContacto } from '@/features/contactos'
 import { useMiembrosDespacho, useOportunidades } from '@/features/crm'
 import { isAppointment, meetingHosts } from '@/features/crm/application/first-meeting-cycle'
 import { leerMarcador } from '@/features/crm/application/quote-editor'
@@ -1053,6 +1054,9 @@ export function TaskDetail({
               firmId={firmId}
               task={task}
               caseLabel={caseNames.get(task.expedienteId ?? '')}
+              leadContactId={
+                (leads.data ?? []).find((lead) => lead.id === task.oportunidadId)?.contactoId
+              }
               members={members.data ?? []}
               participants={participants.data ?? []}
               actorId={session.user?.id ?? ''}
@@ -2101,6 +2105,7 @@ function SpecialMeetingWorkspace({
   firmId,
   task,
   caseLabel,
+  leadContactId,
   members,
   participants,
   actorId,
@@ -2115,6 +2120,7 @@ function SpecialMeetingWorkspace({
   firmId: string | undefined
   task: TareaPersistida
   caseLabel: string | undefined
+  leadContactId: string | undefined
   members: Array<{ id: string; nombre: string }>
   participants: Array<{ id: string; contactoId: string | null; nombre: string }>
   actorId: string
@@ -2129,6 +2135,9 @@ function SpecialMeetingWorkspace({
   const details = task.reunion
   const status = detailsText(details, 'status') || 'preparation'
   const preparing = status === 'preparation'
+  const leadContact = useContacto(firmId, preparing ? (leadContactId ?? '') : '').data
+  const contactPhone = leadContact?.telefono.trim() || leadContact?.telefono2?.trim()
+  const dialNumber = contactPhone?.replace(/[\s().-]/g, '')
   const canSchedule = canManage || (canWork && preparing)
   const waiting = task.estado === 'En espera'
   const canConfirm =
@@ -2369,6 +2378,17 @@ function SpecialMeetingWorkspace({
         <form ref={formRef} className="space-y-4" onSubmit={submit}>
           {preparing ? (
             <section aria-label="Confirmación de la cita" className="space-y-3">
+              {contactPhone && dialNumber && /^\+?\d+$/.test(dialNumber) ? (
+                <p className="text-sm">
+                  <a
+                    className="text-primary underline underline-offset-2"
+                    href={`tel:${dialNumber}`}
+                  >
+                    Llamar a {leadContact?.nombre || 'contacto'}
+                  </a>
+                  <span className="text-muted-foreground"> · {contactPhone}</span>
+                </p>
+              ) : null}
               {hostNames.length ? (
                 <p className="text-muted-foreground text-sm">
                   Asistentes de la solicitud: {hostNames.join(', ')}
@@ -2394,31 +2414,32 @@ function SpecialMeetingWorkspace({
                   ) : null}
                 </div>
               ) : null}
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <Label>
-                    Día
-                    <Input
-                      type="date"
-                      value={day}
-                      onChange={(event) => setDay(event.target.value)}
-                      disabled={!canSchedule}
-                    />
-                  </Label>
-                  <Label>
-                    Hora
-                    <Input
-                      type="time"
-                      value={time}
-                      onChange={(event) => setTime(event.target.value)}
-                      disabled={!canSchedule}
-                    />
-                  </Label>
-                  <input type="hidden" name="specialStartsAt" value={startTime} />
-                </div>
-                <Label>
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                <Label className="grid gap-1.5">
+                  Día
+                  <Input
+                    className="h-10"
+                    type="date"
+                    value={day}
+                    onChange={(event) => setDay(event.target.value)}
+                    disabled={!canSchedule}
+                  />
+                </Label>
+                <Label className="grid gap-1.5">
+                  Hora
+                  <Input
+                    className="h-10"
+                    type="time"
+                    value={time}
+                    onChange={(event) => setTime(event.target.value)}
+                    disabled={!canSchedule}
+                  />
+                </Label>
+                <input type="hidden" name="specialStartsAt" value={startTime} />
+                <Label className="grid gap-1.5">
                   Duración (minutos)
                   <Input
+                    className="h-10"
                     name="specialDuration"
                     type="number"
                     min="1"
@@ -2428,7 +2449,7 @@ function SpecialMeetingWorkspace({
                     disabled={!canSchedule}
                   />
                 </Label>
-                <Label>
+                <Label className="grid gap-1.5">
                   Modalidad
                   <select
                     name="specialMode"
@@ -2718,6 +2739,18 @@ function SpecialMeetingWorkspace({
                 </div>
               </section>
             ) : null}
+            {preparing ? (
+              <Button
+                className="mt-3"
+                type="submit"
+                variant="outline"
+                name="meetingStatus"
+                value={status}
+                disabled={!canSchedule || pending || callbackPending}
+              >
+                Guardar preparación
+              </Button>
+            ) : null}
           </details>
           {status === 'scheduled' ? (
             <section className="space-y-3 border-t pt-4">
@@ -2767,31 +2800,32 @@ function SpecialMeetingWorkspace({
               />
             </Label>
           ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="submit"
-              variant={preparing ? 'outline' : 'default'}
-              name="meetingStatus"
-              value={status}
-              disabled={!canSchedule || pending || callbackPending}
-            >
-              {preparing ? 'Guardar preparación' : 'Guardar cambios'}
-            </Button>
-            {status === 'scheduled' ? (
-              <>
-                <AppointmentLink task={task} />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  name="meetingAction"
-                  value="reschedule"
-                  disabled={!canManage || pending}
-                >
-                  Reprogramar reunión
-                </Button>
-              </>
-            ) : null}
-          </div>
+          {!preparing ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                name="meetingStatus"
+                value={status}
+                disabled={!canSchedule || pending || callbackPending}
+              >
+                Guardar cambios
+              </Button>
+              {status === 'scheduled' ? (
+                <>
+                  <AppointmentLink task={task} />
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    name="meetingAction"
+                    value="reschedule"
+                    disabled={!canManage || pending}
+                  >
+                    Reprogramar reunión
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
           {['preparation', 'scheduled'].includes(status) ? (
             <details className="rounded-md border px-3 py-2">
               <summary className="cursor-pointer text-sm font-medium">

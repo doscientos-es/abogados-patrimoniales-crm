@@ -98,7 +98,7 @@ vi.mock('@/features/auth', () => ({
   useActiveMembership: () => ({ data: { firmId: 'firm-1', role: mocks.role }, isPending: false }),
 }))
 vi.mock('@/features/crm', () => ({
-  useOportunidades: () => ({ data: [] }),
+  useOportunidades: () => ({ data: [{ id: 'lead-1', contactoId: 'contact-1' }] }),
   useMiembrosDespacho: () => ({
     data: [
       { id: 'user-1', nombre: 'Ana Responsable' },
@@ -124,6 +124,9 @@ vi.mock('@/features/expedientes', () => ({
   }),
 }))
 vi.mock('@/features/contactos', () => ({
+  useContacto: (_firmId: string, id: string) => ({
+    data: id === 'contact-1' ? { nombre: 'María', telefono: '+34 000 000 000' } : undefined,
+  }),
   useContactos: () => ({ data: [], isPending: false, isError: false }),
 }))
 vi.mock('@/features/tareas', () => ({
@@ -259,6 +262,9 @@ describe('TaskDetail', () => {
 
     expect(screen.queryByText('Cargando tarea')).toBeNull()
     expect(screen.getByText('Concertar cita')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Llamar a María' }).getAttribute('href')).toBe(
+      'tel:+34000000000',
+    )
   })
 
   it('espera a los participantes cuando la reunión pertenece a un expediente', () => {
