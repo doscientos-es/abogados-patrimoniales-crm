@@ -18,7 +18,10 @@ export {
 export { useContactPhoneCandidates } from './infrastructure/contact-phone-candidates'
 export { useContactDuplicateCandidates } from './infrastructure/contact-duplicate-candidates'
 export {
+  downloadContactMandate,
+  useAttachContactBankMandate,
   useContactBankAccounts,
+  useContactMandateDocuments,
   useReplaceContactBankAccount,
   type ContactBankAccountInput,
 } from './infrastructure/supabase-contact-bank-accounts'

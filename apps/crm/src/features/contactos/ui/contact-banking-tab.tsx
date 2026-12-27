@@ -1,5 +1,5 @@
 import { Eye, EyeOff, Plus, ShieldCheck } from 'lucide-react'
-import { useState, type ComponentProps, type FormEvent } from 'react'
+import { useRef, useState, type ComponentProps, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
 import { PendingPanel } from '@/components/common'
@@ -19,7 +19,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
+  downloadContactMandate,
+  uploadContactDocument,
+  useAttachContactBankMandate,
   useContactBankAccounts,
+  useContactMandateDocuments,
   useReplaceContactBankAccount,
   type ContactBankAccountInput,
 } from '@/features/contactos'
@@ -31,6 +35,122 @@ const MANDATE_LABELS: Record<ContactBankAccountRow['mandate_status'], string> = 
   pending: 'Pendiente',
   revoked: 'Revocado',
   not_applicable: 'No aplicable',
+}
+
+type MandatePdf = { id: string; name: string; original_name: string; storage_path: string }
+
+function BankMandate({
+  account,
+  documents,
+  firmId,
+  contactId,
+  refresh,
+}: {
+  account: ContactBankAccountRow
+  documents: MandatePdf[]
+  firmId: string
+  contactId: string
+  refresh: () => void
+}) {
+  const attachment = useAttachContactBankMandate(firmId, contactId)
+  const [documentId, setDocumentId] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [uploading, setUploading] = useState(false)
+  const linked = documents.find((document) => document.id === account.mandate_document_id)
+  const label = account.valid_until ? 'Cuenta archivada' : 'Cuenta vigente'
+  const fieldId = 'bank-mandate-' + account.id
+
+  async function attach() {
+    if (uploading || attachment.isPending || (!documentId && !file)) return
+    setUploading(true)
+    try {
+      let selectedId = documentId
+      if (!selectedId && file) {
+        if (file.type !== 'application/pdf')
+          throw new Error('Selecciona el mandato firmado en PDF.')
+        const uploaded = await uploadContactDocument({
+          firmId,
+          contactId,
+          file,
+          name: 'Mandato SEPA firmado',
+          type: 'other',
+          signedOn: account.sepa_signed_on,
+        })
+        selectedId = uploaded.id
+        setDocumentId(selectedId)
+        setFile(null)
+        if (fileInput.current) fileInput.current.value = ''
+        refresh()
+      }
+      await attachment.mutateAsync({ accountId: account.id, documentId: selectedId })
+      toast.success('Mandato vinculado a la cuenta.')
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'No se pudo vincular el PDF del mandato.',
+      )
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  if (account.mandate_document_id) {
+    return linked ? (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() =>
+          void downloadContactMandate(linked).catch(() =>
+            toast.error('No se pudo descargar el mandato.'),
+          )
+        }
+      >
+        Descargar mandato SEPA
+      </Button>
+    ) : (
+      <p className="text-muted-foreground text-xs">Mandato SEPA vinculado</p>
+    )
+  }
+  if (account.mandate_status !== 'current' && account.mandate_status !== 'revoked') return null
+
+  return (
+    <fieldset className="space-y-2 sm:col-span-full" disabled={uploading || attachment.isPending}>
+      <legend className="text-sm font-medium">Mandato SEPA firmado</legend>
+      <Label htmlFor={fieldId}>{label} · PDF de archivos del contacto</Label>
+      <select
+        id={fieldId}
+        value={documentId}
+        onChange={(event) => {
+          setDocumentId(event.target.value)
+          setFile(null)
+          if (fileInput.current) fileInput.current.value = ''
+        }}
+        className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+      >
+        <option value="">Elegir un PDF existente</option>
+        {documents.map((document) => (
+          <option key={document.id} value={document.id}>
+            {document.name} · {document.original_name}
+          </option>
+        ))}
+      </select>
+      <Label htmlFor={fieldId + '-upload'}>O subir un PDF</Label>
+      <Input
+        ref={fileInput}
+        id={fieldId + '-upload'}
+        type="file"
+        accept="application/pdf"
+        onChange={(event) => {
+          setFile(event.target.files?.[0] ?? null)
+          setDocumentId('')
+        }}
+      />
+      <Button type="button" size="sm" disabled={!documentId && !file} onClick={() => void attach()}>
+        {uploading || attachment.isPending ? 'Vinculando…' : 'Vincular mandato'}
+      </Button>
+    </fieldset>
+  )
 }
 
 function mandateLabel(account: ContactBankAccountRow) {
@@ -48,13 +168,34 @@ export function ContactBankingTab({
   firmId,
   contactId,
   role,
+  contactHolder,
 }: {
   firmId: string
   contactId: string
   role: MemberRole | undefined
+  contactHolder?: { name: string; taxId?: string | null }
 }) {
   const authorized = role === 'owner' || role === 'admin' || role === 'lawyer'
   const accounts = useContactBankAccounts(firmId, contactId, authorized)
+  const mandateDocuments = useContactMandateDocuments(
+    firmId,
+    contactId,
+    authorized &&
+      Boolean(
+        accounts.data?.some(
+          ({ mandate_status }) => mandate_status === 'current' || mandate_status === 'revoked',
+        ),
+      ),
+  )
+  const mandateFor = (account: ContactBankAccountRow) => (
+    <BankMandate
+      account={account}
+      documents={mandateDocuments.data ?? []}
+      firmId={firmId}
+      contactId={contactId}
+      refresh={() => void mandateDocuments.refetch()}
+    />
+  )
   const members = useMiembrosDespacho(authorized ? firmId : undefined)
   const replace = useReplaceContactBankAccount(firmId, contactId)
   const [showIban, setShowIban] = useState(false)
@@ -206,6 +347,7 @@ export function ContactBankingTab({
                     {mandateLabel(current)}
                   </Badge>
                 </div>
+                {mandateFor(current)}
                 {current.observations ? (
                   <Value label="Observaciones bancarias" value={current.observations} wide />
                 ) : null}
@@ -227,6 +369,22 @@ export function ContactBankingTab({
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={(event) => void submit(event)} className="space-y-4">
+            {contactHolder?.name && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setForm((draft) => ({
+                    ...draft,
+                    holder: contactHolder.name,
+                    tax_id: contactHolder.taxId ?? '',
+                  }))
+                }
+              >
+                Usar nombre y NIF del contacto
+              </Button>
+            )}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Field
                 label="Titular"
@@ -235,7 +393,18 @@ export function ContactBankingTab({
                 required
                 maxLength={240}
                 autoComplete="name"
-                onChange={(holder) => setForm({ ...form, holder })}
+                onChange={(holder) =>
+                  setForm((draft) => ({
+                    ...draft,
+                    holder,
+                    tax_id:
+                      draft.holder === contactHolder?.name &&
+                      draft.tax_id === contactHolder?.taxId &&
+                      holder !== contactHolder?.name
+                        ? ''
+                        : draft.tax_id,
+                  }))
+                }
               />
               <Field
                 label="NIF del titular"
@@ -366,6 +535,7 @@ export function ContactBankingTab({
                   value={account.sepa_signed_on ? formatDate(account.sepa_signed_on) : ''}
                 />
                 <Value label="BIC / SWIFT" value={account.bic} />
+                {mandateFor(account)}
               </div>
             ))
           ) : (
