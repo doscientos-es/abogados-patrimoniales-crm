@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   saveNote: vi.fn().mockResolvedValue(undefined),
   notes: [] as Array<Record<string, unknown>>,
   waitingMode: false,
+  putOnHold: vi.fn().mockResolvedValue(undefined),
   completedDeadline: false,
   validateDeadline: vi.fn().mockResolvedValue(undefined),
   taskEvents: [] as Array<{
@@ -214,7 +215,7 @@ vi.mock('@/features/tareas', () => ({
     mutateAsync: mocks.updateSpecialMeeting,
     isPending: false,
   }),
-  usePonerTareaEnEspera: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  usePonerTareaEnEspera: () => ({ mutateAsync: mocks.putOnHold, isPending: false }),
   useCompletarTarea: () => ({ mutateAsync: mocks.completeTask, isPending: false }),
   useAnadirSubtareaTarea: () => ({ mutateAsync: mocks.addSubtask, isPending: false }),
   useMarcarSubtareaTarea: () => ({ mutateAsync: mocks.setSubtaskDone, isPending: false }),
@@ -257,7 +258,7 @@ describe('TaskDetail', () => {
     render(<TaskDetail taskId="task-1" />)
 
     expect(screen.queryByText('Cargando tarea')).toBeNull()
-    expect(screen.getByText('Tarea especial · Reunión')).toBeTruthy()
+    expect(screen.getByText('Concertar cita')).toBeTruthy()
   })
 
   it('espera a los participantes cuando la reunión pertenece a un expediente', () => {
@@ -606,9 +607,15 @@ describe('TaskDetail', () => {
 
     expect((screen.getByLabelText('Objeto de la reunión') as HTMLInputElement).disabled).toBe(true)
     expect(screen.queryByRole('button', { name: 'Añadir contacto' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Añadir compañero' })).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Fin'), { target: { value: '2026-09-20T14:00' } })
-    const endsAt = new Date('2026-09-20T14:00').toISOString()
+    expect(screen.getByText('Asistentes y detalles de la cita').closest('details')?.open).toBe(
+      false,
+    )
+    expect(screen.getByText('Asistentes de la solicitud: Luis Encargante')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Día'), { target: { value: '2026-09-20' } })
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '14:00' } })
+    fireEvent.change(screen.getByLabelText('Duración (minutos)'), { target: { value: '45' } })
+    const startsAt = new Date('2026-09-20T14:00').toISOString()
+    const endsAt = new Date('2026-09-20T14:45').toISOString()
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar cita con el cliente' }))
 
     await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1)
@@ -616,8 +623,9 @@ describe('TaskDetail', () => {
       expect.objectContaining({
         details: expect.objectContaining({
           status: 'scheduled',
-          startsAt: '2026-09-20T09:00:00.000Z',
+          startsAt,
           endsAt,
+          durationMinutes: 45,
           location: 'Sala Bilbao',
           attendeeContactIds: ['contact-1'],
           attendeeUserIds: ['user-2'],
@@ -629,6 +637,36 @@ describe('TaskDetail', () => {
         }),
       }),
     )
+  })
+
+  it('keeps an unanswered call on the same appointment task and with its assignee', async () => {
+    mocks.meetingDetails = {
+      specialType: 'meeting',
+      status: 'preparation',
+      attendeeUserIds: ['user-2'],
+    }
+    render(<TaskDetail taskId="task-1" />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a llamar' }))
+    const nextYear = new Date().getFullYear() + 1
+    const reviewDay = `${nextYear}-01-03`
+    fireEvent.change(screen.getByLabelText('Día para volver a llamar'), {
+      target: { value: reviewDay },
+    })
+    fireEvent.change(screen.getByLabelText('Nota de la llamada (opcional)'), {
+      target: { value: 'Pendiente de respuesta' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar próxima llamada' }))
+
+    await expect.poll(() => mocks.putOnHold.mock.calls.length).toBe(1)
+    expect(mocks.putOnHold).toHaveBeenCalledWith({
+      task: expect.objectContaining({ id: 'task-1', asignadoId: 'user-1' }),
+      motivo: 'Esperando al cliente',
+      revisarEn: new Date(`${reviewDay}T09:00:00`).toISOString(),
+      detalle: 'Pendiente de respuesta',
+    })
+    expect(mocks.createTask).not.toHaveBeenCalled()
+    expect(mocks.updateSpecialMeeting).not.toHaveBeenCalled()
   })
 
   it('persists preparation checklist items for a special meeting', async () => {
