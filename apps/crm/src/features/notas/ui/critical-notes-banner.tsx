@@ -1,6 +1,9 @@
-import { AlertTriangle } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { AlertTriangle, StickyNote } from 'lucide-react'
 
+import { buttonVariants } from '@/components/ui/button'
 import { useNotasRemotas, type NotaRemota } from '@/features/notas'
+import { cn } from '@/lib/utils'
 
 type NoteContext = { contactId: string; leadId?: string | null; caseId?: string | null }
 type CriticalNote = Pick<
@@ -52,9 +55,19 @@ export function CriticalNotesBanner({
       </h2>
       <ul className="mt-2 space-y-2">
         {critical.map((note) => (
-          <li key={note.id}>
-            {note.title ? <p className="font-medium">{note.title}</p> : null}
-            <p className="break-words whitespace-pre-wrap">{note.content}</p>
+          <li key={note.id} className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              {note.title ? <p className="font-medium wrap-anywhere">{note.title}</p> : null}
+              <p className="wrap-anywhere whitespace-pre-wrap">{note.content}</p>
+            </div>
+            <Link
+              to="/notas"
+              search={{ nota: note.id }}
+              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0')}
+            >
+              <StickyNote className="size-4" aria-hidden="true" /> Ver nota
+              {note.title ? <span className="sr-only">: {note.title}</span> : null}
+            </Link>
           </li>
         ))}
       </ul>
