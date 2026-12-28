@@ -840,8 +840,9 @@ describe('TaskDetail', () => {
 
     // Implicit submission uses the first submit button associated with the form.
     const defaultSubmit = subject.form?.querySelector('button[type="submit"]')
-    expect(defaultSubmit).toBe(screen.getByRole('button', { name: 'Guardar cambios' }))
-    fireEvent.click(defaultSubmit!)
+    const save = screen.getByRole('button', { name: 'Guardar cambios' })
+    expect(defaultSubmit).toBe(save)
+    fireEvent.click(save)
 
     await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1)
     expect(mocks.updateSpecialMeeting).toHaveBeenCalledWith(
