@@ -128,6 +128,15 @@ function tabElement(
   )
 }
 
+const fieldTrigger = (label: string) =>
+  within(screen.getByRole('dialog')).getByRole('button', { name: new RegExp(label) })
+
+async function choose(label: string, option: string) {
+  fireEvent.click(fieldTrigger(label))
+  fireEvent.click(await screen.findByRole('option', { name: option }))
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+}
+
 function renderTab() {
   return render(tabElement())
 }
@@ -220,9 +229,9 @@ describe('LeadFirstMeetingTab', () => {
     fireEvent.click(screen.getByRole('button', { name: /Editar \/ reprogramar cita/ }))
     fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-10-22' } })
     fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '10:37' } })
-    fireEvent.change(screen.getByLabelText('Duración'), { target: { value: '45' } })
-    expect((screen.getByLabelText('Abogado') as HTMLSelectElement).value).toBe('__legacy__')
-    fireEvent.change(screen.getByLabelText('Abogado'), { target: { value: 'user-1' } })
+    await choose('Duración', '45 minutos')
+    expect(fieldTrigger('Abogado').textContent).toContain('Ana Responsable (sin vincular)')
+    await choose('Abogado', 'Ana Responsable')
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cita' }))
 
     await waitFor(() => expect(mocks.updateMeeting).toHaveBeenCalledOnce())
@@ -249,7 +258,7 @@ describe('LeadFirstMeetingTab', () => {
     mocks.appointments = [meeting({ abogadoPrimeraCita: 'Ana Responsable' })]
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: /Editar \/ reprogramar cita/ }))
-    expect((screen.getByLabelText('Abogado') as HTMLSelectElement).value).toBe('__legacy__')
+    expect(fieldTrigger('Abogado').textContent).toContain('Ana Responsable (sin vincular)')
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cita' }))
     await waitFor(() => expect(mocks.updateMeeting).toHaveBeenCalledOnce())
     expect(mocks.updateMeeting.mock.calls[0]?.[0].details).toMatchObject({
@@ -262,17 +271,59 @@ describe('LeadFirstMeetingTab', () => {
     mocks.appointments = [meeting({ abogadoPrimeraCitaId: 'user-1' })]
     render(
       tabElement([
-        { id: 'user-1', nombre: 'Ana Responsable' },
-        { id: 'user-2', nombre: 'Otro abogado' },
+        { id: 'user-1', nombre: 'Ana Responsable', rol: 'lawyer' },
+        { id: 'user-2', nombre: 'Otro abogado', rol: 'lawyer' },
       ]),
     )
     fireEvent.click(screen.getByRole('button', { name: /Editar \/ reprogramar cita/ }))
-    fireEvent.change(screen.getByLabelText('Abogado'), { target: { value: 'user-2' } })
+    await choose('Abogado', 'Otro abogado')
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cita' }))
     await waitFor(() => expect(mocks.updateMeeting).toHaveBeenCalledOnce())
     expect(mocks.updateMeeting.mock.calls[0]?.[0].details).toMatchObject({
       abogadoPrimeraCita: 'Otro abogado',
       abogadoPrimeraCitaId: 'user-2',
+    })
+  })
+
+  it('al editar solo ofrece perfiles con rol de abogado', async () => {
+    mocks.appointments = [meeting({ abogadoPrimeraCitaId: 'user-1' })]
+    render(
+      tabElement([
+        { id: 'user-1', nombre: 'Ana Responsable', rol: 'lawyer' },
+        { id: 'user-2', nombre: 'Propietaria', rol: 'owner' },
+        { id: 'user-3', nombre: 'Administradora', rol: 'admin' },
+        { id: 'user-4', nombre: 'Administrativo', rol: 'paralegal' },
+        { id: 'user-5', nombre: 'Otro abogado', rol: 'lawyer' },
+      ]),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Editar \/ reprogramar cita/ }))
+    fireEvent.click(fieldTrigger('Abogado'))
+    const options = await screen.findAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      'Sin indicar',
+      'Ana Responsable',
+      'Otro abogado',
+    ])
+  })
+
+  it('conserva a quien ya atiende la cita aunque no figure como abogado', async () => {
+    mocks.appointments = [
+      meeting({ abogadoPrimeraCita: 'Antigua abogada', abogadoPrimeraCitaId: 'user-9' }),
+    ]
+    renderTab()
+    expect(screen.getByText('Antigua abogada')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Editar \/ reprogramar cita/ }))
+    expect(fieldTrigger('Abogado').textContent).toContain(
+      'Antigua abogada (no figura como abogado)',
+    )
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '12:15' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cita' }))
+    await waitFor(() => expect(mocks.updateMeeting).toHaveBeenCalledOnce())
+    expect(mocks.updateMeeting.mock.calls[0]?.[0].details).toMatchObject({
+      abogadoPrimeraCita: 'Antigua abogada',
+      abogadoPrimeraCitaId: 'user-9',
+      mode: 'office_recalde',
+      durationMinutes: 30,
     })
   })
 

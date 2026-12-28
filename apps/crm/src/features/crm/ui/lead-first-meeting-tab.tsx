@@ -131,7 +131,7 @@ export function AppointmentsTab({
   return (
     <div className="space-y-4">
       <Card>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3">
           {task ? (
             <label className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-medium">Cita</span>

@@ -191,7 +191,7 @@ function TranscriptBlock({
 
   return (
     <Card>
-      <CardContent className="space-y-3 pt-6">
+      <CardContent className="space-y-3">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <FileText className="text-primary size-5" aria-hidden="true" />
@@ -395,7 +395,7 @@ function AiProposalBlock({
 
   return (
     <Card>
-      <CardContent className="space-y-4 pt-6">
+      <CardContent className="space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="text-primary size-5" aria-hidden="true" />
