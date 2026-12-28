@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import {
   Archive,
   AlarmClock,
+  ArrowLeft,
   ArrowUpRight,
   Check,
   CheckCheck,
@@ -21,7 +22,7 @@ import { toast } from 'sonner'
 
 import { PendingPanel, SectionHeader } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
@@ -57,6 +58,8 @@ import { cn } from '@/lib/utils'
 import { NoteAuthor } from '@/shared/ui/note-author'
 
 export const Route = createFileRoute('/notas')({
+  validateSearch: (search: Record<string, unknown>): { nota?: string } =>
+    typeof search['nota'] === 'string' && search['nota'] ? { nota: search['nota'] } : {},
   head: () => ({
     meta: [
       { title: 'Notas internas — LEX' },
@@ -101,6 +104,7 @@ const triggers: Array<[DisparadorNota, string]> = [
 ]
 
 function NotesPage() {
+  const { nota: noteId } = Route.useSearch()
   const session = useAuthSession()
   const membership = useActiveMembership(session.user?.id)
   const firmId = membership.data?.firmId
@@ -137,6 +141,7 @@ function NotesPage() {
   )
   const filtered = notesById
     .filter(({ note }) => {
+      if (noteId) return note.id === noteId
       const text = `${note.titulo ?? ''} ${note.contenido} ${note.origen.etiqueta}`.toLowerCase()
       if (query.trim() && !text.includes(query.trim().toLowerCase())) return false
       if (author !== 'all' && note.autor !== author) return false
@@ -223,78 +228,94 @@ function NotesPage() {
           </Button>
         }
       />
-      <div className="stat-strip grid gap-3 sm:grid-cols-3">
-        <Stat label="Activas" value={active.length} />
-        <Stat label="Destacadas" value={active.filter((note) => note.highlighted).length} />
-        <Stat
-          label="Para revisar"
-          value={active.filter((note) => note.review_pending || isPast(note.expires_on)).length}
-        />
-      </div>
-      <MobileFilterSelect label="Vista de notas" value={view} options={views} onChange={setView} />
-      <div className="flex flex-wrap gap-1.5 max-sm:hidden!" aria-label="Vistas de notas">
-        {views.map(([id, label]) => (
-          <Button
-            key={id}
-            type="button"
-            size="sm"
-            variant={view === id ? 'default' : 'outline'}
-            onClick={() => setView(id)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-      <div className="grid gap-2 max-sm:grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative max-sm:col-span-2">
-          <Label htmlFor="notes-search" className="sr-only">
-            Buscar notas internas
-          </Label>
-          <Search className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
-          <Input
-            id="notes-search"
-            className="h-10! pl-9!"
-            placeholder="Buscar en las notas…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+      {noteId ? (
+        <div className="flex flex-wrap gap-2">
+          <Link to="/notas" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <ArrowLeft className="size-4" aria-hidden="true" /> Ver todas las notas
+          </Link>
+          {filtered[0] ? <NoteOriginButton note={filtered[0].note} /> : null}
         </div>
-        <select
-          aria-label="Filtrar por autor"
-          className={selectClass}
-          value={author}
-          onChange={(event) => setAuthor(event.target.value)}
-        >
-          <option value="all">Todos los autores</option>
-          {authors.map((value) => (
-            <option key={value}>{value}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Filtrar por expediente"
-          className={selectClass}
-          value={caseId}
-          onChange={(event) => setCaseId(event.target.value)}
-        >
-          <option value="all">Todos los expedientes</option>
-          {Array.from(casesWithNotes, ([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Ordenación"
-          className={cn(selectClass, 'max-sm:col-span-2')}
-          value={sort}
-          onChange={(event) => setSort(event.target.value as typeof sort)}
-        >
-          <option value="highlighted">Destacadas primero</option>
-          <option value="newest">Más recientes</option>
-          <option value="oldest">Más antiguas</option>
-        </select>
-      </div>
-      <p className="text-muted-foreground text-xs">{filtered.length} nota(s) visibles</p>
+      ) : (
+        <>
+          <div className="stat-strip grid gap-3 sm:grid-cols-3">
+            <Stat label="Activas" value={active.length} />
+            <Stat label="Destacadas" value={active.filter((note) => note.highlighted).length} />
+            <Stat
+              label="Para revisar"
+              value={active.filter((note) => note.review_pending || isPast(note.expires_on)).length}
+            />
+          </div>
+          <MobileFilterSelect
+            label="Vista de notas"
+            value={view}
+            options={views}
+            onChange={setView}
+          />
+          <div className="flex flex-wrap gap-1.5 max-sm:hidden!" aria-label="Vistas de notas">
+            {views.map(([id, label]) => (
+              <Button
+                key={id}
+                type="button"
+                size="sm"
+                variant={view === id ? 'default' : 'outline'}
+                onClick={() => setView(id)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <div className="grid gap-2 max-sm:grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="relative max-sm:col-span-2">
+              <Label htmlFor="notes-search" className="sr-only">
+                Buscar notas internas
+              </Label>
+              <Search className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
+              <Input
+                id="notes-search"
+                className="h-10! pl-9!"
+                placeholder="Buscar en las notas…"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+            <select
+              aria-label="Filtrar por autor"
+              className={selectClass}
+              value={author}
+              onChange={(event) => setAuthor(event.target.value)}
+            >
+              <option value="all">Todos los autores</option>
+              {authors.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Filtrar por expediente"
+              className={selectClass}
+              value={caseId}
+              onChange={(event) => setCaseId(event.target.value)}
+            >
+              <option value="all">Todos los expedientes</option>
+              {Array.from(casesWithNotes, ([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Ordenación"
+              className={cn(selectClass, 'max-sm:col-span-2')}
+              value={sort}
+              onChange={(event) => setSort(event.target.value as typeof sort)}
+            >
+              <option value="highlighted">Destacadas primero</option>
+              <option value="newest">Más recientes</option>
+              <option value="oldest">Más antiguas</option>
+            </select>
+          </div>
+          <p className="text-muted-foreground text-xs">{filtered.length} nota(s) visibles</p>
+        </>
+      )}
       {filtered.length ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map(({ remote, note }) => (
@@ -335,7 +356,9 @@ function NotesPage() {
           <CardContent className="text-muted-foreground flex flex-col items-center py-12 text-center">
             <StickyNote className="h-7 w-7" />
             <p className="mt-3 text-sm">
-              No hay notas en esta vista. Añade contexto útil para el equipo.
+              {noteId
+                ? 'Esta nota ya no existe o no tienes permiso para verla.'
+                : 'No hay notas en esta vista. Añade contexto útil para el equipo.'}
             </p>
           </CardContent>
         </Card>
@@ -391,6 +414,26 @@ function NotesPage() {
         }
       />
     </main>
+  )
+}
+
+const ORIGIN_PAGES = {
+  persona: { to: '/contactos/$id', label: 'Ver contacto' },
+  oportunidad: { to: '/oportunidades/$id', label: 'Ver lead' },
+  expediente: { to: '/expedientes/$id', label: 'Ver expediente' },
+} as const
+
+function NoteOriginButton({ note }: { note: NotaInterna }) {
+  if (!(note.ambito in ORIGIN_PAGES)) return null
+  const { to, label } = ORIGIN_PAGES[note.ambito as keyof typeof ORIGIN_PAGES]
+  return (
+    <Link
+      to={to}
+      params={{ id: note.origen.id }}
+      className={buttonVariants({ variant: 'outline', size: 'sm' })}
+    >
+      <ArrowUpRight className="size-4" aria-hidden="true" /> {label}
+    </Link>
   )
 }
 

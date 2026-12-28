@@ -1,5 +1,18 @@
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import type { ReactNode } from 'react'
+import { afterEach, expect, it, vi } from 'vitest'
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({
+    children,
+    to,
+    search,
+  }: {
+    children: ReactNode
+    to: string
+    search: { nota: string }
+  }) => <a href={`${to}?nota=${search.nota}`}>{children}</a>,
+}))
 
 import { CriticalNotesBanner, criticalNotesForContext } from './critical-notes-banner'
 
@@ -41,4 +54,9 @@ it('propaga advertencias activas sin heredar notas de otro expediente o lead', (
   render(<CriticalNotesBanner notes={notes} contactId="contact-1" leadId="lead-1" />)
   expect(screen.getByRole('alert', { name: 'Advertencias críticas' })).toBeTruthy()
   expect(screen.getAllByText('Contenido ficticio')).toHaveLength(2)
+  expect(
+    screen
+      .getAllByRole('link', { name: 'Ver nota: Advertencia de prueba' })
+      .map((link) => link.getAttribute('href')),
+  ).toEqual(['/notas?nota=one', '/notas?nota=six'])
 })
