@@ -44,6 +44,7 @@ import {
   ensureRequiredLeadDocumentRequests,
   reconcileRequestedLeadDocuments,
 } from '@/features/crm/application/lead-document-reconciliation'
+import { leadEventLabel } from '@/features/crm/application/lead-event-label'
 import { LeadCommunicationDialogs } from '@/features/crm/ui/lead-communication-dialogs'
 import { LeadCommunicationsTimeline } from '@/features/crm/ui/lead-communications-timeline'
 import { InternalDrafts } from '@/features/documentos/ui/internal-drafts'
@@ -2067,7 +2068,7 @@ export function LeadHistoryTimeline({
                 <time dateTime={item.creadoEn} className="text-muted-foreground text-xs">
                   {dateText(item.creadoEn)}
                 </time>
-                <p className="mt-1 text-sm font-medium">{eventLabel(item.tipo, item.datos)}</p>
+                <p className="mt-1 text-sm font-medium">{leadEventLabel(item.tipo, item.datos)}</p>
                 <p className="text-muted-foreground mt-1 text-xs">
                   {item.autorId
                     ? (memberNames.get(item.autorId) ?? 'Usuario del despacho')
@@ -2209,19 +2210,4 @@ function participantLabel(value: Json) {
       .filter(Boolean)
       .join(' · ') || 'Interviniente sin datos'
   )
-}
-function eventLabel(type: string, payload: Json) {
-  const details = asRecord(payload)
-  if (type === 'communication_logged') return `Comunicación · ${text(details['summary'])}`
-  if (type === 'stage_changed') return `Fase: ${text(details['from'])} → ${text(details['to'])}`
-  if (type === 'quote_approval_recorded')
-    return `Presupuesto validado por ${text(details['reviewer'])}`
-  if (type === 'quote_sent_recorded')
-    return `Presupuesto marcado como enviado · ${text(details['recipient'])}`
-  if (type === 'acceptance_email_verified')
-    return `Correo de aceptación verificado · ${text(details['email'])}`
-  if (type === 'engagement_updated') return 'Seguimiento de contratación actualizado'
-  if (type === 'qualification_updated') return 'Cualificación actualizada'
-  if (type === 'created') return 'Lead creado'
-  return type.replaceAll('_', ' ')
 }
