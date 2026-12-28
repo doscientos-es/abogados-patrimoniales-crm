@@ -1,4 +1,5 @@
-const quoteMarkers = /\[(?:presupuesto-lead|envio-presupuesto):[0-9a-fA-F-]{8,}:v\d+\]/g
+const quoteMarkers =
+  /\[(?:presupuesto-lead|envio-presupuesto|seguimiento-presupuesto|modificacion-presupuesto):[0-9a-fA-F-]{8,}:v\d+\]/g
 
 export function visibleTaskDescription(description: string | null | undefined): string {
   const value = description ?? ''
