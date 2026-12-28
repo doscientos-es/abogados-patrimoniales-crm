@@ -818,6 +818,43 @@ describe('TaskDetail', () => {
     )
   })
 
+  it('uses saving as the default submit action for a scheduled meeting', async () => {
+    mocks.role = 'owner'
+    mocks.meetingDetails = {
+      specialType: 'meeting',
+      status: 'scheduled',
+      startsAt: '2026-09-25T09:00:00.000Z',
+      endsAt: '2026-09-25T10:00:00.000Z',
+      mode: 'office_bilbao',
+    }
+    render(<TaskDetail taskId="task-1" />)
+
+    const subject = screen.getByRole<HTMLInputElement>('textbox', { name: 'Objeto de la reunión' })
+    fireEvent.change(subject, { target: { value: 'Revisión de la documentación' } })
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Motivo de cancelación o no celebración' }),
+      {
+        target: { value: 'Motivo de cierre que todavía no se ha enviado.' },
+      },
+    )
+
+    // Implicit submission uses the first submit button associated with the form.
+    const defaultSubmit = subject.form?.querySelector('button[type="submit"]')
+    expect(defaultSubmit).toBe(screen.getByRole('button', { name: 'Guardar cambios' }))
+    fireEvent.click(defaultSubmit!)
+
+    await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1)
+    expect(mocks.updateSpecialMeeting).toHaveBeenCalledWith(
+      expect.objectContaining({
+        details: expect.objectContaining({
+          status: 'scheduled',
+          statusReason: '',
+          subject: 'Revisión de la documentación',
+        }),
+      }),
+    )
+  })
+
   it.each(['scheduled', 'in_progress', 'finished'])(
     'opens the case appointment from a %s task instead of offering a second meeting workflow',
     (status) => {

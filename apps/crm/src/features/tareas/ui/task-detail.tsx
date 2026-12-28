@@ -2487,6 +2487,64 @@ function SpecialMeetingWorkspace({
               </div>
             </section>
           ) : null}
+          {!preparing ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Label>
+                Inicio
+                <Input
+                  name="specialStartsAt"
+                  type="datetime-local"
+                  defaultValue={toDateTimeLocal(detailsText(details, 'startsAt'))}
+                  disabled={!canSchedule}
+                />
+              </Label>
+              <Label>
+                Fin
+                <Input
+                  name="specialEndsAt"
+                  type="datetime-local"
+                  defaultValue={toDateTimeLocal(detailsText(details, 'endsAt'))}
+                  disabled={!canSchedule}
+                />
+              </Label>
+            </div>
+          ) : null}
+          {status === 'scheduled' ? (
+            <Label>
+              Motivo de reprogramación
+              <Textarea
+                name="meetingRescheduleReason"
+                disabled={!canManage}
+                placeholder="Indica por qué hay que cambiar la fecha…"
+              />
+            </Label>
+          ) : null}
+          {!preparing ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                name="meetingStatus"
+                value={status}
+                disabled={!canSchedule || pending || callbackPending}
+              >
+                Guardar cambios
+              </Button>
+              {status === 'scheduled' ? (
+                <>
+                  <AppointmentLink task={task} />
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    name="meetingAction"
+                    value="reschedule"
+                    disabled={!canManage || pending}
+                  >
+                    Reprogramar reunión
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
           <details
             ref={advancedRef}
             open={!preparing || !hostNames.length || undefined}
@@ -2793,64 +2851,6 @@ function SpecialMeetingWorkspace({
                 onPickDay={pickMeetingDay}
               />
             </section>
-          ) : null}
-          {!preparing ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Label>
-                Inicio
-                <Input
-                  name="specialStartsAt"
-                  type="datetime-local"
-                  defaultValue={toDateTimeLocal(detailsText(details, 'startsAt'))}
-                  disabled={!canSchedule}
-                />
-              </Label>
-              <Label>
-                Fin
-                <Input
-                  name="specialEndsAt"
-                  type="datetime-local"
-                  defaultValue={toDateTimeLocal(detailsText(details, 'endsAt'))}
-                  disabled={!canSchedule}
-                />
-              </Label>
-            </div>
-          ) : null}
-          {status === 'scheduled' ? (
-            <Label>
-              Motivo de reprogramación
-              <Textarea
-                name="meetingRescheduleReason"
-                disabled={!canManage}
-                placeholder="Indica por qué hay que cambiar la fecha…"
-              />
-            </Label>
-          ) : null}
-          {!preparing ? (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="submit"
-                name="meetingStatus"
-                value={status}
-                disabled={!canSchedule || pending || callbackPending}
-              >
-                Guardar cambios
-              </Button>
-              {status === 'scheduled' ? (
-                <>
-                  <AppointmentLink task={task} />
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    name="meetingAction"
-                    value="reschedule"
-                    disabled={!canManage || pending}
-                  >
-                    Reprogramar reunión
-                  </Button>
-                </>
-              ) : null}
-            </div>
           ) : null}
         </form>
         {preparing && callbackOpen && onCallback ? (
