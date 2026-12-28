@@ -59,6 +59,10 @@ begin
     onboarding.id, onboarding.version, actor, ''
   );
   select * into onboarding from public.crm_sign_onboarding_handoff(onboarding.id, onboarding.version);
+  perform public.crm_publish_client_manual(firm, 0, 'Bienvenida', 'Texto de prueba', '', '');
+  select * into onboarding from public.crm_record_client_manual_delivery(
+    onboarding.id, onboarding.version, 1, (now() at time zone 'Europe/Madrid')::date, 'email'
+  );
   select * into opened from public.crm_open_onboarding_case(
     onboarding.id, onboarding.version, 'Test', '', '', 'extrajudicial', 'medium', actor, 'Test', 'Test'
   );

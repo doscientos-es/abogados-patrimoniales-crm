@@ -47,7 +47,7 @@ export const COLUMNA_ONBOARDING_LABEL: Record<ColumnaOnboarding, string> = {
   completados: 'Completados',
 }
 
-export type EstadoBienvenida = 'loading' | 'error' | 'pending' | 'delivered' | 'not_required'
+export type EstadoBienvenida = 'loading' | 'error' | 'pending' | 'delivered' | 'missing'
 export type EstadoHitoTablero = 'realizado' | 'actual' | 'pendiente' | 'no_aplica'
 
 type DatosTablero = Pick<
@@ -78,7 +78,7 @@ export function resumenOnboarding(
     bienvenida:
       bienvenida === 'delivered'
         ? 'realizado'
-        : bienvenida === 'not_required' && item.recibiFirmadoEn
+        : bienvenida === 'missing' && item.recibiFirmadoEn && item.expedienteId
           ? 'no_aplica'
           : 'pendiente',
     expediente: item.expedienteId ? 'realizado' : 'pendiente',
@@ -111,14 +111,16 @@ export function resumenOnboarding(
   } else if (!item.recibiFirmadoEn) {
     columna = 'traspaso'
     siguiente = item.receptorTraspasoId ? 'Firmar RECIBÍ' : 'Preparar el traspaso'
-  } else if (bienvenida !== 'delivered' && bienvenida !== 'not_required') {
+  } else if (bienvenida !== 'delivered') {
     columna = 'bienvenida'
     siguiente =
       bienvenida === 'error'
         ? 'Reintentar la comprobación del manual'
         : bienvenida === 'loading'
           ? 'Comprobando el manual…'
-          : 'Entregar el manual del cliente'
+          : bienvenida === 'missing'
+            ? 'Publicar el manual del cliente'
+            : 'Entregar el manual del cliente'
   } else {
     columna = 'expediente'
     siguiente = 'Abrir expediente'
@@ -139,7 +141,7 @@ export function estadoBienvenida(
 ): EstadoBienvenida {
   if (estado !== 'ready') return estado
   if (hayEntrega) return 'delivered'
-  return hayManual ? 'pending' : 'not_required'
+  return hayManual ? 'pending' : 'missing'
 }
 
 export type HitoOnboarding =

@@ -47,6 +47,8 @@ begin
   perform set_config('request.jwt.claim.sub',receiver::text,true);
   select * into paid from public.crm_sign_onboarding_handoff(paid.id,paid.version);
   perform set_config('request.jwt.claim.sub',author::text,true);
+  perform public.crm_publish_client_manual(firm,0,'Bienvenida','Texto de prueba','','');
+  select * into paid from public.crm_record_client_manual_delivery(paid.id,paid.version,1,business_today,'email');
   -- An unrelated Lead next action must remain independent.
   insert into public.crm_tasks(firm_id,opportunity_id,title,is_next_action,assigned_to)
   values(firm,paid_lead,'Siguiente paso del lead',true,author);
