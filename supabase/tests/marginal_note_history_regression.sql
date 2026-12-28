@@ -29,9 +29,16 @@ begin
   insert into public.crm_cases(id,firm_id,primary_contact_id,case_number,title,nature,assigned_to)
     values (assigned_id,firm_id,contact_id,924,'Asignado','extrajudicial',author_id),
       (other_case_id,firm_id,contact_id,925,'Otro expediente','extrajudicial',colleague_id);
-  insert into public.crm_case_documents(id,firm_id,case_id,name,storage_path,mime_type,size_bytes,content_status)
-    values (source_id,firm_id,assigned_id,'Fuente',firm_id::text||'/fuente.pdf','application/pdf',10,'validated'),
-      (foreign_source_id,firm_id,other_case_id,'Otra fuente',firm_id::text||'/otra.pdf','application/pdf',10,'validated');
+  insert into public.crm_case_documents (
+    id, logical_document_id, firm_id, case_id, name, original_name,
+    storage_path, mime_type, size_bytes, content_status
+  ) values (
+    source_id, source_id, firm_id, assigned_id, 'Fuente', 'fuente.pdf',
+    firm_id::text || '/fuente.pdf', 'application/pdf', 10, 'validated'
+  ), (
+    foreign_source_id, foreign_source_id, firm_id, other_case_id, 'Otra fuente', 'otra.pdf',
+    firm_id::text || '/otra.pdf', 'application/pdf', 10, 'validated'
+  );
 
   perform set_config('request.jwt.claim.sub',author_id::text,true);
   execute 'set local role authenticated';
