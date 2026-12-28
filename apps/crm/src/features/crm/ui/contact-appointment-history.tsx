@@ -57,7 +57,7 @@ export function ContactAppointmentHistory({
   return (
     <aside aria-labelledby={titleId} className="min-w-0">
       <Card>
-        <CardContent className="space-y-4 pt-6">
+        <CardContent className="space-y-4">
           <header>
             <h2 id={titleId} className="text-sm font-semibold">
               Historial de citas

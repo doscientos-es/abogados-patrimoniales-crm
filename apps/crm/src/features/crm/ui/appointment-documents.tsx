@@ -81,7 +81,7 @@ export function AppointmentDocuments({
 
   return (
     <Card>
-      <CardContent className="space-y-3 pt-6">
+      <CardContent className="space-y-3">
         <h2 className="text-sm font-bold tracking-wide uppercase">Documentación recibida</h2>
         {documents.length ? (
           <ul className="list-disc space-y-1 pl-5 text-sm">

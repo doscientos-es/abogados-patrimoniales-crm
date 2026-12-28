@@ -1,3 +1,11 @@
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectList,
+  SelectTrigger,
+  SelectValue,
+} from '@doscientos/ui'
 import { Pencil } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
@@ -25,6 +33,7 @@ import {
   type DetallesReunion,
   type TareaPersistida,
 } from '@/features/tareas'
+import type { MemberRole } from '@/shared/infrastructure/supabase'
 
 export const FIRST_MEETING_MODES = [
   { value: 'office_bilbao', label: 'Despacho Bilbao' },
@@ -33,8 +42,6 @@ export const FIRST_MEETING_MODES = [
   { value: 'outside_office', label: 'Videollamada / otro lugar' },
 ] as const
 const DURATIONS = [15, 30, 45, 60, 90]
-const selectClassName =
-  'border-input bg-background h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
@@ -64,7 +71,7 @@ export function FirstMeetingData({
 }: {
   firmId: string
   task: TareaPersistida
-  members: Array<{ id: string; nombre: string }>
+  members: Array<{ id: string; nombre: string; rol?: MemberRole }>
   canEdit: boolean
 }) {
   const reunion = task.reunion
@@ -94,41 +101,86 @@ export function FirstMeetingData({
 
   return (
     <section aria-label="Datos de la cita" className="rounded-lg border px-4 py-3">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-        <h2 className="text-xs font-bold tracking-wide uppercase">Datos de la cita</h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex items-center gap-3">
+          <h2 className="text-xs font-bold tracking-wide uppercase">Datos de la cita</h2>
+          <Badge variant="secondary">{ESTADO_ASISTENTE_LABEL[estado]}</Badge>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {googleDraft ? (
+            <a
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              href={googleDraft}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Añadir a Google Calendar
+            </a>
+          ) : null}
+          {editable ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+              <Pencil className="size-3.5" aria-hidden="true" /> Editar / reprogramar cita
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
         {items.map(([label, value]) => (
           <span key={label}>
             <span className="text-muted-foreground">{label}: </span>
             <span className="font-medium">{value}</span>
           </span>
         ))}
-        <Badge variant="secondary">{ESTADO_ASISTENTE_LABEL[estado]}</Badge>
-        {googleDraft ? (
-          <a
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            href={googleDraft}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Añadir a Google Calendar
-          </a>
-        ) : null}
-        {editable ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="ml-auto"
-            onClick={() => setOpen(true)}
-          >
-            <Pencil className="size-3.5" aria-hidden="true" /> Editar / reprogramar cita
-          </Button>
-        ) : null}
       </div>
       {open ? (
         <EditDialog firmId={firmId} task={task} members={members} onClose={() => setOpen(false)} />
       ) : null}
     </section>
+  )
+}
+
+const NO_VALUE = 'none'
+
+/** Desplegable de la aplicación que envía su valor con el formulario, como un select nativo. */
+function FormSelect({
+  id,
+  name,
+  label,
+  defaultValue,
+  options,
+}: {
+  id: string
+  name: string
+  label: string
+  defaultValue: string
+  options: Array<{ value: string; label: string }>
+}) {
+  const [value, setValue] = useState(defaultValue)
+  return (
+    <>
+      <Label htmlFor={id}>{label}</Label>
+      <input type="hidden" name={name} value={value} />
+      <Select
+        aria-label={label}
+        value={value || NO_VALUE}
+        onChange={(next) => {
+          if (typeof next === 'string') setValue(next === NO_VALUE ? '' : next)
+        }}
+      >
+        <SelectTrigger id={id} className="h-10! w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectList>
+            {options.map((option) => (
+              <SelectItem key={option.value} id={option.value || NO_VALUE}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectList>
+        </SelectContent>
+      </Select>
+    </>
   )
 }
 
@@ -140,7 +192,7 @@ function EditDialog({
 }: {
   firmId: string
   task: TareaPersistida
-  members: Array<{ id: string; nombre: string }>
+  members: Array<{ id: string; nombre: string; rol?: MemberRole }>
   onClose: () => void
 }) {
   const reunion = task.reunion
@@ -150,11 +202,15 @@ function EditDialog({
     typeof reunion['abogadoPrimeraCita'] === 'string' ? reunion['abogadoPrimeraCita'] : ''
   const savedLawyerId =
     typeof reunion['abogadoPrimeraCitaId'] === 'string' ? reunion['abogadoPrimeraCitaId'] : ''
-  const initialLawyerId = members.some((member) => member.id === savedLawyerId)
+  // Solo se ofrecen abogados; quien ya figura en la cita se conserva aunque no lo sea.
+  const lawyers = members.filter((member) => member.rol === 'lawyer')
+  const initialLawyerId = lawyers.some((member) => member.id === savedLawyerId)
     ? savedLawyerId
     : savedLawyer || savedLawyerId
       ? '__legacy__'
-      : (members.find((member) => member.id === task.asignadoId)?.id ?? '')
+      : (lawyers.find((member) => member.id === task.asignadoId)?.id ?? '')
+  const legacyLawyerName =
+    savedLawyer || members.find((member) => member.id === savedLawyerId)?.nombre || 'Abogado'
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -167,7 +223,7 @@ function EditDialog({
     }
     const minutes = Number(get('duration')) || 30
     const status = reunion['status']
-    const selectedLawyer = members.find((member) => member.id === get('lawyer'))
+    const selectedLawyer = lawyers.find((member) => member.id === get('lawyer'))
     try {
       await update.mutateAsync({
         task,
@@ -211,16 +267,24 @@ function EditDialog({
           <DialogTitle>Editar / reprogramar cita</DialogTitle>
           <DialogDescription>Actualiza los datos básicos de la cita.</DialogDescription>
         </DialogHeader>
-        <form className="space-y-3" onSubmit={(event) => void submit(event)}>
-          <div className="grid gap-3 sm:grid-cols-2">
+        <form onSubmit={(event) => void submit(event)}>
+          <div className="grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="fm-date">Fecha</Label>
-              <Input id="fm-date" name="date" type="date" defaultValue={initial.date} required />
+              <Input
+                id="fm-date"
+                className="h-10!"
+                name="date"
+                type="date"
+                defaultValue={initial.date}
+                required
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="fm-time">Hora</Label>
               <Input
                 id="fm-time"
+                className="h-10!"
                 name="time"
                 type="time"
                 step={60}
@@ -229,59 +293,48 @@ function EditDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="fm-duration">Duración</Label>
-              <select
+              <FormSelect
                 id="fm-duration"
                 name="duration"
-                className={selectClassName}
+                label="Duración"
                 defaultValue={String(durationOf(reunion))}
-              >
-                {[...new Set([...DURATIONS, durationOf(reunion)])]
+                options={[...new Set([...DURATIONS, durationOf(reunion)])]
                   .sort((a, b) => a - b)
-                  .map((minutes) => (
-                    <option key={minutes} value={minutes}>
-                      {minutes} minutos
-                    </option>
-                  ))}
-              </select>
+                  .map((minutes) => ({ value: String(minutes), label: `${minutes} minutos` }))}
+              />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="fm-lawyer">Abogado</Label>
-              <select
+              <FormSelect
                 id="fm-lawyer"
                 name="lawyer"
-                className={selectClassName}
+                label="Abogado"
                 defaultValue={initialLawyerId}
-              >
-                <option value="">Sin indicar</option>
-                {initialLawyerId === '__legacy__' ? (
-                  <option value="__legacy__">{savedLawyer || 'Abogado'} (sin vincular)</option>
-                ) : null}
-                {members.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.nombre}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: 'Sin indicar' },
+                  ...(initialLawyerId === '__legacy__'
+                    ? [
+                        {
+                          value: '__legacy__',
+                          label: `${legacyLawyerName} (${savedLawyerId ? 'no figura como abogado' : 'sin vincular'})`,
+                        },
+                      ]
+                    : []),
+                  ...lawyers.map((member) => ({ value: member.id, label: member.nombre })),
+                ]}
+              />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="fm-mode">Modalidad</Label>
-              <select
+              <FormSelect
                 id="fm-mode"
                 name="mode"
-                className={selectClassName}
+                label="Modalidad"
                 defaultValue={
                   FIRST_MEETING_MODES.some((item) => item.value === reunion['mode'])
                     ? String(reunion['mode'])
                     : 'office_bilbao'
                 }
-              >
-                {FIRST_MEETING_MODES.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+                options={[...FIRST_MEETING_MODES]}
+              />
             </div>
           </div>
           <DialogFooter>

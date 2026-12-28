@@ -138,7 +138,7 @@ export function LeadViabilityPanel({
   }
   return (
     <Card>
-      <CardContent className="space-y-3 pt-6">
+      <CardContent className="space-y-3">
         <h2 className="text-base font-semibold">Viabilidad inicial</h2>
         <p className="text-muted-foreground text-sm">
           {VIABILIDAD_OPCIONES.find((item) => item.value === state.choice)?.label}
