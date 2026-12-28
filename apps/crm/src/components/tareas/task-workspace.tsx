@@ -22,7 +22,7 @@ import {
 import { useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
-import { PendingPanel, SectionHeader, ViewSwitch } from '@/components/common'
+import { PendingPanel, SectionHeader } from '@/components/common'
 import {
   specialMeetingCreationIssue,
   TaskCreateDialog,
@@ -43,7 +43,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { MobileFilterSelect } from '@/components/ui/mobile-filter-select'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useActiveMembership, useAuthSession } from '@/features/auth'
@@ -87,7 +86,7 @@ import { TaskDetailDialog } from '@/features/tareas/ui/task-detail-dialog'
 import { isOverdue } from '@/shared/lib/time-status'
 import { BoardScroller } from '@/shared/ui/board-scroller'
 
-type TaskView = 'calendar' | 'kanban' | 'list'
+type TaskView = 'calendar' | 'kanban' | 'list' | 'inbox'
 type TaskFilterStatus = 'all' | TareaPersistida['estado']
 type TaskBoardColumnId = 'pending' | 'in-progress' | 'waiting'
 type TaskScope = 'mine' | 'delegated' | 'all' | 'administration'
@@ -409,7 +408,7 @@ export function TaskWorkspace() {
   >('all')
   const [scope, setScope] = useState<TaskScope>('mine')
   const [quickFilter, setQuickFilter] = useState<QuickFilter | null>(null)
-  const [view, setView] = useState<TaskView>('kanban')
+  const [view, setView] = useState<TaskView>('list')
   const [calendarWeek, setCalendarWeek] = useState(() => weekStart(new Date()))
   const [calendarEditTask, setCalendarEditTask] = useState<TareaPersistida | null>(null)
   const caseNames = useMemo(
@@ -483,14 +482,12 @@ export function TaskWorkspace() {
       const due = taskDateValue(task.venceEn)
       return !task.venceEn || (due >= calendarWeek.getTime() && due < calendarEnd.getTime())
     }
-    return view !== 'kanban' || statusFilter !== 'all' || isOpenTask(task)
+    return statusFilter !== 'all' || quickFilter === 'review' || isOpenTask(task)
   })
   // Counters and the validation banner share the base list (scope + filters),
   // never the quick filter itself: activating a chip must not shrink the
   // other chips' counts.
   const review = canValidate ? filtered.filter(needsDeadlineValidation) : []
-  const overdueTasks = overdueTasksForAgenda(filtered, now)
-  const overdueIds = new Set(overdueTasks.map((task) => task.id))
   const orderedVisible =
     view === 'kanban'
       ? [...visible].sort(
@@ -500,14 +497,10 @@ export function TaskWorkspace() {
             a.titulo.localeCompare(b.titulo, 'es'),
         )
       : sortTasksForAgenda(visible)
-  const activeFilterCount = [
-    typeFilter,
-    priorityFilter,
-    assigneeFilter,
-    statusFilter,
-    labelFilter,
-    relevanceFilter,
-  ].filter((value) => value !== 'all').length
+  const activeFilterCount =
+    [typeFilter, priorityFilter, assigneeFilter, statusFilter, labelFilter, relevanceFilter].filter(
+      (value) => value !== 'all',
+    ).length + Number(Boolean(quickFilter && quickFilter !== 'today'))
   const clearFilters = () => {
     setTypeFilter('all')
     setPriorityFilter('all')
@@ -580,29 +573,13 @@ export function TaskWorkspace() {
     }
   }
 
-  const renderCard = (task: TareaPersistida) => (
-    <TaskCard
-      key={task.id}
-      task={task}
-      canValidate={canValidate}
-      pending={change.isPending || validate.isPending}
-      caseName={caseNames.get(task.expedienteId ?? '')}
-      leadName={leadNames.get(task.oportunidadId ?? '')}
-      assigneeName={memberNames.get(task.asignadoId ?? '')}
-      showAssignee={scope !== 'mine'}
-      onValidate={validateTask}
-      onEdit={editTask}
-      canEdit={canEditTasks}
-      memberOptions={members.data ?? []}
-      onOpen={(item) => setOpenTaskId(item.id)}
-    />
-  )
-
   const quickCounts = quickFilterCounts(filtered, now)
-  const quickFilters =
-    quickFilter === 'review'
-      ? [...QUICK_FILTERS, ['review', 'Por validar'] as const]
-      : QUICK_FILTERS
+  const quickFilters = canValidate
+    ? [...QUICK_FILTERS, ['review', 'Por validar'] as const]
+    : QUICK_FILTERS
+  const activeQuickLabel = quickFilters.find(([id]) => id === quickFilter)?.[1]
+  const todayCount = quickCounts.today
+  const filterActive = Boolean(activeFilterCount || quickFilter || query.trim())
 
   return (
     <main className="space-y-4">
@@ -657,243 +634,257 @@ export function TaskWorkspace() {
           </Button>
         }
       />
-      <div className="grid grid-cols-2 gap-2 sm:hidden!">
-        <MobileFilterSelect
-          label="Ámbito de tareas"
-          value={scope}
-          options={TASK_SCOPES}
-          onChange={(next) => {
-            setScope(next)
-            setQuickFilter(null)
+      <div className="flex flex-wrap items-center gap-2 border-b pb-3">
+        {view !== 'inbox' ? (
+          <>
+            <label
+              htmlFor="task-search"
+              className="relative w-full sm:w-auto sm:min-w-44 sm:flex-1"
+            >
+              <span className="sr-only">Buscar tareas y plazos</span>
+              <Search
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <Input
+                id="task-search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Buscar tareas…"
+                className="h-10 !pl-10 shadow-none"
+              />
+            </label>
+            <select
+              aria-label="Ámbito de tareas"
+              className="border-input bg-background focus-visible:ring-ring h-10 rounded-md border px-2.5 text-sm font-medium outline-none focus-visible:ring-2 max-sm:w-28"
+              value={scope}
+              onChange={(event) => {
+                setScope(event.target.value as TaskScope)
+                setQuickFilter(null)
+              }}
+            >
+              {TASK_SCOPES.filter(([id]) => id !== 'administration' || canValidate).map(
+                ([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ),
+              )}
+            </select>
+            <PopoverTrigger>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="relative h-10 shadow-none max-[370px]:w-10 max-[370px]:px-0!"
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                <span className="max-[370px]:sr-only">Filtros</span>
+                {activeFilterCount ? (
+                  <span className="bg-primary text-primary-foreground flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums max-[370px]:absolute max-[370px]:-top-1 max-[370px]:-right-1">
+                    {activeFilterCount}
+                  </span>
+                ) : null}
+              </Button>
+              <PopoverContent
+                placement="bottom end"
+                className="border-border/80 w-[min(26rem,calc(100vw-2rem))] rounded-xl p-0 shadow-lg"
+              >
+                <div className="border-b px-4 py-3">
+                  <p className="text-sm font-semibold">Filtros de tareas</p>
+                </div>
+                <div className="grid max-h-[60svh] grid-cols-2 gap-3 overflow-y-auto p-4">
+                  <div className="col-span-2">
+                    <FilterSelect
+                      label="Mostrar"
+                      value={quickFilter ?? ''}
+                      onChange={(value) => {
+                        setQuickFilter((value || null) as QuickFilter | null)
+                        if (value === 'overdue' || value === 'review') setView('list')
+                      }}
+                      options={[
+                        ['', 'Todas las tareas del ámbito'],
+                        ...quickFilters.map(([id, label]) => [
+                          id,
+                          `${label} (${id === 'review' ? review.length : quickCounts[id]})`,
+                        ]),
+                      ]}
+                    />
+                  </div>
+                  <FilterSelect
+                    label="Tipo"
+                    value={typeFilter}
+                    onChange={(value) => setTypeFilter(value as typeof typeFilter)}
+                    options={[
+                      ['all', 'Todos los tipos'],
+                      ['Tarea', 'Tarea'],
+                      ['Recordatorio', 'Recordatorio'],
+                      ['Evento', 'Evento'],
+                      ['Plazo', 'Plazo'],
+                    ]}
+                  />
+                  <FilterSelect
+                    label="Etiquetas"
+                    value={labelFilter}
+                    onChange={setLabelFilter}
+                    options={[
+                      ['all', 'Todas las etiquetas'],
+                      ...(labels.data ?? []).map((label) => [label.id, label.nombre]),
+                    ]}
+                  />
+                  <FilterSelect
+                    label="Responsable"
+                    value={assigneeFilter}
+                    onChange={setAssigneeFilter}
+                    options={[
+                      ['all', 'Todos los responsables'],
+                      ['', 'Sin asignar'],
+                      ...(members.data ?? []).map((member) => [member.id, member.nombre]),
+                    ]}
+                  />
+                  <FilterSelect
+                    label="Prioridad"
+                    value={priorityFilter}
+                    onChange={(value) => setPriorityFilter(value as typeof priorityFilter)}
+                    options={[
+                      ['all', 'Cualquier prioridad'],
+                      ['Alta', 'Alta'],
+                      ['Media', 'Media'],
+                      ['Baja', 'Baja'],
+                    ]}
+                  />
+                  <FilterSelect
+                    label="Estado"
+                    value={statusFilter}
+                    onChange={(value) => setStatusFilter(value as TaskFilterStatus)}
+                    options={[
+                      ['all', 'Todos los estados'],
+                      ['Pendiente', 'Pendiente'],
+                      ['En curso', 'En curso'],
+                      ['En espera', 'En espera'],
+                      ['Completada', 'Completada'],
+                      ['Cancelada', 'Cancelada'],
+                    ]}
+                  />
+                  <FilterSelect
+                    label="Relevancia"
+                    value={relevanceFilter}
+                    onChange={(value) => setRelevanceFilter(value as typeof relevanceFilter)}
+                    options={[
+                      ['all', 'Cualquier relevancia'],
+                      ['activity', RELEVANCIA_TAREA_LABELS.activity],
+                      ['milestone', RELEVANCIA_TAREA_LABELS.milestone],
+                    ]}
+                  />
+                </div>
+                {activeFilterCount || quickFilter ? (
+                  <div className="border-t px-4 py-2.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="w-full"
+                      onClick={clearFilters}
+                    >
+                      Limpiar filtros
+                    </Button>
+                  </div>
+                ) : null}
+              </PopoverContent>
+            </PopoverTrigger>
+          </>
+        ) : null}
+        <select
+          aria-label="Vista de tareas"
+          className="border-input bg-background focus-visible:ring-ring h-10 rounded-md border px-2.5 text-sm font-medium outline-none focus-visible:ring-2 max-sm:w-24"
+          value={view}
+          onChange={(event) => {
+            const next = event.target.value as TaskView
+            setView(next)
           }}
-        />
-        <MobileFilterSelect
-          label="Filtro rápido"
-          value={quickFilter ?? ''}
-          options={[
-            ['', 'Filtro rápido'],
-            ...quickFilters.map(([id, label]) => [id, `${label} (${quickCounts[id]})`] as const),
-          ]}
-          onChange={(next) => setQuickFilter(next || null)}
-        />
+        >
+          <option value="list">Lista</option>
+          <option value="kanban">Tablero</option>
+          <option value="calendar">Calendario</option>
+          <option value="inbox">Inbox</option>
+        </select>
       </div>
-      <div
-        className="flex flex-wrap items-center gap-2 max-sm:hidden!"
-        aria-label="Ámbitos de tareas"
-      >
-        {TASK_SCOPES.map(([id, label]) => (
-          <Button
-            key={id}
+      {view !== 'inbox' ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button
             type="button"
-            size="sm"
-            variant={scope === id ? 'default' : 'outline'}
-            aria-pressed={scope === id}
+            aria-pressed={quickFilter === 'today'}
+            className="text-primary focus-visible:ring-ring min-h-10 rounded px-1 text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 aria-pressed:underline sm:min-h-8"
             onClick={() => {
-              setScope(id)
-              setQuickFilter(null)
+              setQuickFilter((current) => (current === 'today' ? null : 'today'))
+              if (view === 'calendar') setCalendarWeek(weekStart(now))
             }}
           >
-            {label}
-          </Button>
-        ))}
-      </div>
-      <div
-        className="flex flex-wrap items-center gap-2 max-sm:hidden!"
-        aria-label="Filtros rápidos de tareas"
-      >
-        {quickFilters.map(([id, label]) => (
-          <Button
-            key={id}
-            type="button"
-            size="sm"
-            variant={quickFilter === id ? 'default' : 'ghost'}
-            aria-pressed={quickFilter === id}
-            onClick={() => setQuickFilter((current) => (current === id ? null : id))}
-          >
-            {label} <span className="tabular-nums">{quickCounts[id]}</span>
-          </Button>
-        ))}
-      </div>
-      <TaskInbox
-        items={inbox.data ?? []}
-        cases={[...caseNames].map(([id, label]) => ({ id, label }))}
-        leads={[...leadNames].map(([id, label]) => ({ id, label: `Lead: ${label}` }))}
-        colleagues={[...memberNames].map(([id, label]) => ({ id, label }))}
-        viewerId={session.user?.id ?? ''}
-        pending={
-          captureInbox.isPending ||
-          moveInbox.isPending ||
-          routeInbox.isPending ||
-          resolveInbox.isPending
-        }
-        onCapture={addInboxItem}
-        onMove={changeInboxStage}
-        onRoute={async (input) => {
-          await routeInbox.mutateAsync(input)
-          toast.success(
-            input.assigneeId === session.user?.id
-              ? input.caseId
-                ? 'Tarea creada en el expediente.'
-                : input.opportunityId
-                  ? 'Tarea creada en el lead.'
-                  : 'Tarea personal creada.'
-              : 'Tarea delegada.',
-          )
-        }}
-        onResolve={async (input) => {
-          await resolveInbox.mutateAsync(input)
-          toast.success(
-            input.resolution === 'completed' ? 'Captura completada.' : 'Captura descartada.',
-          )
-        }}
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="task-search" className="relative min-w-0 flex-1 sm:min-w-56">
-          <span className="sr-only">Buscar tareas y plazos</span>
-          <Search
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            id="task-search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar por título, detalle o expediente…"
-            className="bg-muted/20 h-9 !pl-11 shadow-none"
-          />
-        </label>
-        <PopoverTrigger>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="relative h-9 shadow-none max-sm:w-9 max-sm:px-0!"
-          >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            <span className="max-sm:sr-only">Filtros</span>
-            {activeFilterCount ? (
-              <span className="bg-primary text-primary-foreground flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums max-sm:absolute max-sm:-top-1.5 max-sm:-right-1.5">
-                {activeFilterCount}
-              </span>
-            ) : null}
-          </Button>
-          <PopoverContent
-            placement="bottom end"
-            className="border-border/80 w-[min(26rem,calc(100vw-2rem))] rounded-xl p-0 shadow-lg"
-          >
-            <div className="border-b px-4 py-3">
-              <p className="text-sm font-semibold">Filtros de tareas</p>
-              <p className="text-muted-foreground mt-0.5 text-xs">
-                Acota por tipo, responsable, prioridad o estado.
-              </p>
-            </div>
-            <div className="grid gap-4 p-4 sm:grid-cols-2">
-              <FilterSelect
-                label="Tipo"
-                value={typeFilter}
-                onChange={(value) => setTypeFilter(value as typeof typeFilter)}
-                options={[
-                  ['all', 'Todos los tipos'],
-                  ['Tarea', 'Tarea'],
-                  ['Recordatorio', 'Recordatorio'],
-                  ['Evento', 'Evento'],
-                  ['Plazo', 'Plazo'],
-                ]}
-              />
-              <FilterSelect
-                label="Etiquetas"
-                value={labelFilter}
-                onChange={setLabelFilter}
-                options={[
-                  ['all', 'Todas las etiquetas'],
-                  ...(labels.data ?? []).map((label) => [label.id, label.nombre]),
-                ]}
-              />
-              <FilterSelect
-                label="Responsable"
-                value={assigneeFilter}
-                onChange={setAssigneeFilter}
-                options={[
-                  ['all', 'Todos los responsables'],
-                  ['', 'Sin asignar'],
-                  ...(members.data ?? []).map((member) => [member.id, member.nombre]),
-                ]}
-              />
-              <FilterSelect
-                label="Prioridad"
-                value={priorityFilter}
-                onChange={(value) => setPriorityFilter(value as typeof priorityFilter)}
-                options={[
-                  ['all', 'Cualquier prioridad'],
-                  ['Alta', 'Alta'],
-                  ['Media', 'Media'],
-                  ['Baja', 'Baja'],
-                ]}
-              />
-              <FilterSelect
-                label="Estado"
-                value={statusFilter}
-                onChange={(value) => setStatusFilter(value as TaskFilterStatus)}
-                options={[
-                  ['all', 'Todos los estados'],
-                  ['Pendiente', 'Pendiente'],
-                  ['En curso', 'En curso'],
-                  ['En espera', 'En espera'],
-                  ['Completada', 'Completada'],
-                  ['Cancelada', 'Cancelada'],
-                ]}
-              />
-              <FilterSelect
-                label="Relevancia"
-                value={relevanceFilter}
-                onChange={(value) => setRelevanceFilter(value as typeof relevanceFilter)}
-                options={[
-                  ['all', 'Cualquier relevancia'],
-                  ['activity', RELEVANCIA_TAREA_LABELS.activity],
-                  ['milestone', RELEVANCIA_TAREA_LABELS.milestone],
-                ]}
-              />
-            </div>
-            {activeFilterCount ? (
-              <div className="border-t px-4 py-2.5">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="w-full"
-                  onClick={clearFilters}
-                >
-                  Limpiar filtros
-                </Button>
-              </div>
-            ) : null}
-          </PopoverContent>
-        </PopoverTrigger>
-        <Badge variant="secondary" className="h-9 px-3 tabular-nums">
-          {orderedVisible.length} {orderedVisible.length === 1 ? 'elemento' : 'elementos'}
-        </Badge>
-        <div className="ml-auto">
-          <ViewSwitch
-            size="lg"
-            value={view}
-            onChange={(value) => setView(value as TaskView)}
-            options={[
-              { id: 'calendar', label: 'Calendario' },
-              { id: 'kanban', label: 'Kanban' },
-              { id: 'list', label: 'Lista' },
-            ]}
-          />
+            Hoy <span className="tabular-nums">{todayCount}</span>
+          </button>
+          {quickCounts.overdue && quickFilter !== 'overdue' ? (
+            <button
+              type="button"
+              className="text-destructive focus-visible:ring-ring min-h-10 rounded px-1 text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 sm:min-h-8"
+              onClick={() => {
+                setQuickFilter('overdue')
+                setView('list')
+              }}
+            >
+              Vencidas <span className="tabular-nums">{quickCounts.overdue}</span>
+            </button>
+          ) : null}
+          {quickFilter && quickFilter !== 'today' ? (
+            <button
+              type="button"
+              className="text-foreground focus-visible:ring-ring inline-flex min-h-10 items-center gap-1 rounded px-1 text-sm outline-none hover:underline focus-visible:ring-2 sm:min-h-8"
+              aria-label={`Quitar filtro ${activeQuickLabel ?? ''}`}
+              onClick={() => setQuickFilter(null)}
+            >
+              {activeQuickLabel} <X className="size-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+          <p aria-live="polite" className="text-muted-foreground ml-auto text-xs tabular-nums">
+            {orderedVisible.length} {orderedVisible.length === 1 ? 'tarea' : 'tareas'}
+          </p>
         </div>
-      </div>
-      {overdueTasks.length ? (
-        <section aria-label="Tareas vencidas" className="space-y-2">
-          <h2 className="text-destructive text-sm font-semibold">
-            Vencidas ({overdueTasks.length})
-          </h2>
-          {overdueTasks.map(renderCard)}
-        </section>
       ) : null}
-      {quickFilter === 'overdue' && overdueTasks.length ? null : view === 'calendar' ? (
+      {view === 'inbox' ? (
+        <TaskInbox
+          expanded
+          items={inbox.data ?? []}
+          cases={[...caseNames].map(([id, label]) => ({ id, label }))}
+          leads={[...leadNames].map(([id, label]) => ({ id, label: `Lead: ${label}` }))}
+          colleagues={[...memberNames].map(([id, label]) => ({ id, label }))}
+          viewerId={session.user?.id ?? ''}
+          pending={
+            captureInbox.isPending ||
+            moveInbox.isPending ||
+            routeInbox.isPending ||
+            resolveInbox.isPending
+          }
+          onCapture={addInboxItem}
+          onMove={changeInboxStage}
+          onRoute={async (input) => {
+            await routeInbox.mutateAsync(input)
+            toast.success(
+              input.assigneeId === session.user?.id
+                ? input.caseId
+                  ? 'Tarea creada en el expediente.'
+                  : input.opportunityId
+                    ? 'Tarea creada en el lead.'
+                    : 'Tarea personal creada.'
+                : 'Tarea delegada.',
+            )
+          }}
+          onResolve={async (input) => {
+            await resolveInbox.mutateAsync(input)
+            toast.success(
+              input.resolution === 'completed' ? 'Captura completada.' : 'Captura descartada.',
+            )
+          }}
+        />
+      ) : view === 'calendar' ? (
         <TaskCalendar
           tasks={orderedVisible}
           week={calendarWeek}
@@ -904,7 +895,7 @@ export function TaskWorkspace() {
         />
       ) : view === 'kanban' && statusFilter !== 'Completada' && statusFilter !== 'Cancelada' ? (
         <TaskKanban
-          tasks={orderedVisible.filter((task) => !overdueIds.has(task.id))}
+          tasks={orderedVisible}
           allTasks={allTasks}
           canValidate={canValidate}
           pending={change.isPending || validate.isPending}
@@ -945,9 +936,84 @@ export function TaskWorkspace() {
           }}
         />
       ) : (
-        <section aria-label="Lista de tareas" className="space-y-3">
-          {orderedVisible.filter((task) => !overdueIds.has(task.id)).map(renderCard)}
-          {!orderedVisible.length ? <EmptyTasks /> : null}
+        <section aria-label="Lista de tareas">
+          {orderedVisible.length ? (
+            <ul className="border-border divide-border divide-y border-y">
+              {orderedVisible.map((task) => {
+                const due =
+                  task.estado === 'En espera' && task.revisarEn
+                    ? formatTaskDate(task.revisarEn)
+                    : task.venceEn
+                      ? formatTaskDate(task.venceEn)
+                      : ''
+                const overdue =
+                  task.estado !== 'En espera' && matchesQuickFilterNow(task, 'overdue')
+                const appointmentTime =
+                  task.tipo === 'Evento' && task.estado !== 'En espera'
+                    ? formatTaskTime(task.venceEn)
+                    : ''
+                const context =
+                  caseNames.get(task.expedienteId ?? '') ?? leadNames.get(task.oportunidadId ?? '')
+                const assignee =
+                  scope === 'mine' ? undefined : memberNames.get(task.asignadoId ?? '')
+                return (
+                  <li key={task.id}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenTaskId(task.id)}
+                      className="hover:bg-muted/50 focus-visible:ring-ring grid w-full min-w-0 gap-x-4 gap-y-1 px-2 py-2.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_8rem_7.5rem] sm:items-center"
+                    >
+                      <span className="min-w-0">
+                        <span className="block font-medium break-words">{task.titulo}</span>
+                        {context || assignee ? (
+                          <span className="text-muted-foreground block truncate text-xs">
+                            {[context, assignee].filter(Boolean).join(' · ')}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="text-muted-foreground text-xs">
+                        {needsDeadlineValidation(task) ? 'Plazo por validar' : task.estado}
+                        {task.prioridad === 'Alta' ? (
+                          <span className="text-destructive"> · Alta</span>
+                        ) : null}
+                      </span>
+                      {due ? (
+                        <span
+                          className={`text-xs tabular-nums sm:text-right ${overdue ? 'text-destructive' : 'text-muted-foreground'}`}
+                        >
+                          {task.estado === 'En espera' && task.revisarEn ? 'Revisar ' : ''}
+                          {overdue ? <span className="sr-only">Vencida el </span> : null}
+                          {due}
+                          {appointmentTime ? ` · ${appointmentTime}` : ''}
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <div className="py-9 text-center">
+              <p className="text-muted-foreground text-sm">
+                {filterActive
+                  ? 'No hay tareas con estos filtros.'
+                  : 'No hay tareas abiertas en esta vista.'}
+              </p>
+              {filterActive ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    clearFilters()
+                    setQuery('')
+                  }}
+                >
+                  Limpiar búsqueda y filtros
+                </Button>
+              ) : null}
+            </div>
+          )}
         </section>
       )}
       {calendarEditTask ? (
@@ -1795,18 +1861,20 @@ function FilterSelect({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label>{label}</Label>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={selectClassName}
-      >
-        {options.map(([optionValue, optionLabel]) => (
-          <option key={optionValue} value={optionValue}>
-            {optionLabel}
-          </option>
-        ))}
-      </select>
+      <Label className="grid gap-1.5">
+        <span>{label}</span>
+        <select
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className={selectClassName}
+        >
+          {options.map(([optionValue, optionLabel]) => (
+            <option key={optionValue} value={optionValue}>
+              {optionLabel}
+            </option>
+          ))}
+        </select>
+      </Label>
     </div>
   )
 }

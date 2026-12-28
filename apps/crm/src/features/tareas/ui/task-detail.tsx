@@ -2362,18 +2362,13 @@ function SpecialMeetingWorkspace({
   const preparationItems = meetingPreparationItems(details)
   const rescheduleHistory = meetingRescheduleHistory(details)
   return (
-    <Card>
-      <CardContent className="space-y-4 pt-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">{preparing ? 'Concertar cita' : 'Reunión'}</h2>
-            <p className="text-muted-foreground mt-1 text-sm">
-              {preparing
-                ? 'Acuerda la hora con el cliente y confirma la cita.'
-                : 'Consulta la cita y gestiona los cambios.'}
-            </p>
-          </div>
-          <Badge variant="secondary">{statusLabels[status] ?? statusLabels['preparation']}</Badge>
+    <section className="border-y py-4">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">{preparing ? 'Concertar cita' : 'Reunión'}</h2>
+          <span className="text-muted-foreground text-xs">
+            {statusLabels[status] ?? statusLabels['preparation']}
+          </span>
         </div>
         <form ref={formRef} className="space-y-4" onSubmit={submit}>
           {preparing ? (
@@ -2490,33 +2485,77 @@ function SpecialMeetingWorkspace({
                   </Button>
                 ) : null}
               </div>
-              <details className="rounded-md border px-3 py-2">
-                <summary className="cursor-pointer text-sm font-medium">
-                  Consultar agenda de LEX
-                </summary>
-                <div className="mt-3">
-                  <MeetingCalendarPanel
-                    firmId={firmId}
-                    taskId={task.id}
-                    disabled={!canSchedule}
-                    initialDate={Number.isFinite(startsAtMs) ? new Date(startsAtMs) : null}
-                    onPickDay={pickMeetingDay}
-                  />
-                </div>
-              </details>
             </section>
+          ) : null}
+          {!preparing ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Label>
+                Inicio
+                <Input
+                  name="specialStartsAt"
+                  type="datetime-local"
+                  defaultValue={toDateTimeLocal(detailsText(details, 'startsAt'))}
+                  disabled={!canSchedule}
+                />
+              </Label>
+              <Label>
+                Fin
+                <Input
+                  name="specialEndsAt"
+                  type="datetime-local"
+                  defaultValue={toDateTimeLocal(detailsText(details, 'endsAt'))}
+                  disabled={!canSchedule}
+                />
+              </Label>
+            </div>
+          ) : null}
+          {status === 'scheduled' ? (
+            <Label>
+              Motivo de reprogramación
+              <Textarea
+                name="meetingRescheduleReason"
+                disabled={!canManage}
+                placeholder="Indica por qué hay que cambiar la fecha…"
+              />
+            </Label>
+          ) : null}
+          {!preparing ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                name="meetingStatus"
+                value={status}
+                disabled={!canSchedule || pending || callbackPending}
+              >
+                Guardar cambios
+              </Button>
+              {status === 'scheduled' ? (
+                <>
+                  <AppointmentLink task={task} />
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    name="meetingAction"
+                    value="reschedule"
+                    disabled={!canManage || pending}
+                  >
+                    Reprogramar reunión
+                  </Button>
+                </>
+              ) : null}
+            </div>
           ) : null}
           <details
             ref={advancedRef}
             open={!preparing || !hostNames.length || undefined}
-            className="rounded-md border px-3 py-2"
+            className="border-t py-2"
           >
-            <summary className="cursor-pointer text-sm font-medium">
+            <summary className="text-primary cursor-pointer py-1 text-sm font-medium">
               {preparing && !hostNames.length
-                ? 'Elegir asistentes del despacho y ver detalles'
-                : 'Asistentes y detalles de la cita'}
+                ? 'Elegir asistentes del despacho'
+                : 'Agenda y opciones de la cita'}
             </summary>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <Label>
                 Tipo de reunión
                 <Input
@@ -2751,87 +2790,21 @@ function SpecialMeetingWorkspace({
                 Guardar preparación
               </Button>
             ) : null}
-          </details>
-          {status === 'scheduled' ? (
-            <section className="space-y-3 border-t pt-4">
-              <h3 className="font-medium">Calendario</h3>
-              <MeetingCalendarPanel
-                firmId={firmId}
-                taskId={task.id}
-                disabled={!canSchedule}
-                initialDate={
-                  detailsText(details, 'startsAt')
-                    ? new Date(detailsText(details, 'startsAt'))
-                    : null
-                }
-                onPickDay={pickMeetingDay}
-              />
-            </section>
-          ) : null}
-          {!preparing ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Label>
-                Inicio
-                <Input
-                  name="specialStartsAt"
-                  type="datetime-local"
-                  defaultValue={toDateTimeLocal(detailsText(details, 'startsAt'))}
+            {preparing ? (
+              <section className="mt-4 space-y-2 border-t pt-4">
+                <h3 className="text-sm font-medium">Agenda de LEX</h3>
+                <MeetingCalendarPanel
+                  firmId={firmId}
+                  taskId={task.id}
                   disabled={!canSchedule}
+                  initialDate={Number.isFinite(startsAtMs) ? new Date(startsAtMs) : null}
+                  onPickDay={pickMeetingDay}
                 />
-              </Label>
-              <Label>
-                Fin
-                <Input
-                  name="specialEndsAt"
-                  type="datetime-local"
-                  defaultValue={toDateTimeLocal(detailsText(details, 'endsAt'))}
-                  disabled={!canSchedule}
-                />
-              </Label>
-            </div>
-          ) : null}
-          {status === 'scheduled' ? (
-            <Label>
-              Motivo de reprogramación
-              <Textarea
-                name="meetingRescheduleReason"
-                disabled={!canManage}
-                placeholder="Indica por qué hay que cambiar la fecha…"
-              />
-            </Label>
-          ) : null}
-          {!preparing ? (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="submit"
-                name="meetingStatus"
-                value={status}
-                disabled={!canSchedule || pending || callbackPending}
-              >
-                Guardar cambios
-              </Button>
-              {status === 'scheduled' ? (
-                <>
-                  <AppointmentLink task={task} />
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    name="meetingAction"
-                    value="reschedule"
-                    disabled={!canManage || pending}
-                  >
-                    Reprogramar reunión
-                  </Button>
-                </>
-              ) : null}
-            </div>
-          ) : null}
-          {['preparation', 'scheduled'].includes(status) ? (
-            <details className="rounded-md border px-3 py-2">
-              <summary className="cursor-pointer text-sm font-medium">
-                Cancelar o cerrar sin cita
-              </summary>
-              <div className="mt-3 space-y-3">
+              </section>
+            ) : null}
+            {['preparation', 'scheduled'].includes(status) ? (
+              <section className="mt-4 space-y-3 border-t pt-4">
+                <h3 className="text-sm font-medium">Cerrar sin cita</h3>
                 <Label>
                   Motivo de cancelación o no celebración
                   <Textarea
@@ -2860,13 +2833,29 @@ function SpecialMeetingWorkspace({
                     Cancelar reunión
                   </Button>
                 </div>
-              </div>
-            </details>
+              </section>
+            ) : null}
+          </details>
+          {status === 'scheduled' ? (
+            <section className="space-y-3 border-t pt-4">
+              <h3 className="font-medium">Calendario</h3>
+              <MeetingCalendarPanel
+                firmId={firmId}
+                taskId={task.id}
+                disabled={!canSchedule}
+                initialDate={
+                  detailsText(details, 'startsAt')
+                    ? new Date(detailsText(details, 'startsAt'))
+                    : null
+                }
+                onPickDay={pickMeetingDay}
+              />
+            </section>
           ) : null}
         </form>
         {preparing && callbackOpen && onCallback ? (
           <form
-            className="space-y-3 rounded-md border p-3"
+            className="space-y-3 border-t pt-3"
             aria-label="Programar otra llamada"
             onSubmit={(event) => {
               event.preventDefault()
@@ -2938,8 +2927,8 @@ function SpecialMeetingWorkspace({
             ))}
           </div>
         ) : null}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }
 

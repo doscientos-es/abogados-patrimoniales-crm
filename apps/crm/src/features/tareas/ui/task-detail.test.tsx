@@ -613,9 +613,7 @@ describe('TaskDetail', () => {
 
     expect((screen.getByLabelText('Objeto de la reunión') as HTMLInputElement).disabled).toBe(true)
     expect(screen.queryByRole('button', { name: 'Añadir contacto' })).toBeNull()
-    expect(screen.getByText('Asistentes y detalles de la cita').closest('details')?.open).toBe(
-      false,
-    )
+    expect(screen.getByText('Agenda y opciones de la cita').closest('details')?.open).toBe(false)
     expect(screen.getByText('Asistentes de la solicitud: Luis Encargante')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Día'), { target: { value: '2026-09-20' } })
     fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '14:00' } })
@@ -815,6 +813,44 @@ describe('TaskDetail', () => {
         details: expect.objectContaining({
           status: 'cancelled',
           statusReason: 'La persona asistente ha cancelado.',
+        }),
+      }),
+    )
+  })
+
+  it('uses saving as the default submit action for a scheduled meeting', async () => {
+    mocks.role = 'owner'
+    mocks.meetingDetails = {
+      specialType: 'meeting',
+      status: 'scheduled',
+      startsAt: '2026-09-25T09:00:00.000Z',
+      endsAt: '2026-09-25T10:00:00.000Z',
+      mode: 'office_bilbao',
+    }
+    render(<TaskDetail taskId="task-1" />)
+
+    const subject = screen.getByRole<HTMLInputElement>('textbox', { name: 'Objeto de la reunión' })
+    fireEvent.change(subject, { target: { value: 'Revisión de la documentación' } })
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Motivo de cancelación o no celebración' }),
+      {
+        target: { value: 'Motivo de cierre que todavía no se ha enviado.' },
+      },
+    )
+
+    // Implicit submission uses the first submit button associated with the form.
+    const defaultSubmit = subject.form?.querySelector('button[type="submit"]')
+    const save = screen.getByRole('button', { name: 'Guardar cambios' })
+    expect(defaultSubmit).toBe(save)
+    fireEvent.click(save)
+
+    await expect.poll(() => mocks.updateSpecialMeeting.mock.calls.length).toBe(1)
+    expect(mocks.updateSpecialMeeting).toHaveBeenCalledWith(
+      expect.objectContaining({
+        details: expect.objectContaining({
+          status: 'scheduled',
+          statusReason: '',
+          subject: 'Revisión de la documentación',
         }),
       }),
     )

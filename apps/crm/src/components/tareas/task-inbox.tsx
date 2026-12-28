@@ -3,7 +3,6 @@ import { useId, useState, type FormEvent } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -47,6 +46,7 @@ export function TaskInbox({
   onRoute,
   onResolve,
   defaultOpen = false,
+  expanded = false,
 }: {
   items: TaskInboxItemRow[]
   cases: Option[]
@@ -59,6 +59,7 @@ export function TaskInbox({
   onRoute: (input: RoutePersonalCaptureInput) => Promise<void>
   onResolve?: (input: ResolvePersonalCaptureInput) => Promise<void>
   defaultOpen?: boolean
+  expanded?: boolean
 }) {
   const id = useId()
   const [open, setOpen] = useState(defaultOpen)
@@ -122,8 +123,10 @@ export function TaskInbox({
 
   return (
     <section className="space-y-3" aria-label="Inbox personal">
-      <Card>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+        {expanded ? (
+          <h2 className="text-sm font-semibold">Capturas personales</h2>
+        ) : (
           <button
             type="button"
             aria-expanded={open}
@@ -139,18 +142,18 @@ export function TaskInbox({
             <span className="font-semibold">Inbox personal</span>
             <Badge variant="secondary">{captures.length}</Badge>
           </button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              setError(null)
-              setCaptureOpen(true)
-            }}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" /> Captura rápida
-          </Button>
-        </CardContent>
-      </Card>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => {
+            setError(null)
+            setCaptureOpen(true)
+          }}
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" /> Captura rápida
+        </Button>
+      </div>
       <Dialog
         open={captureOpen}
         onOpenChange={(next) => {
@@ -199,7 +202,7 @@ export function TaskInbox({
       <p id={`${id}-drag-help`} className="sr-only">
         Arrastra una captura a otra columna o utiliza su selector.
       </p>
-      <div id={`${id}-board`} hidden={!open}>
+      <div id={`${id}-board`} hidden={!expanded && !open}>
         <div className="grid gap-3 md:grid-cols-3">
           {PERSONAL_INBOX_STAGES.map(([stage, label]) => {
             const stageItems = captures.filter((item) => personalInboxStage(item.stage) === stage)
