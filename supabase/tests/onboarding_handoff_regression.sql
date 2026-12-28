@@ -71,6 +71,12 @@ begin
   end if;
 
   perform set_config('request.jwt.claim.sub',author::text,true);
+  begin
+    perform public.crm_open_onboarding_case(onboarding.id,onboarding.version,'Asunto ficticio','','','extrajudicial','medium',author,'','');
+    raise exception 'Se abrió el expediente sin manual publicado';
+  exception when others then
+    if sqlerrm <> 'Publica el manual del cliente antes de abrir el expediente' then raise; end if;
+  end;
   perform public.crm_publish_client_manual(f,0,'Bienvenida','Texto de prueba','','');
   begin
     perform public.crm_open_onboarding_case(onboarding.id,onboarding.version,'Asunto ficticio','','','extrajudicial','medium',author,'','');

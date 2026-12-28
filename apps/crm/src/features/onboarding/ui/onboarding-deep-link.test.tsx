@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   transition: vi.fn(),
   handoff: vi.fn().mockResolvedValue(undefined),
   manual: null as unknown,
+  role: 'owner',
   recordManual: vi.fn().mockResolvedValue(undefined),
   refresh: vi.fn().mockResolvedValue({ isError: false }),
   empty: () => ({ data: [], isLoading: false, isError: false }),
@@ -29,9 +30,12 @@ vi.mock('@tanstack/react-router', () => ({
   }: {
     children: ReactNode
     to: string
-    search?: { abrir?: string }
+    search?: { abrir?: string; tab?: string }
   }) => (
-    <a {...props} href={search?.abrir ? `${to}?abrir=${search.abrir}` : to}>
+    <a
+      {...props}
+      href={search && Object.keys(search).length ? `${to}?${new URLSearchParams(search)}` : to}
+    >
       {children}
     </a>
   ),
@@ -39,7 +43,7 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 vi.mock('@/features/auth', () => ({
   useAuthSession: () => ({ status: 'signed-in', user: { id: 'user-1' } }),
-  useActiveMembership: () => ({ data: { firmId: 'firm-1', role: 'owner' }, isPending: false }),
+  useActiveMembership: () => ({ data: { firmId: 'firm-1', role: mocks.role }, isPending: false }),
 }))
 vi.mock('@/features/contactos', () => ({ useContactos: mocks.empty }))
 vi.mock('@/features/notas', () => ({ useNotasRemotas: mocks.empty }))
@@ -102,8 +106,24 @@ const item = {
   version: 1,
 }
 
+const signed = {
+  ...item,
+  expedienteId: null,
+  fase: 'payment',
+  receptorTraspasoId: 'user-1',
+  recibiFirmadoEn: '2026-11-25T18:00:00Z',
+}
+const manualDelivered = {
+  id: 'event-manual',
+  onboardingId: item.id,
+  tipo: 'manual_delivery_recorded',
+  datos: { version: 1, delivered_on: '2026-11-26', channel: 'email' },
+  creadoEn: '2026-11-26T10:00:00Z',
+}
+
 afterEach(() => {
   mocks.manual = null
+  mocks.role = 'owner'
   cleanup()
   mocks.onboardings = []
   mocks.leads = []
@@ -200,6 +220,8 @@ describe('enlace directo a onboarding', () => {
   })
 
   it('transfiere la materia del lead al abrir el expediente', async () => {
+    mocks.manual = { version: 1 }
+    mocks.events = [manualDelivered]
     mocks.onboardings = [
       {
         ...item,
@@ -324,5 +346,44 @@ describe('enlace directo a onboarding', () => {
         medio: 'email',
       }),
     )
+  })
+
+  it.each([
+    ['en Onboarding', undefined],
+    ['en el lead', { proforma: null, manual: 'Sección de envío' }],
+  ])('sin manual publicado avisa y no deja abrir el expediente %s', (_, leadActions) => {
+    mocks.onboardings = [signed]
+    render(<OnboardingPage abrir="onboarding-1" {...(leadActions ? { leadActions } : {})} />)
+    expect(screen.getByRole('alert').textContent).toContain('No hay ningún manual del cliente')
+    expect(screen.getByRole('link', { name: 'Publicar manual' }).getAttribute('href')).toBe(
+      '/configuracion?tab=clientManual',
+    )
+    expect(screen.queryByText('Sección de envío')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Abrir expediente' })).toBeNull()
+  })
+
+  it.each(['lawyer', 'paralegal'])('indica a un perfil %s quién puede publicarlo', (role) => {
+    mocks.role = role
+    mocks.onboardings = [signed]
+    render(<OnboardingPage abrir="onboarding-1" />)
+    expect(screen.getByText(/Pide a un propietario o administrador/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Publicar manual' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Abrir expediente' })).toBeNull()
+  })
+
+  it('al publicar el manual continúa por el paso normal y permite abrir tras la entrega', () => {
+    mocks.onboardings = [signed]
+    const page = render(<OnboardingPage abrir="onboarding-1" />)
+    expect(screen.getByRole('alert')).toBeTruthy()
+
+    mocks.manual = { version: 1, title: 'Bienvenida', body: '', office_phone: '', office_email: '' }
+    page.rerender(<OnboardingPage abrir="onboarding-1" />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Preparar entrega del manual' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Abrir expediente' })).toBeNull()
+
+    mocks.events = [manualDelivered]
+    page.rerender(<OnboardingPage abrir="onboarding-1" />)
+    expect(screen.getByRole('button', { name: 'Abrir expediente' })).toBeTruthy()
   })
 })

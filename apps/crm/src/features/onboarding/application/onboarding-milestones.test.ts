@@ -14,11 +14,11 @@ const firmado = { ...pago, recibiFirmadoEn: '2026-09-03' }
 
 describe('hitos operativos del onboarding', () => {
   it('separa la proforma del cobro hasta que constan ambos', () => {
-    expect(resumenOnboarding(base, 'not_required')).toMatchObject({
+    expect(resumenOnboarding(base, 'missing')).toMatchObject({
       columna: 'proforma',
       hitos: { proforma: 'actual', pago: 'pendiente' },
     })
-    expect(resumenOnboarding(proforma, 'not_required')).toMatchObject({
+    expect(resumenOnboarding(proforma, 'missing')).toMatchObject({
       columna: 'pago',
       hitos: { proforma: 'realizado', pago: 'actual' },
     })
@@ -48,15 +48,29 @@ describe('hitos operativos del onboarding', () => {
       siguiente: 'Abrir expediente',
       hitos: { bienvenida: 'realizado', expediente: 'actual' },
     })
-    expect(resumenOnboarding(firmado, 'not_required')).toMatchObject({
+  })
+
+  it('sin manual publicado deja el paso pendiente y no avanza al expediente', () => {
+    expect(resumenOnboarding(firmado, 'missing')).toMatchObject({
+      columna: 'bienvenida',
+      siguiente: 'Publicar el manual del cliente',
+      hitos: { bienvenida: 'actual', expediente: 'pendiente' },
+    })
+    expect(
+      resumenOnboarding(
+        { ...firmado, expedienteId: 'case-1' },
+        'missing',
+        new Date('2026-09-10T12:00:00'),
+      ),
+    ).toMatchObject({
       columna: 'expediente',
-      hitos: { bienvenida: 'no_aplica' },
+      hitos: { bienvenida: 'no_aplica', expediente: 'realizado' },
     })
   })
 
   it('no archiva una excepción con provisión pendiente ni inventa hitos previos', () => {
     const item = { ...proforma, expedienteId: 'case-1' }
-    expect(resumenOnboarding(item, 'not_required', new Date('2026-10-10T12:00:00'))).toMatchObject({
+    expect(resumenOnboarding(item, 'missing', new Date('2026-10-10T12:00:00'))).toMatchObject({
       columna: 'expediente',
       siguiente: 'Confirmar el pago pendiente',
       cobroPendiente: true,
@@ -88,6 +102,6 @@ describe('hitos operativos del onboarding', () => {
     expect(estadoBienvenida('error', false, true)).toBe('error')
     expect(estadoBienvenida('ready', true, true)).toBe('delivered')
     expect(estadoBienvenida('ready', true, false)).toBe('pending')
-    expect(estadoBienvenida('ready', false, false)).toBe('not_required')
+    expect(estadoBienvenida('ready', false, false)).toBe('missing')
   })
 })

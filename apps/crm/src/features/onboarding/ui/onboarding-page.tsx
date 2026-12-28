@@ -465,6 +465,7 @@ export function OnboardingPage({
         leadActions={leadActions}
         manualState={manualState}
         manual={manual.data ?? null}
+        canPublishManual={['owner', 'admin'].includes(membership.data?.role ?? '')}
         onRetryManual={() => {
           void manual.refetch()
           void eventos.refetch()
@@ -578,6 +579,7 @@ export function OnboardingCard({
   onOpenCase,
   manualState = 'ready',
   manual,
+  canPublishManual = false,
   onRetryManual,
   onRecordManual,
   currentUserId,
@@ -593,6 +595,7 @@ export function OnboardingCard({
   firmId?: string | undefined
   manualState?: 'loading' | 'error' | 'ready'
   manual?: ClientManualRow | null
+  canPublishManual?: boolean
   onRetryManual?: () => void
   onRecordManual?: (version: number, fecha: string, medio: string) => Promise<unknown>
   currentUserId?: string | undefined
@@ -656,12 +659,10 @@ export function OnboardingCard({
     item,
     estadoBienvenida(manualState, Boolean(manual), Boolean(recordedManual)),
   )
+  const manualMissing = manualState === 'ready' && !manual && !recordedManual
   const proformaPendiente = resumen.columna === 'proforma' && Boolean(item.oportunidadId)
   const openPaidCase = Boolean(
-    item.pagoConfirmado &&
-    item.recibiFirmadoEn &&
-    manualState === 'ready' &&
-    (!manual || recordedManual),
+    item.pagoConfirmado && item.recibiFirmadoEn && manualState === 'ready' && recordedManual,
   )
   const steps = {
     proforma: 'Enviar proforma',
@@ -901,11 +902,12 @@ export function OnboardingCard({
         ) : null}
         {leadActions &&
         ['actual', 'realizado'].includes(resumen.hitos.bienvenida) &&
-        manualState === 'ready' ? (
+        manualState === 'ready' &&
+        !manualMissing ? (
           leadActions.manual
         ) : !item.expedienteId &&
           item.recibiFirmadoEn &&
-          (!leadActions || manualState !== 'ready') ? (
+          (!leadActions || manualState !== 'ready' || manualMissing) ? (
           <section aria-label="Manual del cliente" className="space-y-2 border-t pt-2">
             {manualState === 'loading' ? (
               <output className="block text-sm">Comprobando manual…</output>
@@ -941,10 +943,32 @@ export function OnboardingCard({
                 onRecord={onRecordManual}
               />
             ) : null}
-            {manualState === 'ready' && !manual && !recordedManual ? (
-              <p className="text-muted-foreground text-sm">
-                El despacho no tiene un manual publicado.
-              </p>
+            {manualMissing ? (
+              <div className="border-warning/40 bg-warning/10 space-y-2 rounded-md border p-3">
+                <p role="alert" className="text-sm font-medium">
+                  No hay ningún manual del cliente publicado.
+                </p>
+                <p className="text-sm">
+                  No se puede abrir el expediente hasta publicarlo y registrar su entrega.{' '}
+                  {canPublishManual
+                    ? 'Publícalo en Configuración y vuelve a este paso.'
+                    : 'Pide a un propietario o administrador que lo publique en Configuración.'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {canPublishManual ? (
+                    <Link
+                      to="/configuracion"
+                      search={{ tab: 'clientManual' }}
+                      className={buttonVariants({ size: 'sm' })}
+                    >
+                      Publicar manual
+                    </Link>
+                  ) : null}
+                  <Button type="button" variant="outline" size="sm" onClick={onRetryManual}>
+                    Volver a comprobar
+                  </Button>
+                </div>
+              </div>
             ) : null}
           </section>
         ) : null}
