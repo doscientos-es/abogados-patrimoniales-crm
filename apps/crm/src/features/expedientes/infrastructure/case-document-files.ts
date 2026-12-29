@@ -127,12 +127,17 @@ export async function uploadDocumentVersion(
   return stored(data, file)
 }
 
-/** Opens a short-lived signed link in a new tab (access is checked by storage policies). */
-export async function openCaseDocument(document: { storagePath: string }) {
+/** Short-lived signed link (access is checked by storage policies). */
+export async function caseDocumentUrl(storagePath: string, seconds = 60) {
   const { data, error } = await requireClient()
     .storage.from('case-documents')
-    .createSignedUrl(document.storagePath, 60)
+    .createSignedUrl(storagePath, seconds)
   if (error || !data?.signedUrl)
     throw new Error('No se pudo abrir el documento. Puede que ya no tengas acceso.')
-  window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+  return data.signedUrl
+}
+
+/** Opens the document in a new tab. */
+export async function openCaseDocument(document: { storagePath: string }) {
+  window.open(await caseDocumentUrl(document.storagePath), '_blank', 'noopener,noreferrer')
 }

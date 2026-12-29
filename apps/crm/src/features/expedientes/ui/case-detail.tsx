@@ -153,10 +153,13 @@ export function CaseDetail({
   onAcknowledgeNote,
   participantsBox,
   judicialBlock,
+  marginalNotes,
   courtName,
   causanteNombre,
 }: {
   participantsBox?: ReactNode
+  /** Contador y hoja de notas marginales, dentro de Resumen. */
+  marginalNotes?: ReactNode
   /** Instancias judiciales; solo se pasa en expedientes judiciales y se muestra sobre Intervinientes. */
   judicialBlock?: ReactNode
   /** Órgano de la instancia actual, mostrado en la cabecera. */
@@ -292,6 +295,7 @@ export function CaseDetail({
             onOpenTask={onOpenTask}
             participantsBox={participantsBox}
             judicialBlock={judicialBlock}
+            marginalNotes={marginalNotes}
             causanteNombre={causanteNombre}
           />
         ) : null}
@@ -901,10 +905,12 @@ function CaseSummary({
   onOpenTask,
   participantsBox,
   judicialBlock,
+  marginalNotes,
   causanteNombre,
 }: {
   participantsBox?: ReactNode
   judicialBlock?: ReactNode
+  marginalNotes?: ReactNode
   causanteNombre?: string | undefined
   expediente: ExpedientePersistido
   lastMovement: string
@@ -963,6 +969,7 @@ function CaseSummary({
               )}
             </CardContent>
           </Card>
+          {marginalNotes ? <div className="min-w-0 xl:col-span-3">{marginalNotes}</div> : null}
           {initialDocuments.length ? (
             <Card>
               <CardHeader>
