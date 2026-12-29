@@ -167,9 +167,23 @@ export type Database = {
         QuoteEmailTemplateInsert,
         Partial<QuoteEmailTemplateInsert> & { id?: string }
       >
+      crm_marginal_note_versions: Table<MarginalNoteRow, never, never>
     }
-    Views: Record<never, never>
+    Views: {
+      crm_marginal_notes: { Row: MarginalNoteRow; Relationships: [] }
+    }
     Functions: {
+      crm_save_marginal_note: {
+        Args: {
+          p_case_id: string
+          p_note_id: string
+          p_expected_version: number
+          p_title: string
+          p_content: string
+          p_source_document_id: string | null
+        }
+        Returns: MarginalNoteRow
+      }
       crm_merge_task_labels: {
         Args: { source_label_id: string; target_label_id: string }
         Returns: undefined
@@ -1986,6 +2000,19 @@ export type InvoicePaymentRow = {
   details: Json
   created_by: string | null
   created_at: string
+}
+
+export type MarginalNoteRow = {
+  note_id: string
+  version: number
+  case_id: string
+  title: string
+  content: string
+  source_document_id: string | null
+  created_by: string
+  created_at: string
+  changed_by: string
+  changed_at: string
 }
 
 export type ProcedureRow = {

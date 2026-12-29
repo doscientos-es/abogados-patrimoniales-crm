@@ -46,6 +46,7 @@ import { currentInstance } from '@/features/expedientes/application/judicial-ins
 import { CaseDetail, type CaseDetailTab } from '@/features/expedientes/ui/case-detail'
 import { CaseHandoffBar } from '@/features/expedientes/ui/case-handoff'
 import { CaseJudicialBlock } from '@/features/expedientes/ui/case-judicial-block'
+import { CaseMarginalNotes } from '@/features/expedientes/ui/case-marginal-notes'
 import { CaseParticipantsPanel } from '@/features/expedientes/ui/case-participants-groups'
 import { CaseParticipantsTree } from '@/features/expedientes/ui/case-participants-tree'
 import { useCaseDocumentTitle } from '@/features/expedientes/ui/use-case-document-title'
@@ -287,6 +288,21 @@ function CaseRoute() {
           relationsReady
             ? nombreCompletoContacto(causante) || (causante ? 'Sin nombre' : '')
             : undefined
+        }
+        marginalNotes={
+          <CaseMarginalNotes
+            key={expediente.id}
+            firmId={firmId}
+            expedienteId={expediente.id}
+            expedienteReferencia={expediente.referencia}
+            currentUserId={session.user?.id}
+            memberRole={membership.data?.role}
+            miembros={members.data ?? []}
+            documentos={(documents.data ?? []).map((document) => ({
+              id: document.id,
+              nombre: document.original_name,
+            }))}
+          />
         }
         judicialBlock={
           showJudicial && instances.isSuccess && courts.isSuccess ? (
